@@ -1,0 +1,66 @@
+《诺亚和弦》调律战盘 · 完整战斗音频库（共 56 个有效 .mp3，挂于 solfachord-assets/audio/）
+========================================================================================
+
+alert.mp3      |    15.3 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+arrow.mp3      |    14.3 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+boss.mp3       |  4031.0 KB | PeriTune - Raid (CC BY 4.0) | https://peritune.com/music/PerituneMaterial_Raid.mp3
+boss2.mp3      |  3998.6 KB | PeriTune - Raid3 (CC BY 4.0) | https://peritune.com/music/PerituneMaterial_Raid3.mp3
+boss3.mp3      |  2382.1 KB | 魔王魂 - bgm_fantasy15 (Free Commercial) | https://maou.audio/dl/bgm_fantasy15/maou_bgm_fantasy15.mp3
+break.mp3      |   162.6 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+break2.mp3     |    33.1 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+buff.mp3       |    70.3 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+cancel.mp3     |    11.2 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+charge.mp3     |     9.2 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+click.mp3      |     9.7 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+coin.mp3       |    20.9 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+confirm.mp3    |     9.2 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+crit.mp3       |     8.7 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+crit2.mp3      |     7.1 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+dash.mp3       |    15.3 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+debuff.mp3     |    23.4 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+debuff2.mp3    |    62.2 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+defeat.mp3     |    91.8 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+domain.mp3     |    31.1 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+duet.mp3       |    71.4 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+earth.mp3      |    44.9 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+elite.mp3      |  3262.0 KB | PeriTune - BattleField (CC BY 4.0) | https://peritune.com/music/PerituneMaterial_BattleField.mp3
+elite2.mp3     |  3985.3 KB | PeriTune - BattleField5 (CC BY 4.0) | https://peritune.com/music/PerituneMaterial_BattleField5.mp3
+elite3.mp3     |  2145.7 KB | 魔王魂 - bgm_neorock82 (Free Commercial) | https://maou.audio/dl/bgm_neorock82/maou_bgm_neorock82.mp3
+final.mp3      |  1702.7 KB | 魔王魂 - bgm_neorock83 (Free Commercial) | https://maou.audio/dl/bgm_neorock83/maou_bgm_neorock83.mp3
+fire.mp3       |    50.0 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+fire2.mp3      |    55.1 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+gun.mp3        |     6.1 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+heal.mp3       |    32.6 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+heal2.mp3      |    41.8 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+ice.mp3        |    27.5 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+ice2.mp3       |    52.5 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+ko.mp3         |     7.1 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+ko2.mp3        |    10.2 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+light.mp3      |    41.8 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+magic.mp3      |   157.0 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+miss.mp3       |    11.7 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+normal.mp3     |  4060.4 KB | PeriTune - Rapid (CC BY 4.0) | https://peritune.com/music/PerituneMaterial_Rapid.mp3
+normal2.mp3    |  5890.4 KB | PeriTune - BattleField3 (CC BY 4.0) | https://peritune.com/music/PerituneMaterial_BattleField3.mp3
+normal3.mp3    |  1443.2 KB | 魔王魂 - bgm_neorock81 (Free Commercial) | https://maou.audio/dl/bgm_neorock81/maou_bgm_neorock81.mp3
+parry.mp3      |     7.6 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+parry2.mp3     |    39.8 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+shield.mp3     |    38.2 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+slash.mp3      |     7.1 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+slash2.mp3     |     3.6 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+slash3.mp3     |     4.1 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+step.mp3       |    22.9 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+summon.mp3     |    29.1 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+thunder.mp3    |    52.5 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+thunder2.mp3   |    34.2 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+trap.mp3       |     6.6 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+victory.mp3    |   144.4 KB | YouFulca / Wingless Seraph - Victory (Free Commercial) | https://youfulca.com/wp-content/uploads/2022/08/Victory.mp3
+victory2.mp3   |    59.6 KB | 魔王魂 - se_jingle06 (Free Commercial) | https://maou.audio/dl/se_jingle06/maou_se_jingle06.mp3
+water.mp3      |    21.9 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+wind.mp3       |    37.7 KB | 魔王魂 / MaouDamashii (Free Commercial) | https://maou.audio/
+
+合计：56/56 个有效 MP3（总 33.80 MB）
+
+授权署名提示：
+- PeriTune (https://peritune.com/) : CC BY 4.0（需署名 PeriTune）
+- YouFulca / Wingless Seraph (https://wingless-seraph.net/) : 免费可商用（需署名 YouFulca）
+- 魔王魂 / MaouDamashii (https://maou.audio/) : 免费可商用（需署名 魔王魂）
