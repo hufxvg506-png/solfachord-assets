@@ -1,0 +1,24 @@
+《诺亚和弦》调律战盘 · 战斗音频素材包（将本目录 14 个 .mp3 上传至 solfachord-assets/audio/ 即自动生效）
+================================================================================
+
+normal.mp3   |  4060.4 KB | PeriTune - Rapid (CC BY 4.0) | https://peritune.com/music/PerituneMaterial_Rapid.mp3
+elite.mp3    |  3262.0 KB | PeriTune - BattleField (CC BY 4.0) | https://peritune.com/music/PerituneMaterial_BattleField.mp3
+boss.mp3     |  4031.0 KB | PeriTune - Raid (CC BY 4.0) | https://peritune.com/music/PerituneMaterial_Raid.mp3
+victory.mp3  |   144.4 KB | YouFulca / Wingless Seraph - Victory (Free Commercial) | https://youfulca.com/wp-content/uploads/2022/08/Victory.mp3
+click.mp3    |     9.7 KB | 魔王魂 - se_system10（选招确认） (Free Commercial) | https://maou.audio/dl/se_system10/maou_se_system10.mp3
+step.mp3     |    22.9 KB | 魔王魂 - se_system02（微步移动） (Free Commercial) | https://maou.audio/dl/se_system02/maou_se_system02.mp3
+slash.mp3    |     7.1 KB | 魔王魂 - se_battle09（利刃斩击） (Free Commercial) | https://maou.audio/dl/se_battle09/maou_se_battle09.mp3
+crit.mp3     |     8.7 KB | 魔王魂 - se_battle14（暴击重创） (Free Commercial) | https://maou.audio/dl/se_battle14/maou_se_battle14.mp3
+miss.mp3     |    11.7 KB | 魔王魂 - se_battle03（闪避挥空） (Free Commercial) | https://maou.audio/dl/se_battle03/maou_se_battle03.mp3
+parry.mp3    |     7.6 KB | 魔王魂 - se_battle06（金属招架） (Free Commercial) | https://maou.audio/dl/se_battle06/maou_se_battle06.mp3
+break.mp3    |   162.6 KB | 魔王魂 - se_battle_explosion01（破防爆裂） (Free Commercial) | https://maou.audio/dl/se_battle_explosion01/maou_se_battle_explosion01.mp3
+heal.mp3     |    32.6 KB | 魔王魂 - se_magic_water01（治疗净愈） (Free Commercial) | https://maou.audio/dl/se_magic_water01/maou_se_magic_water01.mp3
+shield.mp3   |    38.2 KB | 魔王魂 - se_magic_ice01（护盾凝结） (Free Commercial) | https://maou.audio/dl/se_magic_ice01/maou_se_magic_ice01.mp3
+ko.mp3       |     7.1 KB | 魔王魂 - se_battle18（终结击倒） (Free Commercial) | https://maou.audio/dl/se_battle18/maou_se_battle18.mp3
+
+合计：14/14 个有效 MP3（共 11.53 MB）
+
+授权署名提示：
+- PeriTune (https://peritune.com/) : CC BY 4.0（需署名 PeriTune）
+- YouFulca / Wingless Seraph (https://wingless-seraph.net/) : 免费可商用（需署名 YouFulca）
+- 魔王魂 / MaouDamashii (https://maou.audio/) : 免费可商用（建议署名 魔王魂）
