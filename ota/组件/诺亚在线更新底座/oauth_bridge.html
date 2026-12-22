@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>Noah Discord OAuth2 Bridge</title>
+</head>
+<body>
+  <script>
+    (function () {
+      var CHANNEL_NAME = 'noah_discord_oauth';
+      var STORAGE_KEY = 'noah_dc_cb_v1';
+      var seenIds = {};
+      var bc = null;
+
+      function relay(payload) {
+        if (!payload || typeof payload !== 'object') return;
+        var msgId = String(payload.nonce || payload.ts || payload.url || payload.hash || '');
+        if (msgId && seenIds[msgId]) return;
+        if (msgId) seenIds[msgId] = true;
+
+        var out = {
+          channel: payload.channel || 'creative-workshop:auth',
+          action: payload.action || 'discordLoginSuccess',
+          hash: payload.hash || '',
+          url: payload.url || '',
+          error: payload.error || '',
+          errorDescription: payload.errorDescription || ''
+        };
+
+        try {
+          if (window.parent && window.parent !== window) {
+            window.parent.postMessage(out, '*');
+          }
+        } catch (_) {}
+        try {
+          if (window.top && window.top !== window && window.top !== window.parent) {
+            window.top.postMessage(out, '*');
+          }
+        } catch (_) {}
+
+        if (bc) {
+          try {
+            bc.postMessage({ channel: CHANNEL_NAME, action: 'ack', nonce: msgId });
+          } catch (_) {}
+        }
+      }
+
+      try {
+        if (typeof BroadcastChannel === 'function') {
+          bc = new BroadcastChannel(CHANNEL_NAME);
+          bc.onmessage = function (ev) {
+            var d = ev && ev.data;
+            if (!d || d.action === 'ack') return;
+            relay(d);
+          };
+        }
+      } catch (_) {}
+
+      window.addEventListener('storage', function (ev) {
+        if (!ev || ev.key !== STORAGE_KEY || !ev.newValue) return;
+        try {
+          relay(JSON.parse(ev.newValue));
+        } catch (_) {}
+      });
+    })();
+  </script>
+</body>
+</html>
