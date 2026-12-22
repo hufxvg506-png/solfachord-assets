@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>诺亚社区 · Discord 授权回调</title>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0d1322;
+      color: #e9eefb;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    .card {
+      max-width: 420px;
+      width: calc(100% - 32px);
+      padding: 24px;
+      border-radius: 14px;
+      background: #141c31;
+      border: 1px solid rgba(212, 175, 55, 0.32);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+      text-align: center;
+    }
+    h1 { margin: 0 0 10px; font-size: 18px; color: #f4d378; }
+    p { margin: 0 0 16px; font-size: 13.5px; line-height: 1.6; color: #b8c4e0; word-break: break-all; }
+    button {
+      border: 0;
+      border-radius: 8px;
+      padding: 9px 18px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      background: #d4af37;
+      color: #141824;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1 id="title">正在完成 Discord 授权…</h1>
+    <p id="msg">请稍候，正在将验证结果传回 SillyTavern。</p>
+    <button type="button" onclick="window.close()">关闭此窗口</button>
+  </div>
+  <script>
+    (function () {
+      var hash = window.location.hash || '';
+      var search = window.location.search || '';
+      var raw = hash || search;
+      var titleEl = document.getElementById('title');
+      var msgEl = document.getElementById('msg');
+
+      function parseParams(str) {
+        var out = {};
+        var clean = String(str || '').replace(/^[?#]+/, '');
+        if (!clean) return out;
+        clean.split('&').forEach(function (pair) {
+          if (!pair) return;
+          var idx = pair.indexOf('=');
+          var k = idx >= 0 ? pair.slice(0, idx) : pair;
+          var v = idx >= 0 ? pair.slice(idx + 1) : '';
+          try {
+            out[decodeURIComponent(k)] = decodeURIComponent(v.replace(/\+/g, ' '));
+          } catch (_) {
+            out[k] = v;
+          }
+        });
+        return out;
+      }
+
+      var params = parseParams(raw);
+      var payload = params.error
+        ? {
+            channel: 'creative-workshop:auth',
+            action: 'discordLoginError',
+            error: params.error,
+            errorDescription: params.error_description || params.error
+          }
+        : {
+            channel: 'creative-workshop:auth',
+            action: 'discordLoginSuccess',
+            hash: hash,
+            url: window.location.href
+          };
+
+      var sent = false;
+      try {
+        if (window.opener && !window.opener.closed) {
+          window.opener.postMessage(payload, '*');
+          sent = true;
+        }
+      } catch (_) {}
+
+      if (params.error) {
+        titleEl.textContent = 'Discord 授权失败';
+        msgEl.textContent = params.error_description || params.error;
+      } else if (sent) {
+        titleEl.textContent = 'Discord 授权成功';
+        msgEl.textContent = '已将验证信息传回酒馆，窗口即将自动关闭。';
+        setTimeout(function () {
+          try { window.close(); } catch (_) {}
+        }, 450);
+      } else {
+        titleEl.textContent = '授权已获取，但未检测到酒馆父窗口';
+        msgEl.textContent = '请复制当前浏览器地址栏完整链接，回到酒馆「高级凭证」中粘贴提交。';
+      }
+    })();
+  </script>
+</body>
+</html>
