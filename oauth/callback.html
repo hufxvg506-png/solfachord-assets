@@ -101,7 +101,42 @@
 
       var sent = false;
       var acked = false;
+      var copied = false;
       var bc = null;
+      var COPY_TIP = '已复制，请切回酒馆（将自动识别或粘贴后点验证提交）';
+
+      function copyCallbackUrl(isAuto) {
+        var txt = window.location.href;
+        function onOk() {
+          copied = true;
+          if (!acked && !params.error) {
+            titleEl.textContent = '授权已获取，请切回酒馆';
+            msgEl.textContent = COPY_TIP;
+          }
+          if (copyBtn) {
+            copyBtn.style.display = 'inline-block';
+            copyBtn.textContent = isAuto ? '已复制（点此重新复制）' : '已复制，请切回酒馆';
+          }
+        }
+        function onFail() {
+          if (!isAuto) {
+            try { prompt('请复制以下授权链接：', txt); } catch (_) {}
+          }
+        }
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(txt).then(onOk, onFail);
+            return;
+          }
+        } catch (_) {}
+        onFail();
+      }
+
+      if (copyBtn) {
+        copyBtn.onclick = function () {
+          copyCallbackUrl(false);
+        };
+      }
 
       function markSuccessAndClose() {
         if (acked) return;
@@ -141,29 +176,22 @@
       if (params.error) {
         titleEl.textContent = 'Discord 授权失败';
         msgEl.textContent = params.error_description || params.error;
-      } else if (sent) {
-        markSuccessAndClose();
       } else {
-        setTimeout(function () {
-          if (acked) return;
-          titleEl.textContent = '授权已获取，请回到酒馆';
-          msgEl.textContent = '若酒馆未自动解锁，请点下方「一键复制授权链接」，回到酒馆「手动粘贴回调链接」并点验证提交。';
-          if (copyBtn) {
-            copyBtn.style.display = 'inline-block';
-            copyBtn.onclick = function () {
-              var txt = window.location.href;
-              if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(txt).then(function () {
-                  copyBtn.textContent = '已复制，请回酒馆粘贴';
-                }, function () {
-                  prompt('请复制以下授权链接：', txt);
-                });
-              } else {
-                prompt('请复制以下授权链接：', txt);
-              }
-            };
-          }
-        }, 1200);
+        copyCallbackUrl(true);
+        if (sent) {
+          markSuccessAndClose();
+        } else {
+          setTimeout(function () {
+            if (acked) return;
+            titleEl.textContent = '授权已获取，请切回酒馆';
+            msgEl.textContent = copied
+              ? COPY_TIP
+              : '因浏览器分区隔离未能自动回传，请点下方「一键复制授权链接」后再切回酒馆（将自动识别或粘贴后点验证提交）。';
+            if (copyBtn) {
+              copyBtn.style.display = 'inline-block';
+            }
+          }, 1200);
+        }
       }
     })();
   </script>
