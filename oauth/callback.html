@@ -96,7 +96,24 @@
             state: params.state || ''
           };
 
+      payload.nonce = String(Date.now()) + '_' + Math.random().toString(36).slice(2, 8);
+      payload.ts = Date.now();
+
       var sent = false;
+      var acked = false;
+      var bc = null;
+
+      function markSuccessAndClose() {
+        if (acked) return;
+        acked = true;
+        titleEl.textContent = 'Discord 授权成功';
+        msgEl.textContent = '已将验证信息自动传回酒馆，窗口即将自动关闭…';
+        if (copyBtn) copyBtn.style.display = 'none';
+        setTimeout(function () {
+          try { window.close(); } catch (_) {}
+        }, 350);
+      }
+
       try {
         if (window.opener && !window.opener.closed) {
           window.opener.postMessage(payload, '*');
@@ -104,33 +121,49 @@
         }
       } catch (_) {}
 
+      try {
+        if (typeof BroadcastChannel === 'function') {
+          bc = new BroadcastChannel('noah_discord_oauth');
+          bc.onmessage = function (ev) {
+            var d = ev && ev.data;
+            if (d && d.action === 'ack' && (!d.nonce || d.nonce === payload.nonce)) {
+              markSuccessAndClose();
+            }
+          };
+          bc.postMessage(payload);
+        }
+      } catch (_) {}
+
+      try {
+        localStorage.setItem('noah_dc_cb_v1', JSON.stringify(payload));
+      } catch (_) {}
+
       if (params.error) {
         titleEl.textContent = 'Discord 授权失败';
         msgEl.textContent = params.error_description || params.error;
       } else if (sent) {
-        titleEl.textContent = 'Discord 授权成功';
-        msgEl.textContent = '已将验证信息传回酒馆，窗口即将自动关闭。';
-        setTimeout(function () {
-          try { window.close(); } catch (_) {}
-        }, 450);
+        markSuccessAndClose();
       } else {
-        titleEl.textContent = '授权已获取，但未检测到酒馆父窗口';
-        msgEl.textContent = '因浏览器安全隔离未能自动回传，请点下方「一键复制授权链接」，回到酒馆「高级凭证」粘贴并点验证提交。';
-        if (copyBtn) {
-          copyBtn.style.display = 'inline-block';
-          copyBtn.onclick = function () {
-            var txt = window.location.href;
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-              navigator.clipboard.writeText(txt).then(function () {
-                copyBtn.textContent = '已复制，请回酒馆粘贴';
-              }, function () {
+        setTimeout(function () {
+          if (acked) return;
+          titleEl.textContent = '授权已获取，请回到酒馆';
+          msgEl.textContent = '若酒馆未自动解锁，请点下方「一键复制授权链接」，回到酒馆「手动粘贴回调链接」并点验证提交。';
+          if (copyBtn) {
+            copyBtn.style.display = 'inline-block';
+            copyBtn.onclick = function () {
+              var txt = window.location.href;
+              if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(txt).then(function () {
+                  copyBtn.textContent = '已复制，请回酒馆粘贴';
+                }, function () {
+                  prompt('请复制以下授权链接：', txt);
+                });
+              } else {
                 prompt('请复制以下授权链接：', txt);
-              });
-            } else {
-              prompt('请复制以下授权链接：', txt);
-            }
-          };
-        }
+              }
+            };
+          }
+        }, 1200);
       }
     })();
   </script>
