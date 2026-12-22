@@ -43,7 +43,7 @@
 //   [ui        ] 07y_board_fx_sanhong_tactics.js L110057 - L111317 (1261 lines)
 //   [ui        ] 07z_board_fx_sanhong_arsenal.js L111319 - L113147 (1829 lines)
 //   [ui        ] 07w_board_fx_extra_atoms.js  L113149 - L118538 (5390 lines)
-//   [ui        ] 07u_board_fx_composer.js     L118540 - L125054 (6515 lines)
+//   [ui        ] 07u_board_fx_composer.js     L118540 - L125102 (6563 lines)
 // ============================================================================
 // 《诺亚和弦》原生战斗引擎 · 模块①c：BoardSpace v2 纯几何空间内核 (01c_board_space.js)
 // 独立 UMD 模块（浏览器 / 酒馆助手 / Node.js 通用），零 DOM / 零业务数值依赖，可跨卡复用：
@@ -123835,6 +123835,7 @@ function commitSettlementToMvu() {
           <button type="button" class="fxc-btn fxc-btn-ok" data-fxc-act="bind">💾 保存并绑定</button>
           <button type="button" class="fxc-btn" data-fxc-act="undo" ${_undoStack.length ? '' : 'disabled'}>↩ 撤销(${_undoStack.length})</button>
           <button type="button" class="fxc-btn" data-fxc-act="reset">↺ 还原母版</button>
+          <button type="button" class="fxc-btn fxc-btn-pri" data-fxc-act="share-workshop" title="生成 NJFX2 分享码与配方摘要并一键打开诺亚创意工坊预填发布">🚀 分享到工坊</button>
           ${_expertMode ? `<button type="button" class="fxc-btn" data-fxc-act="save-user-tpl" title="将当前草稿存为个人可复用模板，随时在其他招式里载入或叠入混搭">⭐ 存为模板</button>
           <button type="button" class="fxc-btn" data-fxc-act="export">📋 导出 NJFX2</button>
           <button type="button" class="fxc-btn" data-fxc-act="export-card" title="复制“一行可读名片摘要 + NJFX2 分享码”，直接发群即可被人整段粘贴导入">🪪 带名片复制</button>
@@ -124560,6 +124561,53 @@ function commitSettlementToMvu() {
         renderComposerModal();
         const inp2 = doc.getElementById('njb-fxc-code');
         if (inp2) inp2.value = outText;
+      } else if (act === 'share-workshop') {
+        const recipe = sanitizeRecipe(_draft);
+        const shareCode = encodeShareCode(recipe);
+        const title = String(_draftKeyword || recipe.name || '自定义技能特效').trim();
+        const flt = STYLE_FILTERS.find(x => x.id === (recipe.styleFilter || 'none'));
+        const cam = CAM_CUES.find(x => x.id === (recipe.camCue || 'none'));
+        const aoe = AOE_MODES.find(x => x.id === (recipe.aoeMode || 'single'));
+        const tags = [`${recipe.layers.length}层`, `${recipe.hits.length}段打击`, `${recipe.dur}ms`];
+        if (flt && flt.id !== 'none') tags.push(flt.label);
+        if (cam && cam.id !== 'none') tags.push(cam.label);
+        if (aoe && aoe.id !== 'single') tags.push(aoe.label);
+        const summary = `【拼好效 · ${title}】${tags.join(' · ')}`;
+        const draft = { type: 'fx', title, summary, payload: { shareCode, recipe } };
+        let topWin = P;
+        try { if (typeof window !== 'undefined' && window.top) topWin = window.top; } catch (e) {}
+        const ws = (topWin && topWin.NoahWorkshop)
+          || (P && P.NoahWorkshop)
+          || (typeof window !== 'undefined' && window.NoahWorkshop)
+          || null;
+        let opened = false;
+        try {
+          if (ws && typeof ws.openPublishWithDraft === 'function') {
+            ws.openPublishWithDraft(draft);
+            opened = true;
+          } else if (ws && topWin && typeof topWin.dispatchEvent === 'function' && typeof topWin.CustomEvent === 'function') {
+            topWin.dispatchEvent(new topWin.CustomEvent('noah:workshop:open-publish', { detail: draft }));
+            opened = true;
+          }
+        } catch (e) {}
+        if (opened) {
+          _toastText = `🚀 已打开创意工坊并预填「${title}」特效发布草稿`;
+          renderComposerModal();
+        } else {
+          try {
+            if (topWin && typeof topWin.dispatchEvent === 'function' && typeof topWin.CustomEvent === 'function') {
+              topWin.dispatchEvent(new topWin.CustomEvent('noah:workshop:open-publish', { detail: draft }));
+            }
+          } catch (e) {}
+          try {
+            const nav = (topWin && topWin.navigator) || (P && P.navigator) || (typeof navigator !== 'undefined' ? navigator : null);
+            if (nav && nav.clipboard && nav.clipboard.writeText) nav.clipboard.writeText(shareCode);
+          } catch (e) {}
+          _toastText = `📋 创意工坊未挂载，已降级复制 NJFX2 分享码（${shareCode.length} 字符），可稍后粘贴发布`;
+          renderComposerModal();
+          const inpWs = doc.getElementById('njb-fxc-code');
+          if (inpWs) inpWs.value = shareCode;
+        }
       } else if (act === 'export-png') {
         try {
           const r = sanitizeRecipe(_draft);

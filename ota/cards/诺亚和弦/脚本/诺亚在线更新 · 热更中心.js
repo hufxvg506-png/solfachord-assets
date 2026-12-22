@@ -1,12 +1,12 @@
 // @chord-script order=18 enabled=true
 // ============================================================================
 // 诺亚在线更新 · 热更中心 —— 单文件自包含内联产物（由 工具/sync_ota_runtime.py 自动生成）
-// bundle_sha256: 445cf3c0948f10da
+// bundle_sha256: 690b47271bfd5f39
 //   - [auth] community_auth.js (sha256=2c3d1eb031c8, bytes=87891)
 //   - [th] th_api_adapter.js (sha256=3e747dbea69f, bytes=70413)
 //   - [mvu] mvu_migrator.js (sha256=12e0b1d88f49, bytes=27430)
 //   - [importer] local_card_importer.js (sha256=1ae57ccf052e, bytes=36786)
-//   - [core] updater_core.js (sha256=5e6d54221b4d, bytes=119875)
+//   - [core] updater_core.js (sha256=602e04bcb124, bytes=124030)
 //   - [ui] updater_ui.js (sha256=047a56b77c81, bytes=205025)
 // 警告：请勿直接手改本文件，源码位于 组件/诺亚在线更新底座/
 // ============================================================================
@@ -6537,6 +6537,25 @@
     };
   }
 
+  function encodeRelPath(relPath) {
+    var raw = String(relPath || '').trim();
+    if (!raw || /^https?:\/\//i.test(raw)) return raw;
+    var qIdx = raw.indexOf('?');
+    var hIdx = raw.indexOf('#');
+    var cutIdx = -1;
+    if (qIdx >= 0 && hIdx >= 0) cutIdx = Math.min(qIdx, hIdx);
+    else if (qIdx >= 0) cutIdx = qIdx;
+    else if (hIdx >= 0) cutIdx = hIdx;
+    var pathPart = cutIdx >= 0 ? raw.slice(0, cutIdx) : raw;
+    var suffix = cutIdx >= 0 ? raw.slice(cutIdx) : '';
+    var encoded = pathPart.split('/').map(function (seg) {
+      if (!seg) return seg;
+      if (/%[0-9A-Fa-f]{2}/.test(seg)) return seg;
+      return encodeURIComponent(seg);
+    }).join('/');
+    return encoded + suffix;
+  }
+
   function joinUrl(base, rel) {
     if (!rel) return String(base || '');
     if (/^https?:\/\//i.test(rel)) return rel;
@@ -7355,13 +7374,14 @@
 
     function normalizeSources(sourcesInput, relPath) {
       var list = Array.isArray(sourcesInput) && sourcesInput.length ? sourcesInput : config.sources;
+      var safeRelPath = relPath ? encodeRelPath(relPath) : '';
       var out = [];
       for (var i = 0; i < list.length && out.length < config.maxRaceSources; i++) {
         var item = list[i];
         if (typeof item === 'string' && item.trim()) {
           out.push({
             name: 'source_' + (i + 1),
-            url: relPath ? rewriteUrlWithMirror(relPath, item.trim()) : item.trim(),
+            url: safeRelPath ? rewriteUrlWithMirror(safeRelPath, item.trim()) : item.trim(),
             headers: null,
             timeoutMs: config.requestTimeoutMs
           });
@@ -7371,7 +7391,7 @@
           if (!base) continue;
           out.push({
             name: item.name || item.id || ('source_' + (i + 1)),
-            url: relPath ? rewriteUrlWithMirror(relPath, base) : base,
+            url: safeRelPath ? rewriteUrlWithMirror(safeRelPath, base) : base,
             headers: item.headers || null,
             timeoutMs: item.timeoutMs || config.requestTimeoutMs
           });
@@ -7532,7 +7552,9 @@
           }).then(function (resp) {
             if (settled) return;
             if (!resp || (typeof resp.ok === 'boolean' && !resp.ok)) {
-              throw new Error('HTTP_' + (resp ? resp.status : 'ERROR'));
+              var httpErr = new Error('HTTP_' + (resp ? resp.status : 'ERROR'));
+              if (resp && typeof resp.status === 'number') httpErr.httpStatus = resp.status;
+              throw httpErr;
             }
             return responseType === 'json' ? resp.json() : resp.text();
           }).then(function (data) {
@@ -7564,6 +7586,7 @@
               source: src.name,
               url: src.url,
               error: err && err.message ? err.message : String(err),
+              httpStatus: (err && typeof err.httpStatus === 'number') ? err.httpStatus : 0,
               aborted: isAbortError(err)
             });
             pending--;
@@ -7645,6 +7668,7 @@
             nextMeta.rollbackVersion = (oldMeta && oldMeta.activeVersion) || '';
             nextMeta.activeSlot = targetSlot;
             nextMeta.activeVersion = version;
+            nextMeta.sha256 = vRes.actual || '';
             nextMeta.crashCount = 0;
             nextMeta.safeMode = false;
             nextMeta.safeModeReason = '';
@@ -7690,6 +7714,7 @@
         nextMeta.rollbackVersion = prevSlot !== targetSlot ? ((meta && meta.activeVersion) || '') : nextMeta.rollbackVersion;
         nextMeta.activeSlot = targetSlot;
         nextMeta.activeVersion = slotRec.version || '';
+        nextMeta.sha256 = slotRec.sha256 || '';
         nextMeta.channel = slotRec.channel || config.channel;
         nextMeta.crashCount = 0;
         nextMeta.lastSwitchAt = Date.now();
@@ -7738,6 +7763,7 @@
           return markPromise.then(function () {
             meta.activeSlot = targetSlot;
             meta.activeVersion = targetRec.version || meta.rollbackVersion || '';
+            meta.sha256 = targetRec.sha256 || '';
             meta.rollbackSlot = null;
             meta.rollbackVersion = '';
             meta.lastError = reason || 'manual_rollback';
@@ -8247,11 +8273,23 @@
               var remoteVer = item.version || manifest.version;
               var cmp = compareVersions(remoteVer, localVer);
               var needsUpdate = cmp > 0 || (config.allowDowngrade && cmp !== 0);
+              var localSha = String(
+                (meta && meta.sha256) ||
+                (cOpts.builtinHashes && cOpts.builtinHashes[aid]) ||
+                ''
+              ).trim().toLowerCase();
+              var remoteSha = String(item.sha256 || '').trim().toLowerCase();
+              var hashMatched = Boolean(localSha && remoteSha && localSha === remoteSha);
+              if (hashMatched) {
+                needsUpdate = false;
+              }
               return {
                 assetId: aid,
                 localVersion: localVer,
                 remoteVersion: remoteVer,
                 needsUpdate: needsUpdate,
+                hashMatched: hashMatched,
+                localSha256: localSha,
                 sha256: item.sha256 || '',
                 path: item.path || item.url || item.file || ''
               };
@@ -8370,10 +8408,27 @@
           };
         }
         if (!res.ok) {
-          emit(EVENTS.DOWNLOAD, { stage: 'failed', cardId: cardId, assetId: assetId, error: res.error, errors: res.errors });
-          emit(EVENTS.ERROR, { stage: 'download', cardId: cardId, assetId: assetId, error: res.error });
+          var dlSubErr = Array.isArray(res.errors) && res.errors.length ? res.errors[0] : null;
+          var dlHttpStatus = (dlSubErr && typeof dlSubErr.httpStatus === 'number') ? dlSubErr.httpStatus : 0;
+          var dlDetail = (dlSubErr && dlSubErr.error && dlSubErr.error !== res.error)
+            ? (res.error + ' (' + dlSubErr.error + ')')
+            : (res.error || 'ALL_SOURCES_FAILED');
+          if (dlHttpStatus && String(dlDetail).indexOf('HTTP_' + dlHttpStatus) < 0) {
+            dlDetail += ', HTTP_' + dlHttpStatus;
+          }
+          emit(EVENTS.DOWNLOAD, { stage: 'failed', cardId: cardId, assetId: assetId, error: res.error, httpStatus: dlHttpStatus, errors: res.errors });
+          emit(EVENTS.ERROR, { stage: 'download', cardId: cardId, assetId: assetId, error: res.error, httpStatus: dlHttpStatus });
           updateBadge({ status: 'error', cardId: cardId });
-          return { ok: false, offline: true, cardId: cardId, assetId: assetId, error: res.error, errors: res.errors };
+          return {
+            ok: false,
+            offline: true,
+            cardId: cardId,
+            assetId: assetId,
+            error: res.error,
+            httpStatus: dlHttpStatus,
+            errors: res.errors,
+            reason: 'APPLY_FAILED [' + assetId + ']: ' + dlDetail
+          };
         }
         if (signal && signal.aborted) {
           var postReason = String(signal.reason || 'ABORTED');
@@ -8406,7 +8461,14 @@
           return sw;
         }, function (err) {
           updateBadge({ status: 'error', cardId: cardId });
-          return { ok: false, cardId: cardId, assetId: assetId, error: err && err.message ? err.message : String(err) };
+          var commitErrMsg = err && err.message ? err.message : String(err);
+          return {
+            ok: false,
+            cardId: cardId,
+            assetId: assetId,
+            error: commitErrMsg,
+            reason: 'APPLY_FAILED [' + assetId + ']: ' + commitErrMsg
+          };
         });
       });
     }
@@ -8557,6 +8619,35 @@
             cardId: cardId,
             latestVersion: checkRes.latestVersion
           });
+          if (!allOk) {
+            var firstFail = null;
+            for (var fi = 0; fi < results.length; fi++) {
+              if (!results[fi] || !results[fi].ok) {
+                firstFail = results[fi];
+                break;
+              }
+            }
+            var failAssetId = (firstFail && firstFail.assetId) || 'unknown_asset';
+            var failSubErr = (firstFail && Array.isArray(firstFail.errors) && firstFail.errors.length) ? firstFail.errors[0] : null;
+            var failHttpStatus = (firstFail && firstFail.httpStatus) || (failSubErr && failSubErr.httpStatus) || 0;
+            var failErrText = (firstFail && firstFail.error) || (failSubErr && failSubErr.error) || 'UNKNOWN_ERROR';
+            if (firstFail && firstFail.error && failSubErr && failSubErr.error && firstFail.error !== failSubErr.error) {
+              failErrText = firstFail.error + ' (' + failSubErr.error + ')';
+            }
+            if (failHttpStatus && String(failErrText).indexOf('HTTP_' + failHttpStatus) < 0) {
+              failErrText += ', HTTP_' + failHttpStatus;
+            }
+            return {
+              ok: false,
+              cardId: cardId,
+              version: checkRes.latestVersion,
+              failedAssetId: failAssetId,
+              httpStatus: failHttpStatus,
+              error: (firstFail && firstFail.error) || 'APPLY_FAILED',
+              reason: 'APPLY_FAILED [' + failAssetId + ']: ' + failErrText,
+              results: results
+            };
+          }
           return { ok: allOk, cardId: cardId, version: checkRes.latestVersion, results: results };
         });
       });
