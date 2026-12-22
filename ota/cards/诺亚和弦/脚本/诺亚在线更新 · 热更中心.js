@@ -1,13 +1,13 @@
 // @chord-script order=18 enabled=true
 // ============================================================================
 // 诺亚在线更新 · 热更中心 —— 单文件自包含内联产物（由 工具/sync_ota_runtime.py 自动生成）
-// bundle_sha256: 690b47271bfd5f39
+// bundle_sha256: 914a532194134f67
 //   - [auth] community_auth.js (sha256=2c3d1eb031c8, bytes=87891)
 //   - [th] th_api_adapter.js (sha256=3e747dbea69f, bytes=70413)
 //   - [mvu] mvu_migrator.js (sha256=12e0b1d88f49, bytes=27430)
 //   - [importer] local_card_importer.js (sha256=1ae57ccf052e, bytes=36786)
-//   - [core] updater_core.js (sha256=602e04bcb124, bytes=124030)
-//   - [ui] updater_ui.js (sha256=047a56b77c81, bytes=205025)
+//   - [core] updater_core.js (sha256=860a1a63ade9, bytes=126012)
+//   - [ui] updater_ui.js (sha256=a9e28613c5e3, bytes=209597)
 // 警告：请勿直接手改本文件，源码位于 组件/诺亚在线更新底座/
 // ============================================================================
 
@@ -6537,6 +6537,18 @@
     };
   }
 
+  function isBinaryArtifactAsset(assetId, itemOrOpts) {
+    var aid = String(assetId || (itemOrOpts && itemOrOpts.assetId) || '').trim();
+    if (aid === 'card_artifact') return true;
+    var item = (itemOrOpts && typeof itemOrOpts === 'object') ? itemOrOpts : {};
+    var type = String(item.type || '').trim().toLowerCase();
+    if (type === 'artifact') return true;
+    var rawPath = String(item.path || item.url || item.file || '').trim();
+    var pathNoQuery = rawPath.split(/[?#]/)[0];
+    if (/\.png$/i.test(pathNoQuery)) return true;
+    return false;
+  }
+
   function encodeRelPath(relPath) {
     var raw = String(relPath || '').trim();
     if (!raw || /^https?:\/\//i.test(raw)) return raw;
@@ -8268,6 +8280,18 @@
           return Promise.all(assetIds.map(function (aid) {
             var item = assetsMap[aid];
             if (!item || typeof item !== 'object') return Promise.resolve(null);
+            if (isBinaryArtifactAsset(aid, item)) {
+              return Promise.resolve({
+                assetId: aid,
+                localVersion: '0.0.0',
+                remoteVersion: item.version || manifest.version,
+                needsUpdate: false,
+                skippedReason: 'binary_artifact',
+                type: item.type || 'artifact',
+                sha256: item.sha256 || '',
+                path: item.path || item.url || item.file || ''
+              });
+            }
             return getStorage().get('meta', makeAssetKey(cardId, aid)).then(function (meta) {
               var localVer = (meta && meta.activeVersion) || (cOpts.builtinVersions && cOpts.builtinVersions[aid]) || '0.0.0';
               var remoteVer = item.version || manifest.version;
@@ -8344,6 +8368,15 @@
 
     function downloadSingleAsset(cardId, assetId, dlOpts) {
       var dOpts = dlOpts || {};
+      if (isBinaryArtifactAsset(assetId, dOpts)) {
+        return Promise.resolve({
+          ok: true,
+          skipped: true,
+          skippedReason: 'binary_artifact',
+          cardId: cardId,
+          assetId: String(assetId || '')
+        });
+      }
       var channel = dOpts.channel || dOpts.default_channel || config.channel;
       var version = dOpts.version || '0.0.0';
       var expectedSha = dOpts.sha256 || '';
@@ -8565,10 +8598,30 @@
       var signal = optsObj.signal || null;
       return checkUpdate(cardId, optsObj).then(function (checkRes) {
         if (!checkRes.ok || !checkRes.hasUpdate) return checkRes;
+        var pendingUpdates = (Array.isArray(checkRes.updates) ? checkRes.updates : []).filter(function (u) {
+          return Boolean(u) && !isBinaryArtifactAsset(u.assetId, u);
+        });
+        if (!pendingUpdates.length) {
+          updateBadge({
+            hasUpdate: false,
+            count: 0,
+            status: 'up_to_date',
+            cardId: cardId,
+            latestVersion: checkRes.latestVersion
+          });
+          return {
+            ok: true,
+            cardId: cardId,
+            version: checkRes.latestVersion,
+            skipped: true,
+            skippedReason: 'binary_artifact',
+            results: []
+          };
+        }
         var results = [];
         var abortedRes = null;
         var chain = Promise.resolve();
-        checkRes.updates.forEach(function (u) {
+        pendingUpdates.forEach(function (u) {
           chain = chain.then(function () {
             if (abortedRes) return;
             if (signal && signal.aborted) {
@@ -9460,6 +9513,7 @@
   const VALID_MODES = ['notify', 'auto', 'off'];
   const LEGACY_AUTO_NOTICE_TEXT = '第二期起需手动确认更新，避免误改存档与自定义内容';
   const SAFE_MERGE_GUARANTEE_TEXT = '绝不丢当前存档、聊天记录与自定义世界书/正则（世界书/正则三方无损合并，玩家自建与已改官方条目 100% 保留，MVU 仅补缺失字段并自动备份最多 3 份快照）';
+  const INCREMENTAL_UPDATE_HINT_TEXT = '仅增量更新变更资产，自动跳过整卡 PNG 与未改动文件（只下载变动脚本与条目，不覆写自定义内容）';
   const MODE_META = {
     notify: {
       label: '仅提示手动更新（默认）',
@@ -9751,6 +9805,59 @@
     if (/manual/.test(lower)) return '手动创建的快照';
     if (/auto/.test(lower)) return '系统自动备份';
     return raw;
+  }
+
+  function humanizeOtaError(rawCode, rawMessage, rawDetail) {
+    const codeStr = String(rawCode || '').trim();
+    const msgStr = String(rawMessage || '').trim();
+    const detailStr = String(rawDetail || '').trim();
+    const joined = `${codeStr} ${msgStr} ${detailStr}`;
+    const isCardArtifact = /card_artifact|\.png\b/i.test(joined);
+    const has403 = /HTTP[_\s-]?403|\b403\b/i.test(joined);
+    const has404 = /HTTP[_\s-]?404|\b404\b/i.test(joined);
+    const hasAllFailed = /ALL_SOURCES_FAILED/i.test(joined);
+    const hasApplyFailed = /APPLY_FAILED/i.test(joined);
+
+    if (has403 && isCardArtifact) {
+      return {
+        matched: true,
+        title: '整卡大文件被 CDN 拦截（HTTP 403）',
+        message: '检测到旧清单包含整卡 PNG（card_artifact），因超出免费 CDN 单文件体积上限被拦截（403）。热更仅增量更新变更脚本与条目、会自动跳过整卡 PNG；请点击「检查更新」刷新清单，或切换更新源 / 使用下方「本地更新包导入」。'
+      };
+    }
+    if (has403) {
+      return {
+        matched: true,
+        title: 'CDN 单文件超限或网络拦截（HTTP 403）',
+        message: 'CDN 单文件超限或当前网络节点拦截了该请求（HTTP 403），已保留当前版本不影响游玩。建议切换更新源、检查代理后重试，或使用下方「本地更新包导入」。'
+      };
+    }
+    if (has404) {
+      return {
+        matched: true,
+        title: '远端更新文件暂未同步（HTTP 404）',
+        message: '当前镜像节点尚未同步该更新文件或路径已变更（HTTP 404），已保留当前版本。建议等待 1～3 分钟后点击「检查更新」重试，或切换更新源。'
+      };
+    }
+    if (hasAllFailed) {
+      return {
+        matched: true,
+        title: '全部更新镜像源连接失败',
+        message: '多条更新源均未能拉取变更资产（可能为网络波动、CDN 限流或代理拦截），已保留当前版本不影响游玩。建议切换更新源或稍后重试，也可使用下方「本地更新包导入」。'
+      };
+    }
+    if (hasApplyFailed) {
+      return {
+        matched: true,
+        title: '增量更新应用失败',
+        message: '下载或写入变更资产时遇到异常，已自动保留当前版本与存档。建议点击「检查更新」重试或切换更新源，可展开「错误详情」查看原始日志。'
+      };
+    }
+    return {
+      matched: false,
+      title: '',
+      message: msgStr || '更新过程发生异常'
+    };
   }
 
   function getViewportWidth() {
@@ -11306,7 +11413,7 @@
           state.hasUpdate = true;
           if (p.latestVersion || p.version) state.latestVersion = String(p.latestVersion || p.version);
           state.progressPct = 25;
-          state.statusText = `发现新版本 ${state.latestVersion || ''}，可随时下载更新`.trim();
+          state.statusText = `发现新版本 ${state.latestVersion || ''}，可随时下载更新（仅增量更新变更资产，自动跳过整卡 PNG 与未改动文件）`.trim();
         } else {
           state.hasUpdate = false;
           state.progressPct = 100;
@@ -11319,12 +11426,17 @@
         state.busy = false;
         state.step = 1;
         state.stepState = 'error';
-        state.statusText = '当前处于离线状态或更新源暂不可达，不影响正常游玩';
+        const offlineCode = String(p.error || p.code || 'OFFLINE');
+        const offlineDetail = String(p.detail || p.error || '');
+        const friendlyOffline = humanizeOtaError(offlineCode, '当前处于离线状态或更新源暂不可达，不影响正常游玩', offlineDetail);
+        state.statusText = friendlyOffline.matched ? friendlyOffline.message : '当前处于离线状态或更新源暂不可达，不影响正常游玩';
         state.errorInfo = {
-          code: String(p.error || p.code || 'OFFLINE'),
+          code: offlineCode,
           stage: '检查清单',
+          friendlyTitle: friendlyOffline.title,
           message: state.statusText,
-          detail: String(p.detail || p.error || ''),
+          rawMessage: String(p.message || p.error || ''),
+          detail: offlineDetail,
           time: formatTime(Date.now())
         };
         refreshAllViews();
@@ -11334,7 +11446,7 @@
       state.step = 1;
       state.stepState = 'running';
       state.progressPct = Number.isFinite(Number(p.percent)) ? Number(p.percent) : 15;
-      state.statusText = String(p.message || '正在检查远程更新清单…');
+      state.statusText = String(p.message || '正在检查远程更新清单（仅增量更新变更资产，自动跳过整卡 PNG 与未改动文件）…');
       state.errorInfo = null;
       state.lastCheckAt = Date.now();
       refreshAllViews();
@@ -11350,7 +11462,7 @@
       state.step = 1;
       state.stepState = 'done';
       state.progressPct = 25;
-      state.statusText = `发现新版本 ${state.latestVersion || ''}，等待下载应用`.trim();
+      state.statusText = `发现新版本 ${state.latestVersion || ''}，等待下载应用（仅增量更新变更资产，自动跳过整卡 PNG 与未改动文件）`.trim();
       state.errorInfo = null;
       refreshAllViews();
       return;
@@ -11375,13 +11487,22 @@
         state.busy = false;
         state.step = 2;
         state.stepState = 'error';
-        const msg = String(p.message || p.error || '下载更新资产失败，已保留当前版本');
-        state.statusText = msg;
+        const dlCode = String(p.code || p.error || 'DOWNLOAD_FAILED');
+        const dlRawMsg = String(p.message || p.error || '下载更新资产失败，已保留当前版本');
+        const dlDetail = [
+          p.detail ? String(p.detail) : '',
+          p.assetId ? `asset=${p.assetId}` : '',
+          p.httpStatus ? `HTTP_${p.httpStatus}` : ''
+        ].filter(Boolean).join(' | ');
+        const friendlyDl = humanizeOtaError(dlCode, dlRawMsg, dlDetail);
+        state.statusText = friendlyDl.message;
         state.errorInfo = {
-          code: String(p.code || p.error || 'DOWNLOAD_FAILED'),
+          code: dlCode,
           stage: '下载资产',
-          message: msg,
-          detail: String(p.detail || (p.assetId ? `asset=${p.assetId}` : '')),
+          friendlyTitle: friendlyDl.title,
+          message: friendlyDl.message,
+          rawMessage: dlRawMsg,
+          detail: dlDetail,
           time: formatTime(Date.now())
         };
         refreshAllViews();
@@ -11579,13 +11700,22 @@
       state.step = name.indexOf('verify') >= 0 ? 3 : normalizeStepFromPayload(name, p);
       state.stepState = 'error';
       const code = String(p.code || p.reason || (name.indexOf('verify') >= 0 ? 'SHA256_VERIFY_FAILED' : 'OTA_ERROR'));
-      const msg = String(p.message || p.error || (name.indexOf('verify') >= 0 ? 'SHA-256 或签名校验未通过，已保留原槽位' : '更新过程发生异常'));
-      state.statusText = msg;
+      const rawMsg = String(p.message || p.error || (name.indexOf('verify') >= 0 ? 'SHA-256 或签名校验未通过，已保留原槽位' : '更新过程发生异常'));
+      const detailText = [
+        p.detail ? String(p.detail) : '',
+        p.stack ? String(p.stack) : '',
+        p.assetId ? `asset=${p.assetId}` : '',
+        p.httpStatus ? `HTTP_${p.httpStatus}` : ''
+      ].filter(Boolean).join('\n');
+      const friendlyErr = humanizeOtaError(code, rawMsg, detailText);
+      state.statusText = friendlyErr.message;
       state.errorInfo = {
         code,
         stage: (STEPS[state.step - 1] && STEPS[state.step - 1].label) || '更新流程',
-        message: msg,
-        detail: String(p.detail || p.stack || (p.assetId ? `asset=${p.assetId}` : '') || ''),
+        friendlyTitle: friendlyErr.title,
+        message: friendlyErr.message,
+        rawMessage: rawMsg,
+        detail: detailText,
         time: formatTime(Date.now())
       };
       refreshAllViews();
@@ -11855,6 +11985,9 @@
             handleOtaEvent('ota:error', {
               code: res.reason || res.code || 'APPLY_FAILED',
               stage: 'download',
+              assetId: res.failedAssetId || res.assetId || '',
+              httpStatus: res.httpStatus || 0,
+              detail: res.reason || res.detail || '',
               message: String(res.message || res.error || '更新应用失败')
             });
           } else if (state.stepState === 'running' || !state.readyToReload) {
@@ -13954,7 +14087,7 @@
     const errHtml = state.errorInfo ? `
       <div class="nj-ota-err-box">
         <div class="nj-ota-err-hd">
-          <span>⚠ ${esc(state.errorInfo.stage)}失败（${esc(state.errorInfo.code)}）</span>
+          <span>⚠ ${esc(state.errorInfo.friendlyTitle || `${state.errorInfo.stage}失败（${state.errorInfo.code}）`)}</span>
           <button type="button" class="nj-ota-btn sm" data-ota-act="toggle-err">${state.errorExpanded ? '收起详情' : '错误详情'}</button>
         </div>
         <div>${esc(state.errorInfo.message)}</div>
@@ -13962,6 +14095,7 @@
           `时间: ${state.errorInfo.time}`,
           `阶段: ${state.errorInfo.stage}`,
           `错误码: ${state.errorInfo.code}`,
+          state.errorInfo.rawMessage && state.errorInfo.rawMessage !== state.errorInfo.message ? `原始信息: ${state.errorInfo.rawMessage}` : '',
           state.errorInfo.detail ? `详情: ${state.errorInfo.detail}` : ''
         ].filter(Boolean).join('\n'))}</pre>` : ''}
       </div>
@@ -14310,6 +14444,7 @@
           <div class="nj-ota-steps">${stepsHtml}</div>
           <div class="nj-ota-bar-track"><div class="${barCls}" style="width:${state.progressPct}%"></div></div>
           <div class="nj-ota-status-line">${esc(state.statusText)}</div>
+          <div class="nj-ota-status-line" data-ota-hint="incremental-skip">⚡ ${esc(INCREMENTAL_UPDATE_HINT_TEXT)}</div>
           ${errHtml}
         </div>
 

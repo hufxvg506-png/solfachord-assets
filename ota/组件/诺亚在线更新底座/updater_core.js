@@ -290,6 +290,18 @@
     };
   }
 
+  function isBinaryArtifactAsset(assetId, itemOrOpts) {
+    var aid = String(assetId || (itemOrOpts && itemOrOpts.assetId) || '').trim();
+    if (aid === 'card_artifact') return true;
+    var item = (itemOrOpts && typeof itemOrOpts === 'object') ? itemOrOpts : {};
+    var type = String(item.type || '').trim().toLowerCase();
+    if (type === 'artifact') return true;
+    var rawPath = String(item.path || item.url || item.file || '').trim();
+    var pathNoQuery = rawPath.split(/[?#]/)[0];
+    if (/\.png$/i.test(pathNoQuery)) return true;
+    return false;
+  }
+
   function encodeRelPath(relPath) {
     var raw = String(relPath || '').trim();
     if (!raw || /^https?:\/\//i.test(raw)) return raw;
@@ -2021,6 +2033,18 @@
           return Promise.all(assetIds.map(function (aid) {
             var item = assetsMap[aid];
             if (!item || typeof item !== 'object') return Promise.resolve(null);
+            if (isBinaryArtifactAsset(aid, item)) {
+              return Promise.resolve({
+                assetId: aid,
+                localVersion: '0.0.0',
+                remoteVersion: item.version || manifest.version,
+                needsUpdate: false,
+                skippedReason: 'binary_artifact',
+                type: item.type || 'artifact',
+                sha256: item.sha256 || '',
+                path: item.path || item.url || item.file || ''
+              });
+            }
             return getStorage().get('meta', makeAssetKey(cardId, aid)).then(function (meta) {
               var localVer = (meta && meta.activeVersion) || (cOpts.builtinVersions && cOpts.builtinVersions[aid]) || '0.0.0';
               var remoteVer = item.version || manifest.version;
@@ -2097,6 +2121,15 @@
 
     function downloadSingleAsset(cardId, assetId, dlOpts) {
       var dOpts = dlOpts || {};
+      if (isBinaryArtifactAsset(assetId, dOpts)) {
+        return Promise.resolve({
+          ok: true,
+          skipped: true,
+          skippedReason: 'binary_artifact',
+          cardId: cardId,
+          assetId: String(assetId || '')
+        });
+      }
       var channel = dOpts.channel || dOpts.default_channel || config.channel;
       var version = dOpts.version || '0.0.0';
       var expectedSha = dOpts.sha256 || '';
@@ -2318,10 +2351,30 @@
       var signal = optsObj.signal || null;
       return checkUpdate(cardId, optsObj).then(function (checkRes) {
         if (!checkRes.ok || !checkRes.hasUpdate) return checkRes;
+        var pendingUpdates = (Array.isArray(checkRes.updates) ? checkRes.updates : []).filter(function (u) {
+          return Boolean(u) && !isBinaryArtifactAsset(u.assetId, u);
+        });
+        if (!pendingUpdates.length) {
+          updateBadge({
+            hasUpdate: false,
+            count: 0,
+            status: 'up_to_date',
+            cardId: cardId,
+            latestVersion: checkRes.latestVersion
+          });
+          return {
+            ok: true,
+            cardId: cardId,
+            version: checkRes.latestVersion,
+            skipped: true,
+            skippedReason: 'binary_artifact',
+            results: []
+          };
+        }
         var results = [];
         var abortedRes = null;
         var chain = Promise.resolve();
-        checkRes.updates.forEach(function (u) {
+        pendingUpdates.forEach(function (u) {
           chain = chain.then(function () {
             if (abortedRes) return;
             if (signal && signal.aborted) {
