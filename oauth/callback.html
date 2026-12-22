@@ -43,7 +43,10 @@
   <div class="card">
     <h1 id="title">正在完成 Discord 授权…</h1>
     <p id="msg">请稍候，正在将验证结果传回 SillyTavern。</p>
-    <button type="button" onclick="window.close()">关闭此窗口</button>
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+      <button type="button" id="copyBtn" style="display:none;background:#2a3656;color:#e9eefb;border:1px solid rgba(212,175,55,0.4);">一键复制授权链接</button>
+      <button type="button" onclick="window.close()">关闭此窗口</button>
+    </div>
   </div>
   <script>
     (function () {
@@ -52,6 +55,7 @@
       var raw = hash || search;
       var titleEl = document.getElementById('title');
       var msgEl = document.getElementById('msg');
+      var copyBtn = document.getElementById('copyBtn');
 
       function parseParams(str) {
         var out = {};
@@ -105,7 +109,22 @@
         }, 450);
       } else {
         titleEl.textContent = '授权已获取，但未检测到酒馆父窗口';
-        msgEl.textContent = '请复制当前浏览器地址栏完整链接，回到酒馆「高级凭证」中粘贴提交。';
+        msgEl.textContent = '因浏览器安全隔离未能自动回传，请点下方「一键复制授权链接」，回到酒馆「高级凭证」粘贴并点验证提交。';
+        if (copyBtn) {
+          copyBtn.style.display = 'inline-block';
+          copyBtn.onclick = function () {
+            var txt = window.location.href;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(txt).then(function () {
+                copyBtn.textContent = '已复制，请回酒馆粘贴';
+              }, function () {
+                prompt('请复制以下授权链接：', txt);
+              });
+            } else {
+              prompt('请复制以下授权链接：', txt);
+            }
+          };
+        }
       }
     })();
   </script>
