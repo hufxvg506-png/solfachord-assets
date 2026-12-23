@@ -1,13 +1,13 @@
 // @chord-script order=18 enabled=true
 // ============================================================================
 // 诺亚在线更新 · 热更中心 —— 单文件自包含内联产物（由 工具/sync_ota_runtime.py 自动生成）
-// bundle_sha256: 914a532194134f67
+// bundle_sha256: ad3540d36339f77f
 //   - [auth] community_auth.js (sha256=2c3d1eb031c8, bytes=87891)
 //   - [th] th_api_adapter.js (sha256=3e747dbea69f, bytes=70413)
 //   - [mvu] mvu_migrator.js (sha256=12e0b1d88f49, bytes=27430)
 //   - [importer] local_card_importer.js (sha256=1ae57ccf052e, bytes=36786)
-//   - [core] updater_core.js (sha256=860a1a63ade9, bytes=126012)
-//   - [ui] updater_ui.js (sha256=a9e28613c5e3, bytes=209597)
+//   - [core] updater_core.js (sha256=003e563c74ec, bytes=127572)
+//   - [ui] updater_ui.js (sha256=88f39f658e6e, bytes=213395)
 // 警告：请勿直接手改本文件，源码位于 组件/诺亚在线更新底座/
 // ============================================================================
 
@@ -6641,7 +6641,10 @@
       hashFn: opts.hashFn || null,
       importer: opts.importer || null,
       adapter: opts.adapter || null,
-      auth: opts.auth || null
+      auth: opts.auth || null,
+      builtinHashes: (opts.builtinHashes && typeof opts.builtinHashes === 'object' && !Array.isArray(opts.builtinHashes))
+        ? cloneShallow(opts.builtinHashes)
+        : {}
     };
 
     var rawMode = 'prompt';
@@ -7184,11 +7187,46 @@
         return Promise.resolve({ ok: false, expected: '', actual: '', reason: 'MISSING_EXPECTED_SHA256' });
       }
       return sha256(input).then(function (actual) {
+        if (actual === expected) {
+          return {
+            ok: true,
+            expected: expected,
+            actual: actual,
+            normalized: false,
+            reason: ''
+          };
+        }
+        if (typeof input === 'string') {
+          var normalized = input.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+          if (normalized !== input) {
+            return sha256(normalized).then(function (normActual) {
+              if (normActual === expected) {
+                return {
+                  ok: true,
+                  expected: expected,
+                  actual: normActual,
+                  rawActual: actual,
+                  normalized: true,
+                  reason: ''
+                };
+              }
+              return {
+                ok: false,
+                expected: expected,
+                actual: actual,
+                normalizedActual: normActual,
+                normalized: false,
+                reason: 'SHA256_MISMATCH'
+              };
+            });
+          }
+        }
         return {
-          ok: actual === expected,
+          ok: false,
           expected: expected,
           actual: actual,
-          reason: actual === expected ? '' : 'SHA256_MISMATCH'
+          normalized: false,
+          reason: 'SHA256_MISMATCH'
         };
       });
     }
@@ -8300,6 +8338,7 @@
               var localSha = String(
                 (meta && meta.sha256) ||
                 (cOpts.builtinHashes && cOpts.builtinHashes[aid]) ||
+                (config.builtinHashes && config.builtinHashes[aid]) ||
                 ''
               ).trim().toLowerCase();
               var remoteSha = String(item.sha256 || '').trim().toLowerCase();
@@ -9334,6 +9373,8 @@
         var k = keys[i];
         if (k === 'sources' && Array.isArray(patch.sources)) {
           config.sources = patch.sources.slice();
+        } else if (k === 'builtinHashes' && patch.builtinHashes && typeof patch.builtinHashes === 'object' && !Array.isArray(patch.builtinHashes)) {
+          config.builtinHashes = cloneShallow(patch.builtinHashes);
         } else if (k === 'storage' && patch.storage) {
           storage = patch.storage;
           if (attachedMigrator && typeof attachedMigrator.setStorage === 'function') {
@@ -9359,6 +9400,7 @@
         allowAutoUpdateOptIn: modeState.allowAutoUpdateOptIn,
         maxBackups: config.maxBackups,
         sources: config.sources.slice(),
+        builtinHashes: cloneShallow(config.builtinHashes),
         maxRaceSources: config.maxRaceSources,
         requestTimeoutMs: config.requestTimeoutMs,
         raceTimeoutMs: config.raceTimeoutMs,
@@ -9641,6 +9683,7 @@
     cardId: '',
     assetId: '',
     assets: [],
+    totalAssetCount: 0,
     pendingUpdates: [],
     currentVersion: '内置版',
     latestVersion: '',
@@ -11202,6 +11245,7 @@
     // 2) 解包 assets 数组（优先提取主资产的 activeVersion / activeSlot / prevSlot）
     if (Array.isArray(snap.assets)) {
       state.assets = snap.assets.slice();
+      state.totalAssetCount = snap.assets.length;
       const primary = snap.assets.find(a => a && state.assetId && a.assetId === state.assetId)
         || snap.assets.find(a => a && (a.activeSlot || a.activeVersion || a.rollbackSlot || a.prevSlot))
         || snap.assets[0];
@@ -11257,10 +11301,20 @@
     if (snap.crashCount != null && Number.isFinite(Number(snap.crashCount))) {
       state.crashCount = Number(snap.crashCount);
     }
+    if (snap.manifest && Array.isArray(snap.manifest.assets) && !Array.isArray(snap.assets)) {
+      state.totalAssetCount = snap.manifest.assets.length;
+    } else if (snap.manifest && snap.manifest.assets && typeof snap.manifest.assets === 'object' && !Array.isArray(snap.assets)) {
+      state.totalAssetCount = Object.keys(snap.manifest.assets).length;
+    } else if (snap.totalAssets != null && Number.isFinite(Number(snap.totalAssets)) && Number(snap.totalAssets) > 0) {
+      state.totalAssetCount = Number(snap.totalAssets);
+    }
     if (typeof snap.hasUpdate === 'boolean') state.hasUpdate = snap.hasUpdate;
     if (snap.count != null && Number.isFinite(Number(snap.count))) state.updateCount = Number(snap.count);
     if (typeof snap.readyToReload === 'boolean') state.readyToReload = snap.readyToReload;
-    if (Array.isArray(snap.updates)) state.pendingUpdates = snap.updates.slice();
+    if (Array.isArray(snap.updates)) {
+      state.pendingUpdates = snap.updates.slice();
+      state.updateCount = snap.updates.length;
+    }
     const mappedMode = normalizeUiMode(snap.mode !== undefined ? snap.mode : snap.updateMode);
     if (mappedMode) {
       if (mappedMode === 'auto') {
@@ -11352,6 +11406,53 @@
     return state.step || 1;
   }
 
+  function getIncrementalCounts(source) {
+    const src = (source && typeof source === 'object') ? source : null;
+    let total = 0;
+    if (src) {
+      if (Array.isArray(src.assets)) total = src.assets.length;
+      else if (src.manifest && Array.isArray(src.manifest.assets)) total = src.manifest.assets.length;
+      else if (src.manifest && src.manifest.assets && typeof src.manifest.assets === 'object') total = Object.keys(src.manifest.assets).length;
+      else if (src.totalAssets != null && Number.isFinite(Number(src.totalAssets)) && Number(src.totalAssets) > 0) total = Number(src.totalAssets);
+    }
+    if (!total) {
+      if (Array.isArray(state.assets) && state.assets.length) total = state.assets.length;
+      else if (state.totalAssetCount > 0) total = state.totalAssetCount;
+    }
+
+    let toDownload = null;
+    if (src) {
+      if (Array.isArray(src.updates)) toDownload = src.updates.length;
+      else if (src.count != null && Number.isFinite(Number(src.count))) toDownload = Math.max(0, Number(src.count));
+    }
+    if (toDownload === null) {
+      if (Array.isArray(state.pendingUpdates) && (state.pendingUpdates.length > 0 || !state.hasUpdate)) {
+        toDownload = state.pendingUpdates.length;
+      } else if (state.updateCount > 0) {
+        toDownload = state.updateCount;
+      } else {
+        toDownload = 0;
+      }
+    }
+    if (total < toDownload) total = toDownload;
+    const skipped = Math.max(0, total - toDownload);
+    return { total, skipped, toDownload };
+  }
+
+  function formatIncrementalCountText(source) {
+    const { total, skipped, toDownload } = getIncrementalCounts(source);
+    if (total > 0 && toDownload > 0) {
+      return `共 ${total} 项，已自动跳过 ${skipped} 项未改动文件，仅需下载 ${toDownload} 项更新`;
+    }
+    if (total > 0 && toDownload === 0) {
+      return `共 ${total} 项，已自动跳过 ${total} 项未改动文件，无需下载`;
+    }
+    if (toDownload > 0) {
+      return `仅需下载 ${toDownload} 项更新（已自动跳过整卡 PNG 与未改动文件）`;
+    }
+    return INCREMENTAL_UPDATE_HINT_TEXT;
+  }
+
   function handleOtaEvent(rawName, payload) {
     if (state.cleaned) return;
     const p = (payload && typeof payload === 'object') ? payload : {};
@@ -11405,6 +11506,14 @@
     if (name === 'checking' || name === 'check' || name === 'check_start') {
       const stage = String(p.stage || '').toLowerCase();
       if (stage === 'done') {
+        if (Array.isArray(p.assets)) {
+          state.assets = p.assets.slice();
+          state.totalAssetCount = p.assets.length;
+        }
+        if (Array.isArray(p.updates)) {
+          state.pendingUpdates = p.updates.slice();
+          state.updateCount = p.updates.length;
+        }
         state.busy = false;
         state.step = 1;
         state.stepState = 'done';
@@ -11413,11 +11522,12 @@
           state.hasUpdate = true;
           if (p.latestVersion || p.version) state.latestVersion = String(p.latestVersion || p.version);
           state.progressPct = 25;
-          state.statusText = `发现新版本 ${state.latestVersion || ''}，可随时下载更新（仅增量更新变更资产，自动跳过整卡 PNG 与未改动文件）`.trim();
+          state.statusText = `发现新版本 ${state.latestVersion || ''}（${formatIncrementalCountText(p)}），可随时下载更新`.trim();
         } else {
           state.hasUpdate = false;
           state.progressPct = 100;
-          state.statusText = String(p.message || '当前已是最新版本');
+          const c = getIncrementalCounts(p);
+          state.statusText = String(p.message || (c.total > 0 ? `当前已是最新版本（共 ${c.total} 项，已自动跳过 ${c.total} 项未改动文件，无需下载）` : '当前已是最新版本'));
         }
         refreshAllViews();
         return;
@@ -11454,6 +11564,14 @@
     }
 
     if (name === 'available' || name === 'update-available' || name === 'update_available') {
+      if (Array.isArray(p.assets)) {
+        state.assets = p.assets.slice();
+        state.totalAssetCount = p.assets.length;
+      }
+      if (Array.isArray(p.updates)) {
+        state.pendingUpdates = p.updates.slice();
+        state.updateCount = p.updates.length;
+      }
       state.busy = false;
       state.hasUpdate = true;
       if (p.version || p.latestVersion || p.remoteVersion) {
@@ -11462,7 +11580,7 @@
       state.step = 1;
       state.stepState = 'done';
       state.progressPct = 25;
-      state.statusText = `发现新版本 ${state.latestVersion || ''}，等待下载应用（仅增量更新变更资产，自动跳过整卡 PNG 与未改动文件）`.trim();
+      state.statusText = `发现新版本 ${state.latestVersion || ''}（${formatIncrementalCountText(p)}），等待下载应用`.trim();
       state.errorInfo = null;
       refreshAllViews();
       return;
@@ -11946,7 +12064,11 @@
       refreshAllViews();
       return { ok: false, blocked: true, reason: 'TH_API_DEGRADED_WRITE_BLOCKED' };
     }
-    handleOtaEvent('ota:download', { stage: 'start', message: '已收到手动确认，正在启动资产下载与双槽写入…' });
+    const dlCounts = getIncrementalCounts();
+    const dlStartMsg = (dlCounts.total > 0 && dlCounts.toDownload > 0)
+      ? `已收到手动确认，正在启动增量下载（${formatIncrementalCountText()}）…`
+      : '已收到手动确认，正在启动资产下载与双槽写入…';
+    handleOtaEvent('ota:download', { stage: 'start', message: dlStartMsg });
     const core = getCore();
     const { cardId, assetId } = resolveCardContext();
     const updates = Array.isArray(state.pendingUpdates) ? state.pendingUpdates.slice() : [];
@@ -14444,7 +14566,7 @@
           <div class="nj-ota-steps">${stepsHtml}</div>
           <div class="nj-ota-bar-track"><div class="${barCls}" style="width:${state.progressPct}%"></div></div>
           <div class="nj-ota-status-line">${esc(state.statusText)}</div>
-          <div class="nj-ota-status-line" data-ota-hint="incremental-skip">⚡ ${esc(INCREMENTAL_UPDATE_HINT_TEXT)}</div>
+          <div class="nj-ota-status-line" data-ota-hint="incremental-skip">⚡ ${esc(formatIncrementalCountText())}</div>
           ${errHtml}
         </div>
 
@@ -14507,6 +14629,7 @@
         latestVersion: m.version || m.latestVersion || o.latestVersion,
         channel: m.channel || o.channel,
         manifest: m,
+        assets: Array.isArray(o.assets) ? o.assets : (Array.isArray(m.assets) ? m.assets : undefined),
         updates: Array.isArray(o.updates) ? o.updates : (Array.isArray(m.updates) ? m.updates : undefined),
         hasUpdate: o.hasUpdate !== undefined ? Boolean(o.hasUpdate) : true
       });
@@ -14931,8 +15054,8 @@
   }
   if (otaRef && typeof otaRef.configure === 'function') {
     try {
-      // 仅注入单卡唯一 ASCII cardId，不覆盖已有用户自定义 sources
-      otaRef.configure({ cardId: 'noah_chord' });
+      // 注入单卡唯一 ASCII cardId 与出厂 LF 归一化哈希表（剔除热更中心自身防自指），不覆盖已有用户自定义 sources
+      otaRef.configure({ cardId: 'noah_chord', builtinHashes: {"regex_html:主角人设归档美化": "3d039124029bbe5b28fedf66ed01a1bc35764d45202b1ae39dd0c0ba5e42e702", "regex_html:修罗场对峙美化": "a4e24bc1852e66a8c27f165f4c7d8648269835396fe25041a566f864de5b5c46", "regex_html:原创人物归档美化": "17556cbc11d61ac5e4e8fdb85d331e1471a2a905829e83bb6507ba7be409d956", "regex_html:变量更新中美化": "a86c4230807964820c2c3acff8984af7b0460ebed83dbad9a585f232da52873d", "regex_html:变量更新美化": "f531e8b182190b5cd0ab1ba11f1cf33bd3fc959ed69b8ef6bdf747e59534863a", "regex_html:大招奥义美化": "dcd8733669e5f7759803c50cd85bbf9069ae7b3e90ac963bb9d5588a3df85a4c", "regex_html:开局表单界面": "b6f8dc6f5d9f4e477d3a951a21457c9763275c5eec71423d3050aaca28ec09b6", "regex_html:正文对话美化": "8607b9450a2689b187d6ca5f98d4680f98fc7c39647837e86aff52a6a3e657fa", "regex_html:正文时辰解包美化": "babff1a20a92577e92e9d4117844fd6d28e388b95fa7dcffe38ff23528d9e087", "regex_html:状态栏界面": "f8dd483bff1b0a903b9ca563e4fa203c21b2aa1e44827863dc6b829dbe4674d0", "regex_html:羁绊突破美化": "0eaf72afb69b86a56bd8a41d90a6925a6b5200dd499e988b09628e8548af1044", "regex_html:自定义世界观归档美化": "43d157e757463dc21a8f6c64c84678c3ff1489d5a91439cb416cb79ba5a13970", "script:主角人设归档_写世界书": "afa7bd67f58c343a8af456c34d3dc291dbab25c288624460b9030da47a84cab5", "script:人物生成与调试器 · 人物捏调": "eec2492fd7f37e478b1cdeb0de89165d7cf9bd4a96833228daf891072b10958c", "script:全局氛围音乐 · 留声机": "a1481f77cdd109d45baae5fadb6ec114938accd29d1b5f53754be1c2c1ad2874", "script:判定_卡片动画": "5e9ea402c401a350f94373fda162acdfd65f079895ca5b442fedf1b286139c20", "script:和弦交互战斗 · 调律战盘": "85dd0c6841d3dc5b499842224c78ce2193579c2c358c91fb66f930577ef73146", "script:和弦运行时守护 · 机械账结算": "8ff508e86126444a2e158a08603996e13099f24ca1593f62a692d1b9e00f9bd0", "script:大区 · 极乐霓虹界": "9a45f8fce325107280d132b3145482ce55a65c974f55390318199742418efa8b", "script:大区 · 高天神原区": "f061230060b8d756d9b1203120f80b951b31c61f66fcc1292ee0d4f613fbbf39", "script:开局调律舱 · 核心引擎": "edabe1a236d4fc948d37a566adad3576f6285832e135d9c3d81c8239b3d87af3", "script:渲染瘦身守护（防卡顿）": "37118e9aecbae38d38d402557831308df3783e830be05da28a45cbf0817e794c", "script:演出卡片共享样式 · 十区换皮": "2d520a4bca5b58d852fc975f136bbe70eaeada31c0bc0f9805eb5e16096310a9", "script:诺亚创意工坊 · 联网工坊": "59126a9fcafb604dd7d2a38ed0f02783b9c47b99cca7ea687ab5ee5e2446e9bf", "script:诺亚剧院 · 正文沉浸全屏壳": "9b38d224c3616496ebe26acae83815d8b4cb5e4ae43c4848511f27debbff9de0", "script:诺亚悬浮坞 · 统一入口收纳": "9f77b20097c23f6b056e09fd1034664641fdf1f89491cb88daa690a8db8be06f", "script:诺亚终端 · 随身小手机": "9f142e844fb25d781ef4a767da4af46d95042e21137c750bed8c188fe2583e6e", "script:调律大本营 · 双页操作台": "b827483bebda97a057d7276c7ad3ddd6fb4d932c7a7a0f31be311262869da17f"} });
     } catch (_) {}
   }
 })();

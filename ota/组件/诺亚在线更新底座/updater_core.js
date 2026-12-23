@@ -394,7 +394,10 @@
       hashFn: opts.hashFn || null,
       importer: opts.importer || null,
       adapter: opts.adapter || null,
-      auth: opts.auth || null
+      auth: opts.auth || null,
+      builtinHashes: (opts.builtinHashes && typeof opts.builtinHashes === 'object' && !Array.isArray(opts.builtinHashes))
+        ? cloneShallow(opts.builtinHashes)
+        : {}
     };
 
     var rawMode = 'prompt';
@@ -937,11 +940,46 @@
         return Promise.resolve({ ok: false, expected: '', actual: '', reason: 'MISSING_EXPECTED_SHA256' });
       }
       return sha256(input).then(function (actual) {
+        if (actual === expected) {
+          return {
+            ok: true,
+            expected: expected,
+            actual: actual,
+            normalized: false,
+            reason: ''
+          };
+        }
+        if (typeof input === 'string') {
+          var normalized = input.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+          if (normalized !== input) {
+            return sha256(normalized).then(function (normActual) {
+              if (normActual === expected) {
+                return {
+                  ok: true,
+                  expected: expected,
+                  actual: normActual,
+                  rawActual: actual,
+                  normalized: true,
+                  reason: ''
+                };
+              }
+              return {
+                ok: false,
+                expected: expected,
+                actual: actual,
+                normalizedActual: normActual,
+                normalized: false,
+                reason: 'SHA256_MISMATCH'
+              };
+            });
+          }
+        }
         return {
-          ok: actual === expected,
+          ok: false,
           expected: expected,
           actual: actual,
-          reason: actual === expected ? '' : 'SHA256_MISMATCH'
+          normalized: false,
+          reason: 'SHA256_MISMATCH'
         };
       });
     }
@@ -2053,6 +2091,7 @@
               var localSha = String(
                 (meta && meta.sha256) ||
                 (cOpts.builtinHashes && cOpts.builtinHashes[aid]) ||
+                (config.builtinHashes && config.builtinHashes[aid]) ||
                 ''
               ).trim().toLowerCase();
               var remoteSha = String(item.sha256 || '').trim().toLowerCase();
@@ -3087,6 +3126,8 @@
         var k = keys[i];
         if (k === 'sources' && Array.isArray(patch.sources)) {
           config.sources = patch.sources.slice();
+        } else if (k === 'builtinHashes' && patch.builtinHashes && typeof patch.builtinHashes === 'object' && !Array.isArray(patch.builtinHashes)) {
+          config.builtinHashes = cloneShallow(patch.builtinHashes);
         } else if (k === 'storage' && patch.storage) {
           storage = patch.storage;
           if (attachedMigrator && typeof attachedMigrator.setStorage === 'function') {
@@ -3112,6 +3153,7 @@
         allowAutoUpdateOptIn: modeState.allowAutoUpdateOptIn,
         maxBackups: config.maxBackups,
         sources: config.sources.slice(),
+        builtinHashes: cloneShallow(config.builtinHashes),
         maxRaceSources: config.maxRaceSources,
         requestTimeoutMs: config.requestTimeoutMs,
         raceTimeoutMs: config.raceTimeoutMs,

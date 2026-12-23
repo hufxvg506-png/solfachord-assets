@@ -165,6 +165,7 @@
     cardId: '',
     assetId: '',
     assets: [],
+    totalAssetCount: 0,
     pendingUpdates: [],
     currentVersion: '内置版',
     latestVersion: '',
@@ -1726,6 +1727,7 @@
     // 2) 解包 assets 数组（优先提取主资产的 activeVersion / activeSlot / prevSlot）
     if (Array.isArray(snap.assets)) {
       state.assets = snap.assets.slice();
+      state.totalAssetCount = snap.assets.length;
       const primary = snap.assets.find(a => a && state.assetId && a.assetId === state.assetId)
         || snap.assets.find(a => a && (a.activeSlot || a.activeVersion || a.rollbackSlot || a.prevSlot))
         || snap.assets[0];
@@ -1781,10 +1783,20 @@
     if (snap.crashCount != null && Number.isFinite(Number(snap.crashCount))) {
       state.crashCount = Number(snap.crashCount);
     }
+    if (snap.manifest && Array.isArray(snap.manifest.assets) && !Array.isArray(snap.assets)) {
+      state.totalAssetCount = snap.manifest.assets.length;
+    } else if (snap.manifest && snap.manifest.assets && typeof snap.manifest.assets === 'object' && !Array.isArray(snap.assets)) {
+      state.totalAssetCount = Object.keys(snap.manifest.assets).length;
+    } else if (snap.totalAssets != null && Number.isFinite(Number(snap.totalAssets)) && Number(snap.totalAssets) > 0) {
+      state.totalAssetCount = Number(snap.totalAssets);
+    }
     if (typeof snap.hasUpdate === 'boolean') state.hasUpdate = snap.hasUpdate;
     if (snap.count != null && Number.isFinite(Number(snap.count))) state.updateCount = Number(snap.count);
     if (typeof snap.readyToReload === 'boolean') state.readyToReload = snap.readyToReload;
-    if (Array.isArray(snap.updates)) state.pendingUpdates = snap.updates.slice();
+    if (Array.isArray(snap.updates)) {
+      state.pendingUpdates = snap.updates.slice();
+      state.updateCount = snap.updates.length;
+    }
     const mappedMode = normalizeUiMode(snap.mode !== undefined ? snap.mode : snap.updateMode);
     if (mappedMode) {
       if (mappedMode === 'auto') {
@@ -1876,6 +1888,53 @@
     return state.step || 1;
   }
 
+  function getIncrementalCounts(source) {
+    const src = (source && typeof source === 'object') ? source : null;
+    let total = 0;
+    if (src) {
+      if (Array.isArray(src.assets)) total = src.assets.length;
+      else if (src.manifest && Array.isArray(src.manifest.assets)) total = src.manifest.assets.length;
+      else if (src.manifest && src.manifest.assets && typeof src.manifest.assets === 'object') total = Object.keys(src.manifest.assets).length;
+      else if (src.totalAssets != null && Number.isFinite(Number(src.totalAssets)) && Number(src.totalAssets) > 0) total = Number(src.totalAssets);
+    }
+    if (!total) {
+      if (Array.isArray(state.assets) && state.assets.length) total = state.assets.length;
+      else if (state.totalAssetCount > 0) total = state.totalAssetCount;
+    }
+
+    let toDownload = null;
+    if (src) {
+      if (Array.isArray(src.updates)) toDownload = src.updates.length;
+      else if (src.count != null && Number.isFinite(Number(src.count))) toDownload = Math.max(0, Number(src.count));
+    }
+    if (toDownload === null) {
+      if (Array.isArray(state.pendingUpdates) && (state.pendingUpdates.length > 0 || !state.hasUpdate)) {
+        toDownload = state.pendingUpdates.length;
+      } else if (state.updateCount > 0) {
+        toDownload = state.updateCount;
+      } else {
+        toDownload = 0;
+      }
+    }
+    if (total < toDownload) total = toDownload;
+    const skipped = Math.max(0, total - toDownload);
+    return { total, skipped, toDownload };
+  }
+
+  function formatIncrementalCountText(source) {
+    const { total, skipped, toDownload } = getIncrementalCounts(source);
+    if (total > 0 && toDownload > 0) {
+      return `共 ${total} 项，已自动跳过 ${skipped} 项未改动文件，仅需下载 ${toDownload} 项更新`;
+    }
+    if (total > 0 && toDownload === 0) {
+      return `共 ${total} 项，已自动跳过 ${total} 项未改动文件，无需下载`;
+    }
+    if (toDownload > 0) {
+      return `仅需下载 ${toDownload} 项更新（已自动跳过整卡 PNG 与未改动文件）`;
+    }
+    return INCREMENTAL_UPDATE_HINT_TEXT;
+  }
+
   function handleOtaEvent(rawName, payload) {
     if (state.cleaned) return;
     const p = (payload && typeof payload === 'object') ? payload : {};
@@ -1929,6 +1988,14 @@
     if (name === 'checking' || name === 'check' || name === 'check_start') {
       const stage = String(p.stage || '').toLowerCase();
       if (stage === 'done') {
+        if (Array.isArray(p.assets)) {
+          state.assets = p.assets.slice();
+          state.totalAssetCount = p.assets.length;
+        }
+        if (Array.isArray(p.updates)) {
+          state.pendingUpdates = p.updates.slice();
+          state.updateCount = p.updates.length;
+        }
         state.busy = false;
         state.step = 1;
         state.stepState = 'done';
@@ -1937,11 +2004,12 @@
           state.hasUpdate = true;
           if (p.latestVersion || p.version) state.latestVersion = String(p.latestVersion || p.version);
           state.progressPct = 25;
-          state.statusText = `发现新版本 ${state.latestVersion || ''}，可随时下载更新（仅增量更新变更资产，自动跳过整卡 PNG 与未改动文件）`.trim();
+          state.statusText = `发现新版本 ${state.latestVersion || ''}（${formatIncrementalCountText(p)}），可随时下载更新`.trim();
         } else {
           state.hasUpdate = false;
           state.progressPct = 100;
-          state.statusText = String(p.message || '当前已是最新版本');
+          const c = getIncrementalCounts(p);
+          state.statusText = String(p.message || (c.total > 0 ? `当前已是最新版本（共 ${c.total} 项，已自动跳过 ${c.total} 项未改动文件，无需下载）` : '当前已是最新版本'));
         }
         refreshAllViews();
         return;
@@ -1978,6 +2046,14 @@
     }
 
     if (name === 'available' || name === 'update-available' || name === 'update_available') {
+      if (Array.isArray(p.assets)) {
+        state.assets = p.assets.slice();
+        state.totalAssetCount = p.assets.length;
+      }
+      if (Array.isArray(p.updates)) {
+        state.pendingUpdates = p.updates.slice();
+        state.updateCount = p.updates.length;
+      }
       state.busy = false;
       state.hasUpdate = true;
       if (p.version || p.latestVersion || p.remoteVersion) {
@@ -1986,7 +2062,7 @@
       state.step = 1;
       state.stepState = 'done';
       state.progressPct = 25;
-      state.statusText = `发现新版本 ${state.latestVersion || ''}，等待下载应用（仅增量更新变更资产，自动跳过整卡 PNG 与未改动文件）`.trim();
+      state.statusText = `发现新版本 ${state.latestVersion || ''}（${formatIncrementalCountText(p)}），等待下载应用`.trim();
       state.errorInfo = null;
       refreshAllViews();
       return;
@@ -2470,7 +2546,11 @@
       refreshAllViews();
       return { ok: false, blocked: true, reason: 'TH_API_DEGRADED_WRITE_BLOCKED' };
     }
-    handleOtaEvent('ota:download', { stage: 'start', message: '已收到手动确认，正在启动资产下载与双槽写入…' });
+    const dlCounts = getIncrementalCounts();
+    const dlStartMsg = (dlCounts.total > 0 && dlCounts.toDownload > 0)
+      ? `已收到手动确认，正在启动增量下载（${formatIncrementalCountText()}）…`
+      : '已收到手动确认，正在启动资产下载与双槽写入…';
+    handleOtaEvent('ota:download', { stage: 'start', message: dlStartMsg });
     const core = getCore();
     const { cardId, assetId } = resolveCardContext();
     const updates = Array.isArray(state.pendingUpdates) ? state.pendingUpdates.slice() : [];
@@ -4968,7 +5048,7 @@
           <div class="nj-ota-steps">${stepsHtml}</div>
           <div class="nj-ota-bar-track"><div class="${barCls}" style="width:${state.progressPct}%"></div></div>
           <div class="nj-ota-status-line">${esc(state.statusText)}</div>
-          <div class="nj-ota-status-line" data-ota-hint="incremental-skip">⚡ ${esc(INCREMENTAL_UPDATE_HINT_TEXT)}</div>
+          <div class="nj-ota-status-line" data-ota-hint="incremental-skip">⚡ ${esc(formatIncrementalCountText())}</div>
           ${errHtml}
         </div>
 
@@ -5031,6 +5111,7 @@
         latestVersion: m.version || m.latestVersion || o.latestVersion,
         channel: m.channel || o.channel,
         manifest: m,
+        assets: Array.isArray(o.assets) ? o.assets : (Array.isArray(m.assets) ? m.assets : undefined),
         updates: Array.isArray(o.updates) ? o.updates : (Array.isArray(m.updates) ? m.updates : undefined),
         hasUpdate: o.hasUpdate !== undefined ? Boolean(o.hasUpdate) : true
       });
