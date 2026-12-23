@@ -9,8 +9,8 @@
   var VALID_MODES = ['prompt', 'auto', 'lock'];
   var DEFAULT_OTA_SOURCES = [
     'https://hufxvg506-png.github.io/solfachord-assets/ota',
-    'https://cdn.jsdelivr.net/gh/hufxvg506-png/solfachord-assets@main/ota',
-    'https://raw.githubusercontent.com/hufxvg506-png/solfachord-assets/main/ota'
+    'https://raw.githubusercontent.com/hufxvg506-png/solfachord-assets/main/ota',
+    'https://cdn.jsdelivr.net/gh/hufxvg506-png/solfachord-assets@main/ota'
   ];
 
   var EVENTS = Object.freeze({
@@ -2275,26 +2275,116 @@
           stage: 'done', cardId: cardId, assetId: assetId, version: version,
           source: res.source, size: res.data.length, durationMs: res.durationMs
         });
-        return commitSlot(cardId, assetId, {
-          code: res.data,
-          version: version,
-          channel: channel,
-          sha256: expectedSha,
-          source: res.source
-        }).then(function (sw) {
-          updateBadge({ status: 'updated', hasUpdate: false, count: 0, cardId: cardId, latestVersion: version });
-          return sw;
-        }, function (err) {
-          updateBadge({ status: 'error', cardId: cardId });
-          var commitErrMsg = err && err.message ? err.message : String(err);
-          return {
-            ok: false,
+        function appendShaCacheBust(rawUrl, shaHex) {
+          var u = String(rawUrl || '').trim();
+          var shortSha = String(shaHex || '').trim().toLowerCase().slice(0, 8);
+          if (!u || !shortSha) return u;
+          if (!/(?:@main|github\.io)/i.test(u)) return u;
+          if (/[?&]sha=/i.test(u)) return u;
+          var hashIdx = u.indexOf('#');
+          var base = hashIdx >= 0 ? u.slice(0, hashIdx) : u;
+          var hash = hashIdx >= 0 ? u.slice(hashIdx) : '';
+          return base + (base.indexOf('?') >= 0 ? '&' : '?') + 'sha=' + encodeURIComponent(shortSha) + hash;
+        }
+        function runFallbackQueue(triedNames, triedUrls, remainingCandidates, lastErrMsg) {
+          if (!remainingCandidates.length) {
+            updateBadge({ status: 'error', cardId: cardId });
+            return Promise.resolve({
+              ok: false,
+              cardId: cardId,
+              assetId: assetId,
+              error: lastErrMsg,
+              triedSources: triedNames,
+              reason: 'APPLY_FAILED [' + assetId + ']: ' + lastErrMsg + (triedNames.length > 1 ? ' (tried=' + triedNames.join(',') + ')' : '')
+            });
+          }
+          var nextCand = remainingCandidates.shift();
+          var bustUrl = appendShaCacheBust(nextCand.url, expectedSha);
+          var nextSrc = {
+            name: nextCand.name,
+            url: bustUrl,
+            headers: nextCand.headers || null,
+            timeoutMs: nextCand.timeoutMs || config.requestTimeoutMs
+          };
+          triedNames.push(nextCand.name);
+          triedUrls.push(bustUrl);
+          emit(EVENTS.DOWNLOAD, {
+            stage: 'retry_sha_mismatch',
             cardId: cardId,
             assetId: assetId,
-            error: commitErrMsg,
-            reason: 'APPLY_FAILED [' + assetId + ']: ' + commitErrMsg
-          };
+            nextSource: nextCand.name,
+            url: bustUrl
+          });
+          return raceFetch([nextSrc], {
+            path: '',
+            responseType: 'text',
+            fetch: dOpts.fetch,
+            headers: authGate.headers,
+            raceTimeoutMs: dOpts.raceTimeoutMs,
+            signal: signal,
+            validate: function (txt) { return typeof txt === 'string' && txt.length > 0; }
+          }).then(function (retryRes) {
+            if (retryRes && retryRes.aborted) {
+              return {
+                ok: false,
+                offline: false,
+                aborted: true,
+                cardId: cardId,
+                assetId: assetId,
+                reason: retryRes.reason || 'ABORTED',
+                error: 'ABORTED'
+              };
+            }
+            if (!retryRes || !retryRes.ok) {
+              return runFallbackQueue(triedNames, triedUrls, remainingCandidates, lastErrMsg);
+            }
+            return tryCommitOrFallback(retryRes, triedNames, triedUrls, remainingCandidates, lastErrMsg);
+          });
+        }
+        function tryCommitOrFallback(dlRes, triedNames, triedUrls, remainingCandidates, lastErrMsg) {
+          return commitSlot(cardId, assetId, {
+            code: dlRes.data,
+            version: version,
+            channel: channel,
+            sha256: expectedSha,
+            source: dlRes.source
+          }).then(function (sw) {
+            updateBadge({ status: 'updated', hasUpdate: false, count: 0, cardId: cardId, latestVersion: version });
+            return sw;
+          }, function (err) {
+            var commitErrMsg = err && err.message ? err.message : String(err);
+            var isMismatch = /SHA256_MISMATCH/i.test(commitErrMsg);
+            if (!isMismatch || !remainingCandidates.length) {
+              updateBadge({ status: 'error', cardId: cardId });
+              return {
+                ok: false,
+                cardId: cardId,
+                assetId: assetId,
+                error: commitErrMsg,
+                triedSources: triedNames,
+                reason: 'APPLY_FAILED [' + assetId + ']: ' + commitErrMsg + (triedNames.length > 1 ? ' (tried=' + triedNames.join(',') + ')' : '')
+              };
+            }
+            return runFallbackQueue(triedNames, triedUrls, remainingCandidates, lastErrMsg || commitErrMsg);
+          });
+        }
+        var allCandidates = normalizeSources(effectiveSources, effectivePath);
+        var failedName = String(res.source || '');
+        var failedUrl = String(res.url || '');
+        var fallbackQueue = allCandidates.filter(function (c) {
+          return c && c.url !== failedUrl && !(failedName && c.name === failedName && c.url === failedUrl);
         });
+        // Also retry the winning candidate once with ?sha=<8> if it's @main / github.io and no cache bust was present
+        var winBustUrl = appendShaCacheBust(failedUrl, expectedSha);
+        if (winBustUrl && winBustUrl !== failedUrl) {
+          fallbackQueue.push({
+            name: (failedName || 'source') + '#sha',
+            url: winBustUrl,
+            headers: null,
+            timeoutMs: config.requestTimeoutMs
+          });
+        }
+        return tryCommitOrFallback(res, failedName ? [failedName] : [], failedUrl ? [failedUrl] : [], fallbackQueue, '');
       });
     }
 
