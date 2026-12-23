@@ -125,6 +125,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
     theme: 'dark',          // 'dark' (夜幕剧场) | 'paper' (纸笺明读)
     imgFit: 'contain',      // 'contain' (完整立绘+氛围底衬) | 'cover' (电影感铺满)
     split: 'balanced',      // 'balanced' | 'art' | 'read'
+    splitPct: 0,            // 桌面端拖拽分栏百分比（24~72，0=使用预设 split）
     fontSize: 16,           // 13 ~ 24
     galOpacity: 88,         // 55 ~ 96 (%)
     galHeight: 'md',        // 'sm' | 'md' | 'lg'
@@ -132,7 +133,10 @@ if(typeof module!==U&&module.exports)module.exports=api;
     followLatest: true,     // 新消息到来时自动跳至最新楼层
     proseStyle: 'cinema',   // 'cinema' (极乐宽银幕正文美化，默认) | 'novel' (轻小说精装) | 'plain' (纯净正文)
     // v2.0 视觉小说与活舞台增强
-    spriteMode: 'auto',     // 'auto' (无图顶立绘+Galgame前景) | 'always' (始终叠加立绘) | 'off'
+    spriteMode: 'auto',     // 'auto' (无图顶立绘+有图自动隐藏立绘框) | 'always' (始终叠加立绘/有图降级为80px圆章) | 'off'
+    spriteBadgeCorner: 'bl',// always 模式下有 CG 时圆形玻璃徽章角位：'bl' | 'br'
+    spriteBadgeFolded: false,// always 模式下有 CG 时圆形玻璃徽章是否折叠
+    stageCollapsed: false,  // 手机端 CG 舞台折叠状态
     kenBurns: true,         // 舞台 CG 缓推微动
     stageFx: true,          // 十区天气/昼夜极轻 Canvas 氛围粒子
     vnStepper: false,       // Galgame 逐句演播模式（可一键在楼层头切换）
@@ -1070,13 +1074,84 @@ if(typeof module!==U&&module.exports)module.exports=api;
 /* --- 模式 A：左图右文剧院 --- */
 #${OVERLAY_ID}[data-mode="theater"] .njt-main {
   display: grid;
-  grid-template-columns: minmax(320px, 48%) minmax(0, 1fr);
+  grid-template-columns: minmax(240px, var(--njt-split-pct, 48%)) 8px minmax(0, 1fr);
 }
-#${OVERLAY_ID}[data-mode="theater"][data-split="art"] .njt-main {
-  grid-template-columns: minmax(360px, 58%) minmax(0, 1fr);
+#${OVERLAY_ID}[data-mode="theater"][data-split="art"] {
+  --njt-split-pct: 58%;
 }
-#${OVERLAY_ID}[data-mode="theater"][data-split="read"] .njt-main {
-  grid-template-columns: minmax(260px, 36%) minmax(0, 1fr);
+#${OVERLAY_ID}[data-mode="theater"][data-split="read"] {
+  --njt-split-pct: 36%;
+}
+#${OVERLAY_ID} .njt-resizer {
+  display: none;
+}
+#${OVERLAY_ID}[data-mode="theater"] .njt-resizer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 8px;
+  cursor: col-resize;
+  user-select: none;
+  touch-action: none;
+  background: rgba(255, 255, 255, 0.025);
+  border-left: 1px solid rgba(255, 255, 255, 0.06);
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  position: relative;
+  z-index: 12;
+  transition: background 0.16s ease;
+}
+#${OVERLAY_ID}[data-mode="theater"] .njt-resizer::after {
+  content: "";
+  width: 2px;
+  height: 36px;
+  border-radius: 999px;
+  background: rgba(217, 186, 130, 0.36);
+  transition: background 0.16s ease, height 0.16s ease;
+}
+#${OVERLAY_ID}[data-mode="theater"] .njt-resizer:hover,
+#${OVERLAY_ID}[data-mode="theater"] .njt-resizer.is-dragging {
+  background: color-mix(in srgb, var(--njt-acc) 18%, transparent);
+}
+#${OVERLAY_ID}[data-mode="theater"] .njt-resizer:hover::after,
+#${OVERLAY_ID}[data-mode="theater"] .njt-resizer.is-dragging::after {
+  background: var(--njt-acc);
+  height: 54px;
+}
+#${OVERLAY_ID} .njt-stage-collapse-btn,
+#${OVERLAY_ID} .njt-mobile-dock {
+  display: none;
+}
+#${OVERLAY_ID} .njt-load-more-bar {
+  display: flex;
+  justify-content: center;
+  margin: 0 auto 12px;
+  max-width: 66ch;
+}
+#${OVERLAY_ID} .njt-load-more-bar[hidden] {
+  display: none !important;
+}
+#${OVERLAY_ID} .njt-load-more-btn {
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(217, 186, 130, 0.36);
+  background: rgba(15, 23, 42, 0.72);
+  color: #e2e8f0;
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+#${OVERLAY_ID}[data-theme="paper"] .njt-load-more-btn {
+  background: rgba(246, 238, 222, 0.92);
+  color: #3d2c12;
+  border-color: rgba(138, 102, 42, 0.36);
+}
+#${OVERLAY_ID} .njt-load-more-btn:hover {
+  border-color: var(--njt-acc);
+}
+#${OVERLAY_ID}[data-sleeping="1"],
+#${OVERLAY_ID}[data-sleeping="1"] * {
+  animation-play-state: paused !important;
+  transition: none !important;
 }
 @media (max-width: 859px) {
   #${OVERLAY_ID}[data-mode="theater"] .njt-main,
@@ -1084,6 +1159,72 @@ if(typeof module!==U&&module.exports)module.exports=api;
   #${OVERLAY_ID}[data-mode="theater"][data-split="read"] .njt-main {
     grid-template-columns: 1fr;
     grid-template-rows: minmax(190px, 36dvh) minmax(0, 1fr);
+  }
+  #${OVERLAY_ID}[data-mode="theater"] .njt-resizer {
+    display: none !important;
+  }
+  #${OVERLAY_ID}[data-mode="theater"] .njt-stage-collapse-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    position: absolute;
+    left: 50%;
+    bottom: 6px;
+    transform: translateX(-50%);
+    z-index: 16;
+    padding: 3px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(8, 12, 22, 0.78);
+    backdrop-filter: blur(8px);
+    color: #e2e8f0;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  #${OVERLAY_ID}[data-mode="theater"][data-stage-collapsed="1"] .njt-main {
+    grid-template-rows: 36px minmax(0, 1fr) !important;
+  }
+  #${OVERLAY_ID}[data-mode="theater"][data-stage-collapsed="1"] .njt-stage-img,
+  #${OVERLAY_ID}[data-mode="theater"][data-stage-collapsed="1"] .njt-stage-blur,
+  #${OVERLAY_ID}[data-mode="theater"][data-stage-collapsed="1"] .njt-stage-empty,
+  #${OVERLAY_ID}[data-mode="theater"][data-stage-collapsed="1"] .njt-stage-tools,
+  #${OVERLAY_ID}[data-mode="theater"][data-stage-collapsed="1"] .njt-sprite-stage,
+  #${OVERLAY_ID}[data-mode="theater"][data-stage-collapsed="1"] .njt-cast-strip {
+    display: none !important;
+  }
+  #${OVERLAY_ID}[data-mode="theater"][data-stage-collapsed="1"] .njt-stage-collapse-btn {
+    bottom: 50%;
+    transform: translate(-50%, 50%);
+  }
+  #${OVERLAY_ID} .njt-mobile-dock {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    position: fixed;
+    right: 10px;
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+    z-index: 26;
+    pointer-events: auto;
+  }
+  #${OVERLAY_ID}[data-ui-hidden="1"] .njt-mobile-dock {
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+  #${OVERLAY_ID} .njt-mobile-dock button {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(10, 15, 28, 0.82);
+    backdrop-filter: blur(10px);
+    color: #f1f5f9;
+    font-size: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.36);
+    cursor: pointer;
   }
 }
 
@@ -1379,6 +1520,91 @@ if(typeof module!==U&&module.exports)module.exports=api;
 }
 #${OVERLAY_ID}[data-mode="galgame"] .njt-sprite-tag {
   bottom: 16px;
+}
+/* always 模式有 CG 时降级为可折叠/切角的 80px 圆形玻璃徽章（带径向柔化边缘） */
+#${OVERLAY_ID}[data-sprite-badge="1"] .njt-sprite-stage {
+  inset: auto auto 54px 14px;
+  width: auto;
+  height: auto;
+  padding: 5px;
+  gap: 6px;
+  align-items: center;
+  justify-content: flex-start;
+  overflow: visible;
+  pointer-events: auto;
+  border-radius: 999px;
+  background: rgba(12, 16, 26, 0.56);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  z-index: 14;
+}
+#${OVERLAY_ID}[data-sprite-badge="1"][data-sprite-corner="br"] .njt-sprite-stage {
+  inset: auto 14px 54px auto;
+  flex-direction: row-reverse;
+}
+#${OVERLAY_ID}[data-sprite-badge="1"] .njt-sprite-slot {
+  width: 80px;
+  height: 80px;
+  max-width: 80px;
+  max-height: 80px;
+  border-radius: 50%;
+  overflow: hidden;
+  transform: none !important;
+  filter: none !important;
+  cursor: pointer;
+}
+#${OVERLAY_ID}[data-sprite-badge="1"] .njt-sprite-img {
+  width: 80px;
+  height: 80px;
+  object-fit: cover;
+  object-position: center 15%;
+  border-radius: 50%;
+  border: none;
+  -webkit-mask-image: radial-gradient(circle, #000 66%, transparent 100%);
+  mask-image: radial-gradient(circle, #000 66%, transparent 100%);
+}
+#${OVERLAY_ID}[data-sprite-badge="1"] .njt-sprite-tag {
+  display: none;
+}
+#${OVERLAY_ID}[data-sprite-badge="1"] .njt-badge-ctrls {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 2px;
+}
+#${OVERLAY_ID}[data-sprite-badge="1"] .njt-badge-ctrl-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(15, 23, 42, 0.82);
+  color: #e2e8f0;
+  font-size: 11px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+#${OVERLAY_ID}[data-sprite-badge="1"] .njt-badge-ctrl-btn:hover {
+  border-color: var(--njt-acc);
+  color: #fff;
+}
+#${OVERLAY_ID}[data-sprite-badge="1"][data-sprite-folded="1"] .njt-sprite-slot {
+  display: none;
+}
+#${OVERLAY_ID}[data-sprite-badge="1"][data-sprite-folded="1"] .njt-badge-ctrls {
+  flex-direction: row;
+  padding: 2px 4px;
+}
+#${OVERLAY_ID}[data-sprite-badge="1"][data-sprite-folded="1"] .njt-badge-fold-pill {
+  width: auto;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  white-space: nowrap;
 }
 
 /* 十区天气/昼夜极轻氛围粒子画布 */
@@ -1817,12 +2043,15 @@ if(typeof module!==U&&module.exports)module.exports=api;
 /* 极乐区宽银幕暗房正文美化（王家卫宽银幕杂志 × VA-11 深黑曜石暗房，默认启用） */
 #${OVERLAY_ID}[data-prose-style="cinema"][data-theme="dark"] .njt-prose:not(:has(.nj-cinema-stage)) {
   position: relative;
-  padding: 44px 24px 34px 48px;
+  max-width: 66ch;
+  margin-left: auto;
+  margin-right: auto;
+  padding: 42px 26px 34px 38px;
   border-radius: 4px;
-  border: 1px solid rgba(217, 186, 130, 0.34);
+  border: 1px solid rgba(217, 186, 130, 0.28);
   background:
-    radial-gradient(circle at 92% 8%, rgba(0, 245, 212, 0.06), transparent 44%),
-    radial-gradient(circle at 10% 92%, rgba(217, 186, 130, 0.075), transparent 46%),
+    radial-gradient(circle at 92% 8%, rgba(0, 245, 212, 0.05), transparent 44%),
+    radial-gradient(circle at 10% 92%, rgba(217, 186, 130, 0.065), transparent 46%),
     #0C0F14;
   box-shadow: 0 12px 34px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.05);
   color: #EEF2F7;
@@ -1831,21 +2060,31 @@ if(typeof module!==U&&module.exports)module.exports=api;
   overflow: hidden;
 }
 #${OVERLAY_ID}[data-prose-style="cinema"][data-mode="galgame"][data-theme="dark"] .njt-prose:not(:has(.nj-cinema-stage)) {
-  padding: 34px 16px 24px 38px;
+  max-width: 68ch;
+  padding: 34px 18px 24px 34px;
   background:
     radial-gradient(circle at 92% 8%, rgba(0, 245, 212, 0.05), transparent 44%),
     rgba(12, 15, 20, 0.84);
-  border-color: rgba(217, 186, 130, 0.30);
+  border-color: rgba(217, 186, 130, 0.26);
 }
 #${OVERLAY_ID}[data-prose-style="cinema"][data-theme="paper"] .njt-prose:not(:has(.nj-cinema-stage)) {
   position: relative;
-  padding: 40px 22px 30px 44px;
+  max-width: 66ch;
+  margin-left: auto;
+  margin-right: auto;
+  padding: 38px 24px 30px 36px;
   border-radius: 4px;
-  border: 1.5px solid rgba(138, 102, 42, 0.34);
+  border: 1.5px solid rgba(138, 102, 42, 0.30);
   background: linear-gradient(180deg, rgba(255, 252, 246, 0.96), rgba(246, 240, 228, 0.94));
   box-shadow: 6px 6px 0 rgba(24, 41, 71, 0.10);
   line-height: 1.88;
   overflow: hidden;
+}
+#${OVERLAY_ID}[data-prose-style="cinema"] .njt-prose p {
+  margin: 0 0 1.15em;
+}
+#${OVERLAY_ID}[data-prose-style="cinema"] .njt-prose p:last-child {
+  margin-bottom: 0;
 }
 #${OVERLAY_ID} .njt-prose .njt-cinema-top {
   position: absolute; left: 0; right: 0; top: 0; height: 22px; padding: 0 12px;
@@ -1863,23 +2102,24 @@ if(typeof module!==U&&module.exports)module.exports=api;
   background-size: 16px 6px, 4px 3px; background-position: 0 bottom, 0 bottom; background-repeat: repeat-x;
 }
 #${OVERLAY_ID} .njt-prose .njt-cinema-spine {
-  position: absolute; left: 0; top: 29px; bottom: 16px; width: 32px;
+  position: absolute; left: 0; top: 29px; bottom: 16px; width: 22px;
   display: flex; align-items: center; justify-content: center;
   writing-mode: vertical-rl; text-orientation: mixed;
-  border-right: 1px solid rgba(217, 186, 130, 0.26);
-  background: linear-gradient(180deg, rgba(217, 186, 130, 0.085), transparent 68%);
-  font-family: "JetBrains Mono", Consolas, monospace; font-size: 8.5px; font-weight: 700;
-  letter-spacing: 0.18em; color: rgba(217, 186, 130, 0.78);
+  border-right: 1px solid rgba(217, 186, 130, 0.14);
+  background: linear-gradient(180deg, rgba(217, 186, 130, 0.04), transparent 68%);
+  font-family: "JetBrains Mono", Consolas, monospace; font-size: 8px; font-weight: 700;
+  letter-spacing: 0.16em; color: rgba(217, 186, 130, 0.44);
+  opacity: 0.52;
   overflow: hidden; white-space: nowrap; pointer-events: none; user-select: none; z-index: 2;
 }
 #${OVERLAY_ID} .njt-prose .njt-cinema-stamp {
   position: absolute; top: 36px; right: 14px;
-  width: 46px; height: 46px; border-radius: 50%;
-  border: 1.5px dashed rgba(217, 186, 130, 0.44);
+  width: 44px; height: 44px; border-radius: 50%;
+  border: 1.2px dashed rgba(217, 186, 130, 0.28);
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   transform: rotate(-11deg); font-family: "JetBrains Mono", Consolas, monospace;
-  font-size: 7.5px; font-weight: 800; line-height: 1.15; letter-spacing: 0.08em;
-  color: rgba(217, 186, 130, 0.56); pointer-events: none; user-select: none; z-index: 0;
+  font-size: 7px; font-weight: 800; line-height: 1.15; letter-spacing: 0.08em;
+  color: rgba(217, 186, 130, 0.36); opacity: 0.30; pointer-events: none; user-select: none; z-index: 0;
 }
 #${OVERLAY_ID} .njt-prose .njt-cinema-bot {
   position: absolute; left: 0; right: 0; bottom: 0; height: 16px;
@@ -1927,14 +2167,34 @@ if(typeof module!==U&&module.exports)module.exports=api;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.38);
 }
 #${OVERLAY_ID}[data-prose-style="cinema"][data-theme="paper"] .njt-prose .custom-cz-say,
-#${OVERLAY_ID}[data-prose-style="cinema"][data-theme="paper"] .njt-prose .cz-say {
-  background: rgba(20, 25, 35, 0.94);
-  color: #EEF2F7;
+#${OVERLAY_ID}[data-prose-style="cinema"][data-theme="paper"] .njt-prose .cz-say,
+#${OVERLAY_ID}[data-theme="paper"] .njt-prose .custom-cz-say,
+#${OVERLAY_ID}[data-theme="paper"] .njt-prose .cz-say {
+  background: rgba(255, 251, 242, 0.96);
+  border: 1px solid rgba(138, 102, 42, 0.30);
+  border-left: 3px solid #9a6b24;
+  color: #1f2937;
+  box-shadow: 0 3px 12px rgba(58, 42, 16, 0.08);
 }
 #${OVERLAY_ID}[data-prose-style="cinema"] .njt-prose .custom-cz-name,
 #${OVERLAY_ID}[data-prose-style="cinema"] .njt-prose .cz-name {
   color: #6FFFE9;
   font-weight: 800;
+}
+#${OVERLAY_ID}[data-theme="paper"] .njt-prose .custom-cz-name,
+#${OVERLAY_ID}[data-theme="paper"] .njt-prose .cz-name {
+  color: #7c4d0f;
+  font-weight: 800;
+}
+#${OVERLAY_ID}[data-theme="paper"] .njt-prose .custom-cz-act,
+#${OVERLAY_ID}[data-theme="paper"] .njt-prose .cz-act {
+  color: #5b5347;
+}
+#${OVERLAY_ID}[data-theme="paper"] .njt-prose .custom-cz-line,
+#${OVERLAY_ID}[data-theme="paper"] .njt-prose .cz-line,
+#${OVERLAY_ID}[data-theme="paper"] .njt-prose .custom-cz-line p,
+#${OVERLAY_ID}[data-theme="paper"] .njt-prose .cz-line p {
+  color: #1f2937;
 }
 /* 兼容极乐区原生 .nj-cinema-stage 银幕卡在剧院内无损呈现 */
 #${OVERLAY_ID} .njt-prose .nj-cinema-stage {
@@ -3631,12 +3891,53 @@ if(typeof module!==U&&module.exports)module.exports=api;
   }
 
   // ===== 2. #chat 只读采集与零冲突图片提取 =====
-  function getChatMessages() {
+  const FLOOR_WINDOW_STEP = 20;
+  const CAST_LRU_MAX = 80;
+
+  function getSwipeIdForNode(node) {
+    if (!node) return '0';
+    const attr = node.getAttribute('swipeid') || (node.dataset && node.dataset.swipeid);
+    if (attr != null && attr !== '') return String(attr);
+    const sc = node.querySelector('.swipes-counter');
+    return sc && sc.textContent ? sc.textContent.trim() : '0';
+  }
+
+  function getCachedFloorCast(cur, mvuStat) {
+    if (!cur || !cur.node) return [];
+    const swipeId = getSwipeIdForNode(cur.node);
+    const textLen = cur.mesText && cur.mesText.textContent ? cur.mesText.textContent.length : 0;
+    const key = `${cur.mesId}|${swipeId}|${textLen}`;
+    if (state.castLru && state.castLru.has(key)) {
+      const hit = state.castLru.get(key);
+      state.castLru.delete(key);
+      state.castLru.set(key, hit);
+      return hit;
+    }
+    const cast = extractFloorCast(cur.node, cur.mesText, mvuStat);
+    if (state.castLru) {
+      state.castLru.set(key, cast);
+      if (state.castLru.size > CAST_LRU_MAX) {
+        const oldest = state.castLru.keys().next().value;
+        if (oldest !== undefined) state.castLru.delete(oldest);
+      }
+    }
+    return cast;
+  }
+
+  function getChatMessages(opts) {
     const chat = doc.getElementById('chat');
-    if (!chat) return [];
+    if (!chat) {
+      if (state) state.totalChatFloors = 0;
+      return [];
+    }
     const nodes = chat.querySelectorAll('.mes');
+    const fullCount = nodes.length;
+    if (state) state.totalChatFloors = fullCount;
+    const full = Boolean(opts && opts.full);
+    const winLimit = full ? fullCount : Math.max(FLOOR_WINDOW_STEP, (state && state.floorWindowCount) || FLOOR_WINDOW_STEP);
+    const startIdx = Math.max(0, fullCount - winLimit);
     const out = [];
-    for (let i = 0; i < nodes.length; i++) {
+    for (let i = startIdx; i < fullCount; i++) {
       const m = nodes[i];
       if (!m) continue;
       if (m.getAttribute('is_system') === 'true' && !m.querySelector('.mes_text')) continue;
@@ -3647,6 +3948,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
       const speaker = (nameEl && nameEl.textContent ? nameEl.textContent.trim() : '') || (isUser ? '你' : getCardDisplayName());
       out.push({
         index: out.length,
+        globalIndex: i,
         mesId,
         isUser,
         speaker,
@@ -4717,6 +5019,11 @@ if(typeof module!==U&&module.exports)module.exports=api;
     activeSpeaker: '',
     activeMood: '',
     stageImgFromFallback: false,
+    floorWindowCount: FLOOR_WINDOW_STEP,
+    totalChatFloors: 0,
+    castLru: new Map(),
+    sleeping: false,
+    syncTimer: null,
     fxRafId: 0,
     fxParticles: [],
     fxProfileKind: '',
@@ -4828,6 +5135,17 @@ if(typeof module!==U&&module.exports)module.exports=api;
     overlayEl.setAttribute('data-theme', p.theme === 'paper' ? 'paper' : 'dark');
     overlayEl.setAttribute('data-img-fit', p.imgFit === 'cover' ? 'cover' : 'contain');
     overlayEl.setAttribute('data-split', p.split || 'balanced');
+    overlayEl.setAttribute('data-stage-collapsed', p.stageCollapsed ? '1' : '0');
+    overlayEl.setAttribute('data-sprite-corner', p.spriteBadgeCorner === 'br' ? 'br' : 'bl');
+    overlayEl.setAttribute('data-sprite-folded', p.spriteBadgeFolded ? '1' : '0');
+    const customSplitPct = Number(p.splitPct);
+    if (Number.isFinite(customSplitPct) && customSplitPct >= 24 && customSplitPct <= 72) {
+      overlayEl.style.setProperty('--njt-split-pct', customSplitPct.toFixed(1) + '%');
+    } else {
+      overlayEl.style.removeProperty('--njt-split-pct');
+    }
+    const collapseBtn = overlayEl.querySelector('.njt-stage-collapse-btn');
+    if (collapseBtn) collapseBtn.textContent = p.stageCollapsed ? '▼ 展开插画' : '▲ 收起插画';
     overlayEl.setAttribute('data-gal-h', p.galHeight || 'md');
     overlayEl.setAttribute('data-prose-style', normProse);
     overlayEl.setAttribute('data-only-dialogue', p.onlyDialogue ? '1' : '0');
@@ -5181,13 +5499,13 @@ if(typeof module!==U&&module.exports)module.exports=api;
     state.fxRafId = P.requestAnimationFrame(tick);
   }
 
-  // ===== 3C. 活舞台立绘渲染器（v3.0：支持3人C位站位 + 可点击名片卡 + 在场卡司胶囊条） =====
+  // ===== 3C. 活舞台立绘渲染器（v3.3：有CG自动隐框+顶部圆头卡司条 / always降级80px圆形玻璃徽章） =====
   function syncCastStrip(cast, activeSpeaker, mvuStat) {
     if (!overlayEl) return;
     const strip = overlayEl.querySelector('.njt-cast-strip');
     if (!strip) return;
     const valid = Array.isArray(cast) ? cast.filter(c => c && c.name && !state.brokenSpriteChars.has(c.name)) : [];
-    if (valid.length < 2) {
+    if (valid.length < 1) {
       strip.hidden = true;
       strip.dataset.castSig = '';
       if (strip.innerHTML) strip.innerHTML = '';
@@ -5203,7 +5521,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
       const av = urls.length
         ? `<img class="njt-cast-av" src="${escapeHtml(urls[0])}" alt="" />`
         : `<span class="njt-cast-av">${escapeHtml(c.name.slice(0, 1))}</span>`;
-      return `<button type="button" class="njt-cast-pill ${isAct ? 'is-active' : ''}" data-njt-cast-char="${escapeHtml(c.name)}" title="点击切焦或查看 ${escapeHtml(c.name)} 剧场名片">${av}<span>${escapeHtml(c.name)}</span></button>`;
+      return `<button type="button" class="njt-cast-pill ${isAct ? 'is-active' : ''}" data-njt-cast-char="${escapeHtml(c.name)}" title="点击切焦或查看 ${escapeHtml(c.name)} 20 表情剧场名片">${av}<span>${escapeHtml(c.name)}</span></button>`;
     }).join('');
   }
 
@@ -5212,17 +5530,36 @@ if(typeof module!==U&&module.exports)module.exports=api;
     const wrap = overlayEl.querySelector('.njt-sprite-stage');
     if (!wrap) return;
     const sm = state.prefs.spriteMode || 'auto';
-    // v3.2: 本楼已有真实场景插画时，智能模式不再把 1:1 方形大头差分糊在 CG 正中央（人物表情已在正文与卡司条呈现）
-    const hasRealCg = Boolean(hasStageImg && !state.stageImgFromFallback);
-    const shouldShow = sm === 'always' || (sm === 'auto' && !hasRealCg);
+    // v3.3: 只要有 CG（含回退 CG），auto 模式直接隐藏 .njt-sprite-stage，仅保留顶部圆形卡司条；always 模式降级为 80px 圆形玻璃徽章
+    const hasAnyCg = Boolean(hasStageImg);
+    const isBadgeMode = Boolean(sm === 'always' && hasAnyCg);
+    const shouldShow = sm === 'always' || (sm === 'auto' && !hasAnyCg);
     const fullList = Array.isArray(cast) ? cast.filter(c => c && c.name && !state.brokenSpriteChars.has(c.name)) : [];
-    if (!shouldShow || !fullList.length) {
+
+    overlayEl.setAttribute('data-sprite-badge', isBadgeMode ? '1' : '0');
+    overlayEl.setAttribute('data-sprite-corner', state.prefs.spriteBadgeCorner === 'br' ? 'br' : 'bl');
+    overlayEl.setAttribute('data-sprite-folded', state.prefs.spriteBadgeFolded ? '1' : '0');
+
+    if (!fullList.length || sm === 'off') {
       wrap.hidden = true;
       if (wrap.innerHTML) wrap.innerHTML = '';
       wrap.dataset.spriteSig = '';
       overlayEl.setAttribute('data-has-sprites', '0');
       overlayEl.setAttribute('data-sprite-count', '0');
       syncCastStrip([], '', mvuStat);
+      return;
+    }
+
+    if (!shouldShow) {
+      wrap.hidden = true;
+      if (wrap.innerHTML) wrap.innerHTML = '';
+      wrap.dataset.spriteSig = '';
+      overlayEl.setAttribute('data-has-sprites', '0');
+      overlayEl.setAttribute('data-sprite-count', '0');
+      const spName = activeSpeaker || fullList[0].name;
+      state.activeSpeaker = spName;
+      state.activeMood = activeMood || fullList[0].mood || '微笑';
+      syncCastStrip(fullList, spName, mvuStat);
       return;
     }
 
@@ -5244,8 +5581,12 @@ if(typeof module!==U&&module.exports)module.exports=api;
       };
     });
 
-    // 3 人修罗场/群像站位：将当前发言者置中 C 位，两侧辅位自然烘托
-    if (list.length === 3) {
+    // 徽章模式仅展示主发言者 1 枚 80px 圆形玻璃徽章
+    if (isBadgeMode) {
+      const primary = list.find(x => x.speaking) || list[0];
+      list = primary ? [primary] : [];
+    } else if (list.length === 3) {
+      // 3 人修罗场/群像站位：将当前发言者置中 C 位，两侧辅位自然烘托
       const spIdx = list.findIndex(x => x.speaking);
       if (spIdx >= 0 && spIdx !== 1) {
         const spItem = list.splice(spIdx, 1)[0];
@@ -5257,7 +5598,8 @@ if(typeof module!==U&&module.exports)module.exports=api;
     state.activeMood = (list.find(x => x.speaking) || list[0]).mood;
     syncCastStrip(fullList, state.activeSpeaker, mvuStat);
 
-    const sig = list.map(x => `${x.name}:${x.mood}:${x.speaking ? 1 : 0}:${x.urls[0] || ''}`).join('|');
+    const sig = (isBadgeMode ? `B:${state.prefs.spriteBadgeFolded ? 1 : 0}:${state.prefs.spriteBadgeCorner || 'bl'}|` : 'F|')
+      + list.map(x => `${x.name}:${x.mood}:${x.speaking ? 1 : 0}:${x.urls[0] || ''}`).join('|');
     wrap.hidden = false;
     overlayEl.setAttribute('data-has-sprites', '1');
     overlayEl.setAttribute('data-sprite-count', String(list.length));
@@ -5300,6 +5642,18 @@ if(typeof module!==U&&module.exports)module.exports=api;
       slot.appendChild(tag);
       wrap.appendChild(slot);
     });
+
+    if (isBadgeMode) {
+      const ctrls = doc.createElement('div');
+      ctrls.className = 'njt-badge-ctrls';
+      const folded = Boolean(state.prefs.spriteBadgeFolded);
+      ctrls.innerHTML = folded
+        ? `<button type="button" class="njt-badge-ctrl-btn njt-badge-fold-pill" data-njt-act="sprite-badge-fold" title="展开 80px 立绘圆章">👤 ${escapeHtml(state.activeSpeaker || '立绘')}</button>`
+          + `<button type="button" class="njt-badge-ctrl-btn" data-njt-act="sprite-badge-corner" title="切换左下/右下角位">⇄</button>`
+        : `<button type="button" class="njt-badge-ctrl-btn" data-njt-act="sprite-badge-corner" title="切换左下/右下角位">⇄</button>`
+          + `<button type="button" class="njt-badge-ctrl-btn" data-njt-act="sprite-badge-fold" title="折叠立绘圆章">−</button>`;
+      wrap.appendChild(ctrls);
+    }
   }
 
   // ===== 3C-2. v3.0 思考胶囊 / 剧场名片浮卡 / MVU 肩头飘字 / 16 类演出标签升维 / 导演台 / 番剧连播 =====
@@ -6858,6 +7212,8 @@ if(typeof module!==U&&module.exports)module.exports=api;
       state.lastZoneKey = '';
       state.vnFloorKey = '';
       state.choreoFloorKey = '';
+      state.floorWindowCount = FLOOR_WINDOW_STEP;
+      if (state.castLru) state.castLru.clear();
       state.brokenImgSrcs.clear();
       closeCharCard();
       stopMovieReplay(true);
@@ -6997,9 +7353,9 @@ if(typeof module!==U&&module.exports)module.exports=api;
       }
     }
 
-    // 活舞台：角色表情差分立绘层
+    // 活舞台：角色表情差分立绘层（LRU 缓存）
     state.stageImgFromFallback = Boolean(stagePack.fromFallback);
-    state.currentCast = isOpening ? [] : extractFloorCast(cur.node, cur.mesText, mvuStat);
+    state.currentCast = isOpening ? [] : getCachedFloorCast(cur, mvuStat);
     renderStageSprites(state.currentCast, '', '', Boolean(activeImg), mvuStat);
     syncBgmMiniBar();
 
@@ -7012,11 +7368,23 @@ if(typeof module!==U&&module.exports)module.exports=api;
     const bmBtn = overlayEl.querySelector('[data-njt-act="toggle-bookmark"]');
     const editBtn = overlayEl.querySelector('[data-njt-act="proxy-edit"]');
     const genImgBtn = overlayEl.querySelector('[data-njt-act="proxy-gen-img"]');
+    const loadMoreBar = overlayEl.querySelector('.njt-load-more-bar');
+    const loadMoreBtn = overlayEl.querySelector('.njt-load-more-btn');
 
+    const fullTotal = Math.max(total, state.totalChatFloors || total);
+    const displayFloorNum = (cur.globalIndex != null ? cur.globalIndex : activeIdx) + 1;
+    const hiddenOlder = Math.max(0, fullTotal - total);
     if (spEl) spEl.textContent = cur.isUser ? (`${cur.speaker}（你）`) : cur.speaker;
-    if (flEl) flEl.textContent = `#${activeIdx + 1} / ${total}`;
-    if (prevBtn) prevBtn.disabled = activeIdx <= 0;
+    if (flEl) flEl.textContent = `#${displayFloorNum} / ${fullTotal}`;
+    if (prevBtn) prevBtn.disabled = activeIdx <= 0 && hiddenOlder <= 0;
     if (nextBtn) nextBtn.disabled = activeIdx >= total - 1;
+    if (loadMoreBar && loadMoreBtn) {
+      const showMore = activeIdx === 0 && hiddenOlder > 0;
+      loadMoreBar.hidden = !showMore;
+      if (showMore) {
+        loadMoreBtn.textContent = `↑ 加载更早 ${Math.min(FLOOR_WINDOW_STEP, hiddenOlder)} 楼（还有 ${hiddenOlder} 楼）`;
+      }
+    }
 
     if (swipePill) {
       swipePill.hidden = !swipeInfo.available;
@@ -7617,7 +7985,10 @@ if(typeof module!==U&&module.exports)module.exports=api;
               <button type="button" data-njt-act="open-bgm" title="展开完整留声机">↗</button>
             </div>
           </div>
+          <button type="button" class="njt-stage-collapse-btn" data-njt-act="toggle-stage-collapse" title="折叠或展开插画舞台">▲ 收起插画</button>
         </div>
+
+        <div class="njt-resizer" role="separator" aria-orientation="vertical" title="拖拽调整左右分栏比例（双击重置）"></div>
 
         <div class="njt-story-wrap">
           <div class="njt-story-head">
@@ -7644,6 +8015,9 @@ if(typeof module!==U&&module.exports)module.exports=api;
             </div>
           </div>
           <div class="njt-story-scroll">
+            <div class="njt-load-more-bar" hidden>
+              <button type="button" class="njt-load-more-btn" data-njt-act="load-more-floors">↑ 加载更早 20 楼</button>
+            </div>
             <div class="njt-prose"></div>
             <div class="njt-vn-stage" hidden></div>
           </div>
@@ -7657,6 +8031,13 @@ if(typeof module!==U&&module.exports)module.exports=api;
             <button type="button" class="njt-btn njt-btn-primary" data-njt-act="send">发送</button>
           </div>
         </div>
+      </div>
+
+      <div class="njt-mobile-dock" aria-label="移动端快捷微坞">
+        <button type="button" data-njt-act="cycle-mode" title="切换剧场模式">🎭</button>
+        <button type="button" data-njt-act="toggle-stage-collapse" title="折叠/展开插画">🖼</button>
+        <button type="button" data-njt-act="latest-floor" title="跳到最新楼层">⏬</button>
+        <button type="button" data-njt-act="toggle-settings" title="剧院设置">⚙</button>
       </div>
 
       <div class="njt-drawer" hidden></div>
@@ -7909,6 +8290,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
       const splitBtn = target.closest('[data-njt-split]');
       if (splitBtn) {
         state.prefs.split = splitBtn.getAttribute('data-njt-split') || 'balanced';
+        state.prefs.splitPct = 0;
         savePrefs(state.prefs);
         applyPrefsToOverlay();
         renderSettingsDrawer();
@@ -8237,6 +8619,81 @@ if(typeof module!==U&&module.exports)module.exports=api;
         const dt = Date.now() - et0;
         if (dt < 600 && dx > 72 && Math.abs(dy) < 42) {
           dismissTopLayerOrClose(false);
+        }
+      }, { passive: true });
+    }
+
+    // 桌面端可拖拽分栏线
+    const resizerEl = root.querySelector('.njt-resizer');
+    if (resizerEl) {
+      let draggingSplit = false;
+      const updateSplitFromX = (clientX) => {
+        const mainEl = root.querySelector('.njt-main');
+        if (!mainEl) return;
+        const rect = mainEl.getBoundingClientRect();
+        if (!rect.width) return;
+        const pct = Math.max(24, Math.min(72, ((clientX - rect.left) / rect.width) * 100));
+        state.prefs.splitPct = Number(pct.toFixed(1));
+        root.style.setProperty('--njt-split-pct', state.prefs.splitPct + '%');
+      };
+      resizerEl.addEventListener('pointerdown', (ev) => {
+        draggingSplit = true;
+        resizerEl.classList.add('is-dragging');
+        try { resizerEl.setPointerCapture(ev.pointerId); } catch (_) {}
+        updateSplitFromX(ev.clientX);
+        ev.preventDefault();
+      });
+      resizerEl.addEventListener('pointermove', (ev) => {
+        if (!draggingSplit) return;
+        updateSplitFromX(ev.clientX);
+      });
+      const finishDrag = () => {
+        if (!draggingSplit) return;
+        draggingSplit = false;
+        resizerEl.classList.remove('is-dragging');
+        savePrefs(state.prefs);
+      };
+      resizerEl.addEventListener('pointerup', finishDrag);
+      resizerEl.addEventListener('pointercancel', finishDrag);
+      resizerEl.addEventListener('dblclick', () => {
+        state.prefs.splitPct = 0;
+        savePrefs(state.prefs);
+        applyPrefsToOverlay();
+        showToast('已重置默认分栏比例');
+      });
+    }
+
+    // 滚动到顶继续上滑/滚轮上推时按需加载更早 20 楼
+    const storyScrollLoadEl = root.querySelector('.njt-story-scroll');
+    if (storyScrollLoadEl) {
+      let topPullTs = 0;
+      storyScrollLoadEl.addEventListener('wheel', (ev) => {
+        if (ev.deltaY < -36 && storyScrollLoadEl.scrollTop <= 2) {
+          const bar = root.querySelector('.njt-load-more-bar');
+          if (bar && !bar.hidden && Date.now() - topPullTs > 600) {
+            topPullTs = Date.now();
+            handleAction('load-more-floors');
+          }
+        }
+      }, { passive: true });
+      let pullStartY = 0;
+      storyScrollLoadEl.addEventListener('touchstart', (ev) => {
+        if (ev.touches && ev.touches.length === 1 && storyScrollLoadEl.scrollTop <= 2) {
+          pullStartY = ev.touches[0].clientY;
+        } else {
+          pullStartY = 0;
+        }
+      }, { passive: true });
+      storyScrollLoadEl.addEventListener('touchend', (ev) => {
+        if (!pullStartY || !ev.changedTouches || ev.changedTouches.length !== 1) return;
+        const dy = ev.changedTouches[0].clientY - pullStartY;
+        pullStartY = 0;
+        if (dy > 64 && storyScrollLoadEl.scrollTop <= 2) {
+          const bar = root.querySelector('.njt-load-more-bar');
+          if (bar && !bar.hidden && Date.now() - topPullTs > 600) {
+            topPullTs = Date.now();
+            handleAction('load-more-floors');
+          }
         }
       }, { passive: true });
     }
@@ -8941,10 +9398,59 @@ if(typeof module!==U&&module.exports)module.exports=api;
       renderSettingsDrawer();
       return;
     }
-    if (act === 'prev-floor' && curIdx > 0) {
-      state.currentIndex = curIdx - 1;
-      state.imgIndex = 0;
+    if (act === 'toggle-stage-collapse') {
+      state.prefs.stageCollapsed = !state.prefs.stageCollapsed;
+      savePrefs(state.prefs);
+      applyPrefsToOverlay();
+      return;
+    }
+    if (act === 'cycle-mode') {
+      const order = state.prefs.noArtMode ? ['read', 'galgame'] : ['theater', 'galgame', 'cinema', 'read'];
+      const curM = order.indexOf(state.prefs.mode);
+      state.prefs.mode = order[(curM + 1) % order.length];
+      savePrefs(state.prefs);
+      applyPrefsToOverlay();
       renderStoryAndStage(true);
+      const modeNames = { theater: '左图右文', galgame: 'Galgame 底栏', cinema: '2.35:1 电影院', read: '纯文精读' };
+      showToast('🎭 已切换：' + (modeNames[state.prefs.mode] || state.prefs.mode));
+      return;
+    }
+    if (act === 'sprite-badge-corner') {
+      state.prefs.spriteBadgeCorner = state.prefs.spriteBadgeCorner === 'br' ? 'bl' : 'br';
+      savePrefs(state.prefs);
+      renderStoryAndStage(true);
+      return;
+    }
+    if (act === 'sprite-badge-fold') {
+      state.prefs.spriteBadgeFolded = !state.prefs.spriteBadgeFolded;
+      savePrefs(state.prefs);
+      renderStoryAndStage(true);
+      return;
+    }
+    if (act === 'load-more-floors') {
+      const fullTotal = state.totalChatFloors || total;
+      if (fullTotal > total) {
+        const added = Math.min(FLOOR_WINDOW_STEP, fullTotal - total);
+        state.floorWindowCount = total + added;
+        state.currentIndex = curIdx + added;
+        renderStoryAndStage(true);
+        showToast(`已加载更早 ${added} 楼`);
+      }
+      return;
+    }
+    if (act === 'prev-floor') {
+      if (curIdx > 0) {
+        state.currentIndex = curIdx - 1;
+        state.imgIndex = 0;
+        renderStoryAndStage(true);
+      } else if ((state.totalChatFloors || total) > total) {
+        const added = Math.min(FLOOR_WINDOW_STEP, (state.totalChatFloors || total) - total);
+        state.floorWindowCount = total + added;
+        state.currentIndex = added - 1;
+        state.imgIndex = 0;
+        renderStoryAndStage(true);
+        showToast(`已加载更早 ${added} 楼`);
+      }
       return;
     }
     if (act === 'next-floor' && curIdx < total - 1) {
@@ -9221,11 +9727,12 @@ if(typeof module!==U&&module.exports)module.exports=api;
   }
 
   function queueSync() {
-    if (!state.open || state.syncQueued || isBattleOverlayActive()) return;
+    if (!state.open || state.sleeping || state.syncQueued || isBattleOverlayActive()) return;
     state.syncQueued = true;
-    P.setTimeout(() => {
+    state.syncTimer = P.setTimeout(() => {
+      state.syncTimer = null;
       state.syncQueued = false;
-      if (state.open && !isBattleOverlayActive()) renderStoryAndStage(false);
+      if (state.open && !state.sleeping && !isBattleOverlayActive()) renderStoryAndStage(false);
     }, 160);
   }
 
@@ -9268,6 +9775,9 @@ if(typeof module!==U&&module.exports)module.exports=api;
       savePrefs(state.prefs);
     }
     state.open = true;
+    state.sleeping = false;
+    if (state.currentIndex < 0) state.floorWindowCount = FLOOR_WINDOW_STEP;
+    if (overlayEl) overlayEl.setAttribute('data-sleeping', '0');
     state.uiHidden = false;
     state.settingsOpen = false;
     state.historyOpen = false;
@@ -9422,6 +9932,13 @@ if(typeof module!==U&&module.exports)module.exports=api;
     closeCharCard();
     clearFloorChoreo();
     state.open = false;
+    state.sleeping = true;
+    if (state.syncTimer) {
+      try { P.clearTimeout(state.syncTimer); } catch (_) {}
+      state.syncTimer = null;
+      state.syncQueued = false;
+    }
+    if (overlayEl) overlayEl.setAttribute('data-sleeping', '1');
     state.uiHidden = false;
     state.settingsOpen = false;
     state.historyOpen = false;

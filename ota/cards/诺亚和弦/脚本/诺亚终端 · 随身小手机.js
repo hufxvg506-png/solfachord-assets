@@ -1357,6 +1357,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
     if (_localCacheObj && _localCacheKey === ck) return _localCacheObj;
     const def = {
       readCounts: {}, likes: {}, memos: [], autoSend: true, localEcho: {}, subThreads: {},
+      storyDmMirror: {}, storyDmFloorSig: {},
       newsCache: [], bottles: [], seenNewsAlerts: {}, wsTipoffs: [], wsTipoffSeen: {},
       clearWatermark: { dm: {}, inviteCount: 0, ts: 0 },
       momentsCache: [], forumCache: [], nearbyPulse: [],
@@ -1375,6 +1376,8 @@ if(typeof module!==U&&module.exports)module.exports=api;
       if (!Array.isArray(out.hotTopics)) out.hotTopics = [];
       if (!out.postOverrides || typeof out.postOverrides !== 'object') out.postOverrides = {};
       if (!out.crowdExtras || typeof out.crowdExtras !== 'object') out.crowdExtras = {};
+      if (!out.storyDmMirror || typeof out.storyDmMirror !== 'object') out.storyDmMirror = {};
+      if (!out.storyDmFloorSig || typeof out.storyDmFloorSig !== 'object') out.storyDmFloorSig = {};
       out.lastKnownRegion = String(out.lastKnownRegion || '');
       if (!out.lastFeedAt || typeof out.lastFeedAt !== 'object') {
         out.lastFeedAt = { moments: 0, forum: 0, news: 0, nearby: 0, bottle: 0 };
@@ -1500,7 +1503,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
       const hasStored = raw !== null && raw !== '';
       const obj = hasStored ? JSON.parse(raw) : {};
       const baseDisabled = hasStored ? {} : Object.assign({}, DEF_DISABLED_APPS);
-      const out = Object.assign({ disabledApps: baseDisabled, skinStyle: 'classic', storyContextFloors: 3, storyContextMaxChars: 1800, syncDmToMain: true }, obj);
+      const out = Object.assign({ disabledApps: baseDisabled, skinStyle: 'classic', storyContextFloors: 3, storyContextMaxChars: 1800, syncDmToMain: true, syncStoryDmToPhone: true }, obj);
       if (!out.disabledApps || typeof out.disabledApps !== 'object') out.disabledApps = baseDisabled;
       out.skinStyle = (out.skinStyle === 'elysium') ? 'elysium' : 'classic';
       const rawFloors = Number(out.storyContextFloors);
@@ -1508,6 +1511,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
       const rawChars = Number(out.storyContextMaxChars);
       out.storyContextMaxChars = (Number.isFinite(rawChars) && rawChars >= 0) ? Math.floor(rawChars) : 1800;
       out.syncDmToMain = out.syncDmToMain !== false;
+      out.syncStoryDmToPhone = out.syncStoryDmToPhone !== false;
       const fa = Object.assign({}, DEF_FEED_AUTO, (obj && obj.feedAuto && typeof obj.feedAuto === 'object') ? obj.feedAuto : {});
       fa.floorStep = [1, 2, 3, 5, 10].includes(Number(fa.floorStep)) ? Number(fa.floorStep) : 2;
       fa.cooldownSec = [30, 60, 90, 180].includes(Number(fa.cooldownSec)) ? Number(fa.cooldownSec) : 90;
@@ -1537,6 +1541,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
         storyContextFloors: 3,
         storyContextMaxChars: 1800,
         syncDmToMain: true,
+        syncStoryDmToPhone: true,
         feedAuto: Object.assign({}, DEF_FEED_AUTO),
         customPrompts: Object.assign({}, DEF_CUSTOM_PROMPTS),
         customPromptModes: Object.assign({}, DEF_CUSTOM_PROMPT_MODES),
@@ -2247,6 +2252,8 @@ if(typeof module!==U&&module.exports)module.exports=api;
         const arr = Array.isArray(subMap[peer]) ? subMap[peer] : [];
         const recent = arr.filter(m => {
           if (!m || !String(m.内容 || '').trim()) return false;
+          if (m._fromStory || m.source === 'story') return false;
+          if (m.source && m.source !== 'phone') return false;
           if (typeof m.floorAt === 'number' && Number.isFinite(m.floorAt) && curFloor > 0) {
             const delta = curFloor - m.floorAt;
             if (delta > 3 || delta < 0) return false;
@@ -2407,21 +2414,266 @@ if(typeof module!==U&&module.exports)module.exports=api;
       floorAt: getMainChatFloorCount(),
       gameDate: String(curW.纪年日期 || '').trim(),
       gameSlot: String(curW.时间段 || '').trim(),
+      source: 'phone',
     }, msgObj || {});
+    if (!stamped.source) stamped.source = 'phone';
     loc.subThreads[peer].push(stamped);
     if (loc.subThreads[peer].length > 60) loc.subThreads[peer] = loc.subThreads[peer].slice(-60);
     saveLocal(loc);
     syncRecentDmToMainPrompt(loc);
   }
 
+  function hashStoryDmStr(str) {
+    const s = String(str || '');
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0).toString(36);
+  }
+
+  function sanitizeStoryDmText(raw, maxLen) {
+    const cleaned = String(raw == null ? '' : raw)
+      .replace(/<(script|style|iframe|object|embed)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
+      .replace(/<!--[\s\S]*?-->/g, '')
+      .replace(/<\/?[a-zA-Z!][^>]*>/g, '')
+      .replace(/\b(?:javascript|vbscript|data\s*:\s*text\/html)\s*:/gi, '')
+      .replace(/\bon[a-z]+\s*=/gi, '')
+      .replace(/[<>]/g, ch => (ch === '<' ? '＜' : '＞'))
+      .replace(/\r\n?/g, '\n')
+      .replace(/[ \t]+\n/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+    const limit = Number(maxLen) > 0 ? Number(maxLen) : 600;
+    return cleaned.length > limit ? (cleaned.slice(0, limit - 1) + '…') : cleaned;
+  }
+
+  function normalizeStoryDmPeer(rawName, sd, loc) {
+    let name = sanitizeStoryDmText(rawName, 36).replace(/^[\[【「『(（]+|[\]】」』)）]+$/g, '').trim();
+    if (!name) return '';
+    const aliasMaps = [
+      P && P.__njCharAlias,
+      P && P.ChordCharAlias,
+      P && P.ChordAvatar && P.ChordAvatar.charAlias,
+      P && P.ChordProfile && P.ChordProfile.charAlias,
+    ];
+    for (let i = 0; i < aliasMaps.length; i++) {
+      const am = aliasMaps[i];
+      if (am && typeof am === 'object' && typeof am[name] === 'string' && am[name].trim()) {
+        name = sanitizeStoryDmText(am[name], 36);
+        break;
+      }
+    }
+    const cands = new Set();
+    const addKeys = obj => { if (obj && typeof obj === 'object') Object.keys(obj).forEach(k => { if (k) cands.add(String(k).trim()); }); };
+    addKeys(sd && sd.终端 && sd.终端.私信);
+    addKeys(sd && sd.羁绊);
+    addKeys(sd && sd.在场角色);
+    addKeys(loc && loc.subThreads);
+    addKeys(P && P.__njRoster);
+    addKeys(P && P.__njCharZone);
+    if (cands.has(name)) return name;
+    const normKey = s => String(s || '').replace(/[\s·・•\-_.]+/g, '').toLowerCase();
+    const targetNorm = normKey(name);
+    const arr = Array.from(cands);
+    for (let i = 0; i < arr.length; i++) {
+      if (normKey(arr[i]) === targetNorm) return arr[i];
+    }
+    if (targetNorm.length >= 2) {
+      const hits = arr.filter(c => {
+        const cn = normKey(c);
+        return cn.startsWith(targetNorm) || cn.endsWith(targetNorm);
+      });
+      if (hits.length === 1) return hits[0];
+    }
+    return name;
+  }
+
+  function parseStoryDmAttrs(attrStr) {
+    const out = {};
+    const re = /([a-zA-Z_-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+    let m;
+    while ((m = re.exec(String(attrStr || ''))) !== null) {
+      out[String(m[1] || '').toLowerCase()] = (m[2] != null ? m[2] : (m[3] != null ? m[3] : '')).trim();
+    }
+    return out;
+  }
+
+  function extractExplicitStoryDms(rawText, heroName, sd, loc) {
+    const stripped = String(rawText || '')
+      .replace(/<(think|thinking|thought|cot|reasoning)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+      .replace(/<(think|thinking|thought|cot|reasoning)\b[^>]*>[\s\S]*$/gi, ' ')
+      .replace(/<UpdateVariable\b[^>]*>[\s\S]*?<\/UpdateVariable>/gi, ' ')
+      .replace(/<recent_phone_dm\b[^>]*>[\s\S]*?<\/recent_phone_dm>/gi, ' ');
+    const results = [];
+    let seq = 0;
+    const isHero = nm => {
+      const s = String(nm || '').trim();
+      return s === '主角' || s === '我' || (heroName && s === heroName);
+    };
+    const pushItem = (rawPeer, rawSender, rawBody, rawTime) => {
+      const content = sanitizeStoryDmText(rawBody, 600);
+      if (!content) return;
+      const cleanSenderRaw = sanitizeStoryDmText(rawSender, 36);
+      const heroSent = isHero(cleanSenderRaw);
+      const peer = normalizeStoryDmPeer(heroSent ? rawPeer : (rawPeer || cleanSenderRaw), sd, loc);
+      if (!peer || isHero(peer)) return;
+      const sender = heroSent ? (heroName || '主角') : normalizeStoryDmPeer(cleanSenderRaw || peer, sd, loc);
+      const timeLbl = sanitizeStoryDmText(rawTime || '', 24);
+      const hash = hashStoryDmStr(peer + '|' + sender + '|' + content.replace(/\s+/g, ''));
+      results.push({ peer, 发送者: sender, 内容: content, 时间: timeLbl, seq: seq++, hash });
+    };
+    const tagRe = /<(dm|phone_dm|terminal_dm|chord_dm)\b([^>]*)>([\s\S]*?)<\/\1>/gi;
+    const remainder = stripped.replace(tagRe, (_, _tag, attrStr, body) => {
+      const attrs = parseStoryDmAttrs(attrStr);
+      const fromAttr = attrs.from || attrs.sender || '';
+      const toAttr = attrs.to || attrs.peer || '';
+      const timeAttr = attrs.time || '';
+      if (fromAttr) {
+        pushItem(toAttr || fromAttr, fromAttr, body, timeAttr);
+      } else if (toAttr) {
+        String(body || '').split(/\r?\n/).forEach(line => {
+          const lm = line.trim().match(/^([^：:\s]{1,24})[：:]\s*(.+)$/);
+          if (lm) pushItem(toAttr, lm[1], lm[2], timeAttr);
+        });
+      }
+      return '\n';
+    });
+    const lineRe = /^[ \t]*【(?:诺亚终端|随身终端|终端私信|私信)[·・:\s]+([^】\r\n]{1,28})】[ \t]*[:：]?[ \t]*([^\r\n]{1,360})$/gm;
+    let lm;
+    while ((lm = lineRe.exec(remainder)) !== null) {
+      pushItem(lm[1], lm[1], lm[2], '');
+    }
+    return results;
+  }
+
+  function reconcileStoryDmMirror(force) {
+    try {
+      if (_phoneCleaned || !isOwnCard()) return false;
+      const tg = loadToggles();
+      if (tg && tg.syncStoryDmToPhone === false) return false;
+      const loc = loadLocal();
+      if (!loc.storyDmMirror || typeof loc.storyDmMirror !== 'object') loc.storyDmMirror = {};
+      if (!loc.storyDmFloorSig || typeof loc.storyDmFloorSig !== 'object') loc.storyDmFloorSig = {};
+      const rawMsgs = getMainChatMessagesRaw();
+      const curFloor = rawMsgs.length;
+      const sd = readStatData() || {};
+      const heroName = String((sd.主角 && sd.主角.姓名) || '主角').trim() || '主角';
+      const curW = (sd.世界 && typeof sd.世界 === 'object') ? sd.世界 : {};
+      let mutated = false;
+      const purgeFloor = floorIdx => {
+        Object.keys(loc.storyDmMirror).forEach(p => {
+          const arr = Array.isArray(loc.storyDmMirror[p]) ? loc.storyDmMirror[p] : [];
+          const next = arr.filter(it => !it || Number(it.floorIdx) !== floorIdx);
+          if (next.length !== arr.length) {
+            mutated = true;
+            if (next.length) loc.storyDmMirror[p] = next;
+            else delete loc.storyDmMirror[p];
+          }
+        });
+      };
+      Object.keys(loc.storyDmFloorSig).forEach(k => {
+        const idx = Number(k);
+        if (!Number.isFinite(idx) || idx < 0 || idx >= curFloor) {
+          delete loc.storyDmFloorSig[k];
+          mutated = true;
+        }
+      });
+      Object.keys(loc.storyDmMirror).forEach(p => {
+        const arr = Array.isArray(loc.storyDmMirror[p]) ? loc.storyDmMirror[p] : [];
+        const next = arr.filter(it => it && Number.isFinite(Number(it.floorIdx)) && Number(it.floorIdx) >= 0 && Number(it.floorIdx) < curFloor);
+        if (next.length !== arr.length) {
+          mutated = true;
+          if (next.length) loc.storyDmMirror[p] = next;
+          else delete loc.storyDmMirror[p];
+        }
+      });
+      const startIdx = Math.max(0, curFloor - 60);
+      for (let i = startIdx; i < curFloor; i++) {
+        const m = rawMsgs[i];
+        if (!m) continue;
+        const swipeId = (m.swipe_id != null && m.swipe_id !== '') ? String(m.swipe_id) : '0';
+        const rawText = String(m.mes != null ? m.mes : (m.message || ''));
+        const sig = `${swipeId}:${rawText.length}:${hashStoryDmStr(rawText)}`;
+        if (!force && loc.storyDmFloorSig[String(i)] === sig) continue;
+        purgeFloor(i);
+        const extracted = extractExplicitStoryDms(rawText, heroName, sd, loc);
+        if (extracted.length) {
+          const baseTs = Number(m.send_date && Date.parse(m.send_date)) || (Date.now() - (curFloor - i) * 1000);
+          extracted.forEach(item => {
+            if (!Array.isArray(loc.storyDmMirror[item.peer])) loc.storyDmMirror[item.peer] = [];
+            loc.storyDmMirror[item.peer].push({
+              发送者: item.发送者,
+              内容: item.内容,
+              时间: item.时间 || String(curW.时间段 || '').trim() || '',
+              ts: baseTs + item.seq,
+              floorIdx: i,
+              swipeId,
+              seq: item.seq,
+              hash: item.hash,
+              source: 'story',
+              _fromStory: true,
+            });
+            loc.storyDmMirror[item.peer].sort((a, b) => (Number(a.floorIdx) - Number(b.floorIdx)) || (Number(a.seq) - Number(b.seq)) || (Number(a.ts) - Number(b.ts)));
+            if (loc.storyDmMirror[item.peer].length > 60) {
+              loc.storyDmMirror[item.peer] = loc.storyDmMirror[item.peer].slice(-60);
+            }
+          });
+          mutated = true;
+        }
+        loc.storyDmFloorSig[String(i)] = sig;
+        mutated = true;
+      }
+      if (mutated) saveLocal(loc);
+      return mutated;
+    } catch (e) {
+      return false;
+    }
+  }
+
   function getMergedPeerMsgs(peer, sd, loc) {
     const dm = (sd && sd.终端 && sd.终端.私信 && typeof sd.终端.私信 === 'object') ? sd.终端.私信 : {};
-    const mvuMsgs = (Array.isArray(dm[peer]) ? dm[peer] : []).map(m => (m && typeof m === 'object') ? Object.assign({}, m, { _fromMvu: true }) : m);
-    const subMsgs = (loc && loc.subThreads && Array.isArray(loc.subThreads[peer])) ? loc.subThreads[peer] : [];
-    const echoes = (loc && loc.localEcho && Array.isArray(loc.localEcho[peer])) ? loc.localEcho[peer] : [];
-    const syncedTail = mvuMsgs.slice(-8).map(x => String((x && x.内容) || ''));
-    const pendingEchoes = echoes.filter(em => !syncedTail.some(t => t && em && em.内容 && t.includes(em.内容)));
-    return mvuMsgs.concat(subMsgs, pendingEchoes);
+    const tg = loadToggles();
+    const mvuMsgs = (Array.isArray(dm[peer]) ? dm[peer] : []).map(m => (m && typeof m === 'object') ? Object.assign({}, m, { _fromMvu: true, source: 'mvu', _prio: 4 }) : m);
+    const storyMsgs = (tg.syncStoryDmToPhone !== false && loc && loc.storyDmMirror && Array.isArray(loc.storyDmMirror[peer]))
+      ? loc.storyDmMirror[peer].map(m => (m && typeof m === 'object') ? Object.assign({}, m, { _fromStory: true, source: 'story', _prio: 3 }) : m)
+      : [];
+    const subMsgs = (loc && loc.subThreads && Array.isArray(loc.subThreads[peer]))
+      ? loc.subThreads[peer].map(m => (m && typeof m === 'object') ? Object.assign({}, m, { source: m.source || 'phone', _prio: 2 }) : m)
+      : [];
+    const echoes = (loc && loc.localEcho && Array.isArray(loc.localEcho[peer]))
+      ? loc.localEcho[peer].map(m => (m && typeof m === 'object') ? Object.assign({}, m, { source: 'echo', _prio: 1 }) : m)
+      : [];
+    const heroName = String((sd && sd.主角 && sd.主角.姓名) || '').trim();
+    const normSender = s => {
+      const v = String(s || '').trim();
+      if (v === '主角' || v === '我' || (heroName && v === heroName)) return '__HERO__';
+      return v || String(peer || '');
+    };
+    const normBody = c => String(c || '').replace(/\s+/g, '');
+    const combined = mvuMsgs.concat(storyMsgs, subMsgs, echoes);
+    const out = [];
+    for (let i = 0; i < combined.length; i++) {
+      const item = combined[i];
+      if (!item || typeof item !== 'object') continue;
+      const bodyKey = normBody(item.内容);
+      const senderKey = normSender(item.发送者);
+      if (bodyKey) {
+        let dup = false;
+        const winStart = Math.max(0, out.length - 10);
+        for (let j = out.length - 1; j >= winStart; j--) {
+          const prev = out[j];
+          if (normSender(prev.发送者) === senderKey && normBody(prev.内容) === bodyKey) {
+            dup = true;
+            break;
+          }
+        }
+        if (dup) continue;
+      }
+      out.push(item);
+    }
+    return out;
   }
 
   const _messageCards = [];
@@ -5376,7 +5628,8 @@ if(typeof module!==U&&module.exports)module.exports=api;
     render(ctx) {
       const dm = (ctx.sd.终端 && ctx.sd.终端.私信 && typeof ctx.sd.终端.私信 === 'object') ? ctx.sd.终端.私信 : {};
       const subMap = (ctx.loc && ctx.loc.subThreads && typeof ctx.loc.subThreads === 'object') ? ctx.loc.subThreads : {};
-      const peerSet = new Set(Object.keys(dm).concat(Object.keys(subMap)));
+      const storyMap = (loadToggles().syncStoryDmToPhone !== false && ctx.loc && ctx.loc.storyDmMirror && typeof ctx.loc.storyDmMirror === 'object') ? ctx.loc.storyDmMirror : {};
+      const peerSet = new Set(Object.keys(dm).concat(Object.keys(storyMap), Object.keys(subMap)));
       const peers = Array.from(peerSet);
       const apiCfg = loadApiCfg();
       const useSub = isSubApiReady(apiCfg);
@@ -7087,6 +7340,10 @@ if(typeof module!==U&&module.exports)module.exports=api;
           <span>近期私聊自动注入正文（≤3 楼自动衰减）</span>
           <input type="checkbox" data-njp="toggle-sync-dm-main" ${tg.syncDmToMain !== false ? 'checked' : ''}>
         </label>
+        <label class="njp-switch-row" style="cursor:pointer">
+          <span>正文显式私聊自动录入小手机（&lt;dm&gt;/终端私信）</span>
+          <input type="checkbox" data-njp="toggle-sync-story-dm" ${tg.syncStoryDmToPhone !== false ? 'checked' : ''}>
+        </label>
       </div>
       <div class="njp-card" style="display:flex;flex-direction:column;gap:4px">
         <div class="njp-row" style="margin-bottom:2px">
@@ -7623,6 +7880,14 @@ if(typeof module!==U&&module.exports)module.exports=api;
       tg.syncDmToMain = !!e.target.checked;
       saveToggles(tg);
       syncRecentDmToMainPrompt();
+      render();
+      return;
+    }
+    if (ds.njp === 'toggle-sync-story-dm') {
+      const tg = loadToggles();
+      tg.syncStoryDmToPhone = !!e.target.checked;
+      saveToggles(tg);
+      reconcileStoryDmMirror(true);
       render();
       return;
     }
@@ -8990,6 +9255,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
       buildPeerSystemPrompt,
       buildRecentStoryContext,
       syncRecentDmToMainPrompt,
+      reconcileStoryDmMirror,
       appendSubMsg,
       renderSpecialCard,
       open: openPhone,
@@ -9031,6 +9297,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
   } catch (e) {}
 
   ensureFab();
+  reconcileStoryDmMirror();
   updateFabBadge();
   syncRecentDmToMainPrompt();
   function scheduleEvRefresh() {
@@ -9046,6 +9313,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
       if (_phoneCleaned) return;
       if (P && P.__njBattleOpen) { _dirtyPhoneDuringBattle = true; return; }
       ensureFab();
+      reconcileStoryDmMirror();
       updateFabBadge();
       syncRecentDmToMainPrompt();
       if (ui.open) {
@@ -9207,6 +9475,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
     ui.momentReplyTo = null;
     ui.momentCmtBusyKey = '';
     ensureFab();
+    reconcileStoryDmMirror();
     syncRecentDmToMainPrompt();
     scheduleEvRefresh();
   }
