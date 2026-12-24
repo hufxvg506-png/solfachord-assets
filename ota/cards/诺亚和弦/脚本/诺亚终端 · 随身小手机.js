@@ -3133,20 +3133,56 @@ if(typeof module!==U&&module.exports)module.exports=api;
   }
 
   let _darkBgCacheTs = 0;
-  let _darkBgCacheVal = false;
+  let _darkBgCacheVal = true;
+  function _parseCssColorRgba(raw) {
+    const s = String(raw || '').trim();
+    if (!s || /^transparent$/i.test(s)) return null;
+    const hex = /^#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(s);
+    if (hex) {
+      const h = hex[1];
+      if (h.length === 3 || h.length === 4) {
+        const r = parseInt(h[0] + h[0], 16);
+        const g = parseInt(h[1] + h[1], 16);
+        const b = parseInt(h[2] + h[2], 16);
+        const a = h.length === 4 ? parseInt(h[3] + h[3], 16) / 255 : 1;
+        return { r, g, b, a };
+      }
+      const r = parseInt(h.slice(0, 2), 16);
+      const g = parseInt(h.slice(2, 4), 16);
+      const b = parseInt(h.slice(4, 6), 16);
+      const a = h.length === 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1;
+      return { r, g, b, a };
+    }
+    const rgb = /^rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/i.exec(s);
+    if (rgb) {
+      const r = Number(rgb[1]), g = Number(rgb[2]), b = Number(rgb[3]);
+      let a = 1;
+      if (rgb[4] !== undefined) {
+        a = rgb[4].endsWith('%') ? (parseFloat(rgb[4]) / 100) : Number(rgb[4]);
+      }
+      if ([r, g, b, a].every(Number.isFinite)) return { r, g, b, a };
+    }
+    return null;
+  }
   function isDarkBg() {
     const now = Date.now();
     if (_darkBgCacheTs && (now - _darkBgCacheTs) < 2000) return _darkBgCacheVal;
     try {
-      const bg = P.getComputedStyle(doc.body).backgroundColor || '';
-      const m = bg.match(/\d+/g);
-      if (!m || m.length < 3) { _darkBgCacheVal = false; _darkBgCacheTs = now; return false; }
-      const lum = (0.299 * Number(m[0]) + 0.587 * Number(m[1]) + 0.114 * Number(m[2])) / 255;
+      const bg = (P.getComputedStyle(doc.body).backgroundColor || '').trim();
+      const parsed = _parseCssColorRgba(bg);
+      if (!parsed || parsed.a <= 0.01) {
+        _darkBgCacheVal = true;
+        _darkBgCacheTs = now;
+        return true;
+      }
+      const lum = (0.299 * parsed.r + 0.587 * parsed.g + 0.114 * parsed.b) / 255;
       _darkBgCacheVal = lum < 0.42;
       _darkBgCacheTs = now;
       return _darkBgCacheVal;
     } catch (e) {
-      return _darkBgCacheVal;
+      _darkBgCacheVal = true;
+      _darkBgCacheTs = now;
+      return true;
     }
   }
 
