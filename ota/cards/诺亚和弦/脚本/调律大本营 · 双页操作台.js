@@ -6434,7 +6434,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
         if (job) sd['队伍'][name]['职业'] = fmtJob(job, rank);
       }
       if (g && g[0]) {
-        sd['背包'] = sd['背包'] || {};
+        if (!sd['背包'] || typeof sd['背包'] !== 'object' || Array.isArray(sd['背包'])) sd['背包'] = {};
         const b = sd['背包'], bp = '绑定本命武装；', slot = g[1] || '武器';
         const hasOwn = Object.keys(b).some(bn => b[bn] && un(b[bn]['装备者'], '') === name && String(un(b[bn]['效果'], '')).indexOf(bp) === 0);
         const slotBusy = Object.keys(b).some(bn => b[bn] && un(b[bn]['类别'], '') === '装备' && un(b[bn]['装备者'], '') === name && un(b[bn]['部位'], '') === slot);
