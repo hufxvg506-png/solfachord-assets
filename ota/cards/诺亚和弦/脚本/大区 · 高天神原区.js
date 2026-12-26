@@ -6721,9 +6721,29 @@ const ChordGaotianCampPhone = (() => {
             if (stat['主角'] && stat['主角']['弦币'] != null) {
               stat['主角']['弦币'] = Math.max(0, Number(stat['主角']['弦币']) - upg.coinNeed);
             }
-            if (!Array.isArray(stat['背包'])) stat['背包'] = [];
-            if (!stat['背包'].some((it) => String(typeof it === 'string' ? it : (it && it['名称']) || '').indexOf(upg.next) >= 0)) {
-              stat['背包'].push({ '名称': upg.next, '数量': 1, '类型': '神域御守', '说明': upg.perk });
+            if (!stat['背包'] || typeof stat['背包'] !== 'object' || Array.isArray(stat['背包'])) {
+              stat['背包'] = {};
+            }
+            const omamoriName = String(upg.next).trim();
+            if (omamoriName) {
+              const prevItem = stat['背包'][omamoriName];
+              if (prevItem && typeof prevItem === 'object' && !Array.isArray(prevItem)) {
+                const prevQty = Math.max(0, Math.round(Number(prevItem['数量']) || 0));
+                stat['背包'][omamoriName] = Object.assign({}, prevItem, {
+                  '数量': prevQty + 1,
+                  '效果': String(upg.perk || prevItem['效果'] || ''),
+                });
+              } else {
+                stat['背包'][omamoriName] = {
+                  '类别': '道具',
+                  '数量': 1,
+                  '品质': '白',
+                  '效果': String(upg.perk || ''),
+                  '部位': '',
+                  '装备者': '',
+                  '校准': '',
+                };
+              }
             }
           }, {
             source: 'gaotian_omamori_upgrade',
