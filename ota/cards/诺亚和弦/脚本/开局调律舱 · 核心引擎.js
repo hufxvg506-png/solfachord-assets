@@ -4086,7 +4086,7 @@ function __skyShowFatal(msg) {
     sd.暗线 = r.arcs;
     if (!(r.world && r.world.世界观隔离) && r.events && Object.keys(r.events).length) sd.事件 = Object.assign({}, sd.事件 || {}, r.events);
     sd.队伍 = r.team;
-    sd.背包 = r.bag;
+    sd.背包 = (r.bag && typeof r.bag === 'object' && !Array.isArray(r.bag)) ? r.bag : {};
     var oldC = sd.回廊 || {};
     sd.回廊 = r.corridor
       ? Object.assign({ 法则: '', 明暗牌: '', 秘言: [], 刻度: '' }, r.corridor)
