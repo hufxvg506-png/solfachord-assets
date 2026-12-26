@@ -1,0 +1,301 @@
+{
+  "chord-party-banter-dynamic": {
+    "id": "chord-party-banter-dynamic",
+    "name": "修罗场对峙美化",
+    "source": "state_regex_script",
+    "sha256": "3bc2e10b1c5bb704413c3163665d330012bce49c1ca0bae07906853397c9610b",
+    "bytes": 1059
+  },
+  "3d45ace0-13ef-4633-a783-db696bb73867": {
+    "id": "3d45ace0-13ef-4633-a783-db696bb73867",
+    "name": "修罗场·旧楼层精简",
+    "source": "state_regex_script",
+    "sha256": "c9b0b282d0f4f150e5b9a51263621dad256b0d72f4f4edbb4b4e256248926091",
+    "bytes": 457
+  },
+  "b9d5f25b-a9d0-41bf-8a69-602d64bbde22": {
+    "id": "b9d5f25b-a9d0-41bf-8a69-602d64bbde22",
+    "name": "变量更新中美化",
+    "source": "state_regex_script",
+    "sha256": "f234aa30df799f0911eec528bf932ad567ce27687ec01af08381bd3c80d92930",
+    "bytes": 1059
+  },
+  "tc-update-var-beautify": {
+    "id": "tc-update-var-beautify",
+    "name": "变量更新美化",
+    "source": "state_regex_script",
+    "sha256": "ddb02a13c6c71fc484ce2038a75900b1dec6507001e7d83f6c51ab5ed3507460",
+    "bytes": 639
+  },
+  "chord-ultimate-cutin-dynamic": {
+    "id": "chord-ultimate-cutin-dynamic",
+    "name": "大招奥义美化",
+    "source": "state_regex_script",
+    "sha256": "4f904f369bfd465b3c02347e25704119b71cb0857c3fd381ed89c7f0397be942",
+    "bytes": 1095
+  },
+  "bf74a0f8-24fd-40ed-8639-b75a1f101878": {
+    "id": "bf74a0f8-24fd-40ed-8639-b75a1f101878",
+    "name": "大招·旧楼层精简",
+    "source": "state_regex_script",
+    "sha256": "d887810446d2de52f5b20f26aecd76d4629e5016e62706243f58d9b3596faebd",
+    "bytes": 480
+  },
+  "tc-gm-memo-prompt-hide": {
+    "id": "tc-gm-memo-prompt-hide",
+    "name": "对AI隐藏系统与演出标签",
+    "source": "state_regex_script",
+    "sha256": "7e10207bfdc1d6b82e717ba976d9099ce519edd726b4d0f377b77f6c8544c625",
+    "bytes": 672
+  },
+  "7f4e91c2-8b3d-42a1-9e50-1c6d8a2b4f11": {
+    "id": "7f4e91c2-8b3d-42a1-9e50-1c6d8a2b4f11",
+    "name": "对AI隐藏判定卡片",
+    "source": "state_regex_script",
+    "sha256": "db42991db770f66b9d37971edd79c294a8ebbd2e5b8d0ac3f6985a4a59aea58a",
+    "bytes": 306
+  },
+  "aa12731a-97c4-4450-ac2f-0bfe1d6a4f64": {
+    "id": "aa12731a-97c4-4450-ac2f-0bfe1d6a4f64",
+    "name": "对AI隐藏变量更新",
+    "source": "state_regex_script",
+    "sha256": "905433d2e1bdaab6086e44b3b7e19e36258a2481aa98d402ed27703fe8b54d72",
+    "bytes": 364
+  },
+  "tc-opening-form-ui": {
+    "id": "tc-opening-form-ui",
+    "name": "开局表单界面",
+    "source": "state_regex_script",
+    "sha256": "ec6a840f0cc990ba6332b6ee5bd9dbe764837d6d0db0ff2e25efd3285d6dd686",
+    "bytes": 186335
+  },
+  "6ab5ec4f-f21e-4c12-8cb9-ed184545ff70": {
+    "id": "6ab5ec4f-f21e-4c12-8cb9-ed184545ff70",
+    "name": "开局表单·旧楼层收起",
+    "source": "state_regex_script",
+    "sha256": "c789ebee493c35311e655a5f254e05f352b810bcae6a65045fa676cd273a9578",
+    "bytes": 402
+  },
+  "tc-think-fold-ui": {
+    "id": "tc-think-fold-ui",
+    "name": "思维链推演折叠",
+    "source": "state_regex_script",
+    "sha256": "64a67c29390f8fe108c461a7f06e6e1794c1b6d871b96fd93c042afae4fff9ed",
+    "bytes": 450
+  },
+  "chord-say-dialogue-beautifier": {
+    "id": "chord-say-dialogue-beautifier",
+    "name": "正文对话美化",
+    "source": "state_regex_script",
+    "sha256": "b2b6b83f22bc6e6aa7128bc3c031f856f96fc230eade72bc82777c5f865e8d81",
+    "bytes": 1127
+  },
+  "cdd8aaba-ba61-47ba-af3f-079e48cac139": {
+    "id": "cdd8aaba-ba61-47ba-af3f-079e48cac139",
+    "name": "正文对话·旧楼层精简",
+    "source": "state_regex_script",
+    "sha256": "0e3f18c76951bd1b320bfbe09de4db66db65e687da31eaecc5842d47f826226d",
+    "bytes": 451
+  },
+  "tc-unpack-zh-time": {
+    "id": "tc-unpack-zh-time",
+    "name": "正文时辰解包美化",
+    "source": "state_regex_script",
+    "sha256": "0cf8a89474238d028d3abccb63f6b57bc2fcd3dab9ae844bac8b996bc64da047",
+    "bytes": 407
+  },
+  "ce6da13c-4e35-4057-8964-3192b7903acc": {
+    "id": "ce6da13c-4e35-4057-8964-3192b7903acc",
+    "name": "状态栏界面",
+    "source": "state_regex_script",
+    "sha256": "4f1296a17b5fbe789e9c499d197331fb674201a12865df0ae9295e3ee48a93df",
+    "bytes": 332561
+  },
+  "d0c6f3c4-0543-4714-a3f0-527eff23abf5": {
+    "id": "d0c6f3c4-0543-4714-a3f0-527eff23abf5",
+    "name": "状态栏·旧楼层收起",
+    "source": "state_regex_script",
+    "sha256": "8475405c7541dcf2fce915dfcf4d33e115107e2347ba174972db57277e296be6",
+    "bytes": 350
+  },
+  "chord-bond-rankup-dynamic": {
+    "id": "chord-bond-rankup-dynamic",
+    "name": "羁绊突破美化",
+    "source": "state_regex_script",
+    "sha256": "2e53ad3a5b97f7ab52eda610249e963fd7d15dad4f64850bbfde167cd6382680",
+    "bytes": 1356
+  },
+  "9cf5da15-e7c7-4e32-a98b-28f4284f6598": {
+    "id": "9cf5da15-e7c7-4e32-a98b-28f4284f6598",
+    "name": "羁绊突破·旧楼层精简",
+    "source": "state_regex_script",
+    "sha256": "7be1381a09fe98f67b4e321ce2ef122e87907fe70eb973682904bcb226d06250",
+    "bytes": 544
+  },
+  "fbdb4b5a-3a9b-4c30-9ac6-5f2b14720fa9": {
+    "id": "fbdb4b5a-3a9b-4c30-9ac6-5f2b14720fa9",
+    "name": "虚回廊剧目美化·十段直填",
+    "source": "state_regex_script",
+    "sha256": "abc5958c7bfdcc2afddb2ffd67d42391d9b7280d0bf1b8f53764b71c12e63ebe",
+    "bytes": 1270
+  },
+  "tc-corridor-card-ui": {
+    "id": "tc-corridor-card-ui",
+    "name": "虚回廊剧目美化",
+    "source": "state_regex_script",
+    "sha256": "3520c70114ad84006366a95f53c8cb9e9b06d8c8c9cb05691f31660e6f6ffe87",
+    "bytes": 440
+  },
+  "64367092-d313-41d1-89a9-51fb9802c238": {
+    "id": "64367092-d313-41d1-89a9-51fb9802c238",
+    "name": "虚回廊·旧楼层精简",
+    "source": "state_regex_script",
+    "sha256": "ca7e12278c4cdf9ae2ac069781b8a9299ce14c344cbdb01bbc1423e1fbd3278d",
+    "bytes": 404
+  },
+  "3c003cfe-3651-4705-ae85-b8d0dd2c5bda": {
+    "id": "3c003cfe-3651-4705-ae85-b8d0dd2c5bda",
+    "name": "通关结算卡片·五段直填",
+    "source": "state_regex_script",
+    "sha256": "137a7b800db38c147ed0148cfab637f5d4ac8363696d14a2a2b54d3e7046a7cd",
+    "bytes": 741
+  },
+  "tc-loot-card-ui": {
+    "id": "tc-loot-card-ui",
+    "name": "通关结算卡片",
+    "source": "state_regex_script",
+    "sha256": "5f4df392f9d4e55f1b7a9506be1f3da57851430da39aae581b06fde594dd0375",
+    "bytes": 416
+  },
+  "b4988d43-43b2-48fd-a74a-c5b6fe8a3621": {
+    "id": "b4988d43-43b2-48fd-a74a-c5b6fe8a3621",
+    "name": "通关结算·旧楼层精简",
+    "source": "state_regex_script",
+    "sha256": "c4baa6f53eea167f65f351b5a6abccc1bc24d970d7ddc5aae47bbbeffdc1f3ef",
+    "bytes": 396
+  },
+  "tc-gm-memo-hide": {
+    "id": "tc-gm-memo-hide",
+    "name": "隐藏和弦手记与隐式变量",
+    "source": "state_regex_script",
+    "sha256": "e34a959bf20c4b58bb3b3453589f7966dfb738f4df2b0483795b474574c87006",
+    "bytes": 316
+  },
+  "d4a28e71-9043-49b8-9d21-6c7a88e02f31": {
+    "id": "d4a28e71-9043-49b8-9d21-6c7a88e02f31",
+    "name": "主角人设归档美化",
+    "source": "state_regex_script",
+    "sha256": "d22a0e0d028dd0110fe528d61a9b61b0fc1385f3c6e6f2074e96ded7e711ea1f",
+    "bytes": 955
+  },
+  "f6c40a93-b265-4bd0-bf43-8e9c00f24153": {
+    "id": "f6c40a93-b265-4bd0-bf43-8e9c00f24153",
+    "name": "原创人物归档美化",
+    "source": "state_regex_script",
+    "sha256": "87c42ac8c30c32a46940025927db46e53ccda91afa74fc5e90e372a0e1946847",
+    "bytes": 1280
+  },
+  "f31fae7d-99fe-5b7c-9395-7c1abd8c8465": {
+    "id": "f31fae7d-99fe-5b7c-9395-7c1abd8c8465",
+    "name": "自定义世界观归档美化",
+    "source": "state_regex_script",
+    "sha256": "cb4beb8915249888bff79d58924ca4b1b0e71ad9293367112f796a67dbfa8e0f",
+    "bytes": 1135
+  },
+  "file:主角人设归档美化.html": {
+    "id": "file:主角人设归档美化.html",
+    "name": "主角人设归档美化",
+    "source": "regex_file",
+    "path": "cards/诺亚和弦/正则/主角人设归档美化.html",
+    "sha256": "3d039124029bbe5b28fedf66ed01a1bc35764d45202b1ae39dd0c0ba5e42e702",
+    "bytes": 581
+  },
+  "file:修罗场对峙美化.html": {
+    "id": "file:修罗场对峙美化.html",
+    "name": "修罗场对峙美化",
+    "source": "regex_file",
+    "path": "cards/诺亚和弦/正则/修罗场对峙美化.html",
+    "sha256": "a4e24bc1852e66a8c27f165f4c7d8648269835396fe25041a566f864de5b5c46",
+    "bytes": 631
+  },
+  "file:原创人物归档美化.html": {
+    "id": "file:原创人物归档美化.html",
+    "name": "原创人物归档美化",
+    "source": "regex_file",
+    "path": "cards/诺亚和弦/正则/原创人物归档美化.html",
+    "sha256": "17556cbc11d61ac5e4e8fdb85d331e1471a2a905829e83bb6507ba7be409d956",
+    "bytes": 898
+  },
+  "file:变量更新中美化.html": {
+    "id": "file:变量更新中美化.html",
+    "name": "变量更新中美化",
+    "source": "regex_file",
+    "path": "cards/诺亚和弦/正则/变量更新中美化.html",
+    "sha256": "a86c4230807964820c2c3acff8984af7b0460ebed83dbad9a585f232da52873d",
+    "bytes": 693
+  },
+  "file:变量更新美化.html": {
+    "id": "file:变量更新美化.html",
+    "name": "变量更新美化",
+    "source": "regex_file",
+    "path": "cards/诺亚和弦/正则/变量更新美化.html",
+    "sha256": "f531e8b182190b5cd0ab1ba11f1cf33bd3fc959ed69b8ef6bdf747e59534863a",
+    "bytes": 319
+  },
+  "file:大招奥义美化.html": {
+    "id": "file:大招奥义美化.html",
+    "name": "大招奥义美化",
+    "source": "regex_file",
+    "path": "cards/诺亚和弦/正则/大招奥义美化.html",
+    "sha256": "dcd8733669e5f7759803c50cd85bbf9069ae7b3e90ac963bb9d5588a3df85a4c",
+    "bytes": 629
+  },
+  "file:开局表单界面.html": {
+    "id": "file:开局表单界面.html",
+    "name": "开局表单界面",
+    "source": "regex_file",
+    "path": "cards/诺亚和弦/正则/开局表单界面.html",
+    "sha256": "d541792de9d264a3968d6452769ee9f7f2a26ed4f00bbf85aa77c17e5927f1aa",
+    "bytes": 179524
+  },
+  "file:正文对话美化.html": {
+    "id": "file:正文对话美化.html",
+    "name": "正文对话美化",
+    "source": "regex_file",
+    "path": "cards/诺亚和弦/正则/正文对话美化.html",
+    "sha256": "8607b9450a2689b187d6ca5f98d4680f98fc7c39647837e86aff52a6a3e657fa",
+    "bytes": 686
+  },
+  "file:正文时辰解包美化.html": {
+    "id": "file:正文时辰解包美化.html",
+    "name": "正文时辰解包美化",
+    "source": "regex_file",
+    "path": "cards/诺亚和弦/正则/正文时辰解包美化.html",
+    "sha256": "babff1a20a92577e92e9d4117844fd6d28e388b95fa7dcffe38ff23528d9e087",
+    "bytes": 46
+  },
+  "file:状态栏界面.html": {
+    "id": "file:状态栏界面.html",
+    "name": "状态栏界面",
+    "source": "regex_file",
+    "path": "cards/诺亚和弦/正则/状态栏界面.html",
+    "sha256": "f8dd483bff1b0a903b9ca563e4fa203c21b2aa1e44827863dc6b829dbe4674d0",
+    "bytes": 325297
+  },
+  "file:羁绊突破美化.html": {
+    "id": "file:羁绊突破美化.html",
+    "name": "羁绊突破美化",
+    "source": "regex_file",
+    "path": "cards/诺亚和弦/正则/羁绊突破美化.html",
+    "sha256": "0eaf72afb69b86a56bd8a41d90a6925a6b5200dd499e988b09628e8548af1044",
+    "bytes": 832
+  },
+  "file:自定义世界观归档美化.html": {
+    "id": "file:自定义世界观归档美化.html",
+    "name": "自定义世界观归档美化",
+    "source": "regex_file",
+    "path": "cards/诺亚和弦/正则/自定义世界观归档美化.html",
+    "sha256": "43d157e757463dc21a8f6c64c84678c3ff1489d5a91439cb416cb79ba5a13970",
+    "bytes": 749
+  }
+}

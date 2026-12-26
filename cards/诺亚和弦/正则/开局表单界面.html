@@ -1,0 +1,1987 @@
+```
+<body>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+.sky-shell, .sky-shell ~ .modal {
+  --bg: #F4F8FC; --paper: #FFFFFF; --paper2: #EAF2FA; --ink: #152742; --muted: #4E6680;
+  --main: #2284C2; --acc: #BA8C3A; --seal: #B83B3B; --line: rgba(21,39,66,.16); --line-soft: rgba(21,39,66,.08); --chip-bg: rgba(34,132,194,.09); --btn-ink: #FFFFFF;
+  --serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", Georgia, serif;
+  --sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --mono: "JetBrains Mono", Consolas, monospace;
+}
+.sky-shell[data-skin="sky"] {
+  --bg: #F4F8FC; --paper: #FFFFFF; --paper2: #EAF2FA; --ink: #152742; --muted: #4E6680;
+  --main: #2284C2; --acc: #BA8C3A; --seal: #B83B3B; --line: rgba(21,39,66,.16); --line-soft: rgba(21,39,66,.08); --chip-bg: rgba(34,132,194,.09); --btn-ink: #FFFFFF;
+}
+.sky-shell[data-skin="parchment"] {
+  --bg: #F6EFE2; --paper: #FCF8F0; --paper2: #EDE2CC; --ink: #332414; --muted: #6E583D;
+  --main: #A66E1E; --acc: #2B7D77; --seal: #A9362B; --line: rgba(51,36,20,.18); --line-soft: rgba(51,36,20,.09); --chip-bg: rgba(166,110,30,.10); --btn-ink: #FFFDF8;
+}
+.sky-shell[data-skin="xuan"] {
+  --bg: #F4F3EC; --paper: #FAF9F4; --paper2: #E8E7DC; --ink: #1F2620; --muted: #586359;
+  --main: #3C6E57; --acc: #B84232; --seal: #B53128; --line: rgba(31,38,32,.17); --line-soft: rgba(31,38,32,.08); --chip-bg: rgba(60,110,87,.09); --btn-ink: #FAF9F4;
+}
+.sky-shell[data-skin="obsidian"] {
+  --bg: #11111B; --paper: #191928; --paper2: #222236; --ink: #EEF0FA; --muted: #9B9DBB;
+  --main: #E04B86; --acc: #36C8DF; --seal: #D44762; --line: rgba(238,240,250,.15); --line-soft: rgba(238,240,250,.08); --chip-bg: rgba(224,75,134,.15); --btn-ink: #FFFFFF;
+}
+.sky-shell[data-skin="torn"] {
+  --bg: #18171B; --paper: #212026; --paper2: #2A2830; --ink: #EDEAE4; --muted: #A39D96;
+  --main: #C44957; --acc: #B4A2D4; --seal: #B83544; --line: rgba(237,234,228,.16); --line-soft: rgba(237,234,228,.08); --chip-bg: rgba(196,73,87,.15); --btn-ink: #FFFFFF;
+}
+.sky-shell, .sky-shell *, .sky-shell ~ .modal, .sky-shell ~ .modal * { box-sizing: border-box; margin: 0; padding: 0; }
+body:has(> .sky-shell) { background: transparent; padding: 4px 2px 10px; }
+.sky-shell .hidden, .sky-shell ~ .modal.hidden, .sky-shell ~ .modal .hidden { display: none !important; }
+.sky-shell, .sky-shell ~ .modal { color: var(--ink); font-family: var(--sans); font-size: 13.5px; line-height: 1.55; }
+.sky-shell { max-width: 880px; width: 100%; margin: 0 auto; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; overflow-x: hidden; overflow-y: visible; transition: background-color .2s, color .2s, border-color .2s; --card: var(--paper); --accent: var(--main); --mut: var(--muted); }
+.sky-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 12px 16px; background: var(--paper); border-bottom: 1px solid var(--line); }
+.sky-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.sky-seal { width: 34px; height: 34px; flex: 0 0 34px; display: grid; place-items: center; border: 1.5px solid var(--seal); border-radius: 4px; color: var(--seal); font-family: var(--serif); font-size: 17px; font-weight: 800; line-height: 1; }
+.sky-title { font-family: var(--serif); font-size: 17px; font-weight: 800; letter-spacing: .04em; color: var(--ink); }
+.sky-sub { font-size: 11.5px; color: var(--muted); }
+.sky-head-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sky-steps { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--paper2); border-bottom: 1px solid var(--line); }
+.sky-step { border: 0; border-right: 1px solid var(--line-soft); background: transparent; color: var(--muted); padding: 9px 8px; font-size: 12.5px; font-weight: 600; cursor: pointer; font-family: inherit; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.sky-step:last-child { border-right: 0; }
+.sky-step .num { width: 18px; height: 18px; border-radius: 999px; border: 1px solid var(--line); font-size: 11px; display: grid; place-items: center; font-family: var(--mono); }
+.sky-step.active { background: var(--paper); color: var(--main); border-bottom: 2px solid var(--main); }
+.sky-step.active .num { background: var(--main); border-color: var(--main); color: var(--btn-ink); }
+.sky-body { padding: 14px 16px 16px; }
+.sky-pane { display: none; }
+.sky-pane.active { display: block; }
+.sec { margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--line-soft); }
+.sec:last-of-type { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
+.sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 9px; }
+.sec-title { font-family: var(--serif); font-size: 14.5px; font-weight: 800; color: var(--ink); }
+.sec-note { font-size: 11.5px; color: var(--muted); }
+.btn { border: 1px solid var(--line); background: var(--paper); color: var(--ink); padding: 5px 10px; border-radius: 4px; font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; }
+.btn:hover { border-color: var(--main); color: var(--main); }
+.btn.primary { background: var(--main); border-color: var(--main); color: var(--btn-ink); }
+.btn.primary:hover { filter: brightness(1.06); color: var(--btn-ink); }
+.btn.seal { background: var(--seal); border-color: var(--seal); color: #FFF; padding: 9px 22px; font-size: 14px; font-family: var(--serif); letter-spacing: .08em; }
+.btn.sm { padding: 3px 8px; font-size: 11.5px; }
+.inp, .ta, .sel { width: 100%; border: 1px solid var(--line); background: var(--paper); color: var(--ink); padding: 6px 9px; border-radius: 4px; font-size: 13px; font-family: inherit; outline: none; }
+.inp:focus, .ta:focus, .sel:focus { border-color: var(--main); }
+.ta { min-height: 76px; resize: vertical; line-height: 1.55; }
+.lbl { display: block; font-size: 11.5px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.opt { width: 100%; text-align: left; border: 1px solid var(--line); background: var(--paper); color: var(--ink); padding: 8px 10px; border-radius: 4px; cursor: pointer; font-family: inherit; }
+.opt:hover { border-color: var(--main); }
+.opt.selected { border-color: var(--main); background: var(--chip-bg); }
+.opt-t { font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.opt-s { font-size: 11.5px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
+.tag { font-size: 10.5px; font-weight: 600; padding: 1px 6px; border-radius: 3px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.opt.selected .tag { border-color: var(--main); color: var(--main); }
+.preset-bar { padding: 9px 16px; background: var(--paper2); border-bottom: 1px solid var(--line); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.zone-split { display: grid; grid-template-columns: 1.35fr 1fr; gap: 12px; align-items: start; }
+.zone-brief { background: var(--paper); border: 1px solid var(--line); border-radius: 4px; padding: 11px 12px; }
+.zone-brief-title { font-family: var(--serif); font-size: 15px; font-weight: 800; color: var(--main); margin-bottom: 4px; }
+.zone-rumor { font-size: 12.5px; color: var(--ink); margin-bottom: 10px; padding-left: 8px; border-left: 2px solid var(--acc); }
+.hero-top { display: grid; grid-template-columns: 76px 1fr; gap: 12px; align-items: start; margin-bottom: 10px; }
+.av-box { width: 76px; height: 76px; border: 1px solid var(--line); border-radius: 4px; background: var(--paper); display: grid; place-items: center; overflow: hidden; font-family: var(--serif); font-size: 28px; font-weight: 800; color: var(--main); }
+.av-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pill-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.pill { border: 1px solid var(--line); background: var(--paper); color: var(--ink); padding: 4px 9px; border-radius: 999px; font-size: 12px; cursor: pointer; font-family: inherit; }
+.pill.selected { background: var(--main); border-color: var(--main); color: var(--btn-ink); font-weight: 700; }
+.stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.stat-cell { background: var(--paper); border: 1px solid var(--line); border-radius: 4px; padding: 8px 9px; }
+.stat-cell.lit { border-color: var(--main); background: var(--chip-bg); }
+.stat-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.stat-name { font-weight: 700; font-size: 13px; }
+.stat-ctrl { display: flex; align-items: center; gap: 6px; }
+.stat-val { font-family: var(--mono); font-size: 15px; font-weight: 800; min-width: 22px; text-align: center; color: var(--main); }
+.stat-btn { width: 22px; height: 22px; border: 1px solid var(--line); background: var(--paper2); color: var(--ink); border-radius: 3px; cursor: pointer; font-weight: 700; line-height: 1; }
+.stat-btn:hover { border-color: var(--main); color: var(--main); }
+.stat-desc { font-size: 11px; color: var(--muted); line-height: 1.35; }
+.tier-caps { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.tcap { font-size: 11.5px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); background: var(--paper); }
+.tcap.on { border-color: var(--main); background: var(--main); color: var(--btn-ink); font-weight: 700; }
+.guide-stage { display: grid; grid-template-columns: 1fr 1.15fr; gap: 14px; align-items: start; }
+.stage-card { background: var(--paper); border: 1px solid var(--line); border-radius: 5px; padding: 12px; display: grid; grid-template-columns: 148px 1fr; gap: 12px; align-items: start; }
+.diff-frame { position: relative; width: 148px; height: 184px; border: 1px solid var(--line); border-radius: 4px; background: var(--paper2); overflow: hidden; display: grid; place-items: center; }
+.diff-seal-fb { font-family: var(--serif); font-size: 46px; font-weight: 800; color: var(--seal); opacity: .78; user-select: none; }
+.diff-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 18%; display: block; }
+.diff-img:not([src]), .diff-img[src=""] { display: none; }
+.stage-name { font-family: var(--serif); font-size: 18px; font-weight: 800; color: var(--ink); }
+.stage-meta { font-size: 12.5px; color: var(--main); font-weight: 600; margin-top: 3px; }
+.stage-motif { font-size: 12.5px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
+.expr-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+.sug-wrap { position: relative; }
+.sug-menu { position: absolute; left: 0; right: 0; top: 100%; z-index: 20; margin-top: 3px; background: var(--paper); border: 1px solid var(--line); border-radius: 4px; max-height: 190px; overflow-y: auto; }
+.sug-item { padding: 6px 10px; font-size: 12.5px; cursor: pointer; display: flex; justify-content: space-between; border-bottom: 1px solid var(--line-soft); }
+.sug-item:hover { background: var(--chip-bg); color: var(--main); }
+.dossier-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; background: var(--paper); border: 1px solid var(--line); border-radius: 4px; padding: 12px; font-size: 12.5px; }
+.dossier-grid b { color: var(--muted); font-weight: 600; }
+.nav-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
+details.fold { border: 1px solid var(--line-soft); border-radius: 4px; background: var(--paper); padding: 7px 10px; }
+details.fold summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.modal { position: fixed; inset: 0; width: 100%; height: 100dvh; z-index: 99; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; padding: 12px; box-sizing: border-box; overscroll-behavior: contain; }
+.modal-box { width: min(560px, 100%); max-height: 86dvh; overflow-y: auto; background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; }
+.receipt { margin-top: 10px; padding: 10px; background: var(--paper2); border: 1px solid var(--line); border-radius: 4px; font-size: 12px; }
+.receipt pre { white-space: pre-wrap; word-break: break-word; font-family: var(--mono); font-size: 11px; margin-top: 6px; max-height: 200px; overflow-y: auto; }
+@media (max-width: 680px) {
+  .zone-split, .guide-stage, .dossier-grid { grid-template-columns: 1fr; }
+  .grid-3, .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stage-card { grid-template-columns: 112px 1fr; }
+  .diff-frame { width: 112px; height: 142px; }
+  .sky-steps { grid-template-columns: repeat(3, 1fr); }
+  .sky-step { font-size: 11px; padding: 7px 3px; gap: 3px; }
+}
+.ace-box { margin: 8px 0 10px; padding: 9px 10px; border: 1px solid var(--acc); border-radius: 4px; background: var(--paper); }
+.ace-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 7px; flex-wrap: wrap; }
+.ace-title { font-family: var(--serif); font-size: 13px; font-weight: 800; color: var(--seal); }
+.blood-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+@media (max-width: 680px) { .blood-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.zone-map-wrap { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 5px; overflow: hidden; border: 1px solid var(--line); margin-bottom: 10px; background: linear-gradient(135deg, var(--paper2) 0%, var(--chip-bg) 55%, var(--paper) 100%); }
+.zone-map-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.zone-map-img.is-broken, .zone-map-img:not([src]), .zone-map-img[src=""] { display: none; }
+.zone-map-cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 10px 7px; background: linear-gradient(to top, rgba(12,18,28,.78), rgba(12,18,28,0)); color: #fff; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; pointer-events: none; }
+.zone-map-name { font-family: var(--serif); font-size: 14.5px; font-weight: 800; text-shadow: 0 1px 3px rgba(0,0,0,.55); }
+.zone-map-sub { font-size: 11px; opacity: .92; text-shadow: 0 1px 3px rgba(0,0,0,.55); }
+.ace-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+@media (max-width: 680px) { .ace-grid { grid-template-columns: 1fr; } }
+.tier-badge { font-size: 10.5px; font-weight: 800; padding: 1px 5px; border-radius: 3px; border: 1px solid var(--acc); color: var(--acc); background: rgba(186,140,58,.10); }
+.tier-badge.v5 { border-color: var(--seal); color: var(--seal); background: rgba(184,59,59,.11); }
+.ace-line { font-size: 11.5px; color: var(--muted); margin-top: 3px; line-height: 1.42; }
+.ace-line b { color: var(--ink); font-weight: 700; }
+.trait-preview { margin: 6px 0 8px; padding: 7px 10px; border: 1px dashed var(--line); border-radius: 4px; background: var(--paper2); font-size: 12px; color: var(--ink); line-height: 1.48; }
+.picked-list { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; }
+.picked-item { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: 6px 9px; border: 1px solid var(--main); border-radius: 4px; background: var(--chip-bg); font-size: 12px; line-height: 1.45; }
+.picked-rm { flex: none; border: 1px solid var(--line); background: var(--paper); color: var(--muted); border-radius: 3px; padding: 1px 6px; cursor: pointer; font-size: 11px; }
+.picked-rm:hover { border-color: var(--seal); color: var(--seal); }
+.phase-desc { margin: -2px 0 10px; padding: 6px 10px; border-left: 3px solid var(--main); background: var(--paper2); border-radius: 0 4px 4px 0; font-size: 12px; color: var(--ink); }
+.mv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
+@media (max-width: 680px) { .mv-grid { grid-template-columns: 1fr; } }
+.mv-slot { background: var(--paper); border: 1px solid var(--line); border-left: 2.5px solid var(--main); border-radius: 4px; padding: 7px 9px; display: flex; flex-direction: column; gap: 5px; }
+.mv-slot-hd { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; font-weight: 700; color: var(--ink); }
+.mv-slot-role { font-size: 11px; color: var(--muted); line-height: 1.35; }
+.mv-slot-inputs { display: grid; grid-template-columns: 1fr 1.35fr; gap: 5px; }
+.job-name-row { display: grid; grid-template-columns: 1fr 84px; gap: 5px; }
+.gear-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);margin-bottom:10px}
+.gear-bar.over{border-color:#c63b3b;background:rgba(198,59,59,0.08)}
+.gear-kpi{display:flex;flex-wrap:wrap;gap:10px;font-size:12.5px}.gear-kpi b{color:var(--accent)}.gear-bar.over .gear-kpi b{color:#c63b3b}
+.gear-warn{padding:8px 10px;border-radius:6px;border:1px solid #c63b3b;background:rgba(198,59,59,0.09);color:#a92828;font-size:12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.gear-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:8px;margin-bottom:10px}
+.gear-card{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--card);display:flex;flex-direction:column;gap:4px;cursor:pointer;text-align:left;transition:border-color .15s,background .15s}
+.gear-card:hover{border-color:var(--accent)}.gear-card.picked{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 11%,var(--card))}.gear-card.locked{opacity:.48;cursor:not-allowed}
+.gear-hd{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12.5px;font-weight:700}
+.gear-q{font-size:10.5px;padding:1px 6px;border-radius:4px;border:1px solid var(--line);font-weight:700}
+.gear-q.q-白{color:#5c6570}.gear-q.q-绿{color:#1f7a4c;border-color:#1f7a4c}.gear-q.q-蓝{color:#2266a8;border-color:#2266a8}.gear-q.q-紫{color:#7a3ea8;border-color:#7a3ea8}.gear-q.q-橙,.gear-q.q-金{color:#b86b14;border-color:#b86b14}.gear-q.q-红{color:#b52b2b;border-color:#b52b2b}
+.gear-desc{font-size:11.5px;color:var(--muted);line-height:1.45}
+.gear-bag-list{display:flex;flex-wrap:wrap;gap:6px}
+.gear-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border-radius:6px;border:1px solid var(--line);background:var(--card);font-size:12px}.gear-chip.bad{border-color:#c63b3b;background:rgba(198,59,59,0.12);color:#a92828}
+.sky-shell:is([data-skin="obsidian"],[data-skin="torn"],[data-single-zone="elysium"]:not([data-sz-tone="light"])) .gear-warn,.sky-shell:is([data-skin="obsidian"],[data-skin="torn"],[data-single-zone="elysium"]:not([data-sz-tone="light"])) .gear-chip.bad,.sky-shell:is([data-skin="obsidian"],[data-skin="torn"],[data-single-zone="elysium"]:not([data-sz-tone="light"])) .gear-bar.over .gear-kpi b{color:#ff8a8a;border-color:#ff6b6b}
+.sky-shell:is([data-skin="obsidian"],[data-skin="torn"],[data-single-zone="elysium"]:not([data-sz-tone="light"])) .gear-q.q-白{color:#cfd6e0;border-color:#9aa4b2}.sky-shell:is([data-skin="obsidian"],[data-skin="torn"],[data-single-zone="elysium"]:not([data-sz-tone="light"])) .gear-q.q-绿{color:#5ce09e;border-color:#5ce09e}.sky-shell:is([data-skin="obsidian"],[data-skin="torn"],[data-single-zone="elysium"]:not([data-sz-tone="light"])) .gear-q.q-蓝{color:#7cc0ff;border-color:#7cc0ff}.sky-shell:is([data-skin="obsidian"],[data-skin="torn"],[data-single-zone="elysium"]:not([data-sz-tone="light"])) .gear-q.q-紫{color:#d29eff;border-color:#d29eff}.sky-shell:is([data-skin="obsidian"],[data-skin="torn"],[data-single-zone="elysium"]:not([data-sz-tone="light"])) .gear-q.q-橙,.sky-shell:is([data-skin="obsidian"],[data-skin="torn"],[data-single-zone="elysium"]:not([data-sz-tone="light"])) .gear-q.q-金{color:#ffb85c;border-color:#ffb85c}.sky-shell:is([data-skin="obsidian"],[data-skin="torn"],[data-single-zone="elysium"]:not([data-sz-tone="light"])) .gear-q.q-红{color:#ff8a8a;border-color:#ff8a8a}
+.gear-cash-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;border:1px dashed var(--line);margin-bottom:10px;font-size:12.5px}
+.gear-cust-grid{display:grid;grid-template-columns:1.4fr .8fr .7fr .55fr;gap:6px;margin-bottom:6px}
+.trait-mode-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);margin-bottom:10px}
+.trait-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;margin-bottom:10px}
+.trait-picked-split{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.ai-wish-card{margin-top:12px;padding:10px 12px;border:1px dashed var(--accent);border-radius:8px;background:color-mix(in srgb,var(--accent) 5%,var(--paper));box-sizing:border-box}
+.ai-wish-hd{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.ai-wish-title{font-size:13px;font-weight:700;color:var(--ink)}
+.ai-wish-ta{width:100%;min-height:54px;resize:vertical;font-family:inherit;line-height:1.5;box-sizing:border-box}
+.ai-wish-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.ai-wish-chk{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink);cursor:pointer;line-height:1.4}
+.ai-wish-chk input{margin:0;accent-color:var(--accent)}
+.ai-wish-inline{margin-top:10px;padding:9px 10px;border:1px dashed var(--line);border-radius:7px;background:color-mix(in srgb,var(--accent) 4%,var(--card));box-sizing:border-box}
+.ai-wish-inline .lbl{margin-bottom:4px;color:var(--ink)}
+@media(max-width:640px){.gear-cust-grid{grid-template-columns:1fr 1fr}.trait-picked-split{grid-template-columns:1fr}.ai-wish-bar{flex-direction:column;align-items:stretch}.quick-grid{grid-template-columns:1fr}}
+.track-bar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--paper2);border-bottom:1px solid var(--line);padding:6px 12px;gap:8px}
+@media(max-width:600px){.track-bar{grid-template-columns:1fr;padding:6px 8px;gap:6px}}
+.track-btn{border:1px solid var(--line);background:var(--paper);color:var(--muted);padding:7px 10px;border-radius:5px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:border-color .15s,background .15s}
+.track-btn:hover{border-color:var(--main);color:var(--main)}
+.track-btn.active{background:var(--main);border-color:var(--main);color:var(--btn-ink)}
+.track-sub{font-size:10.5px;font-weight:500;opacity:.85}
+.quick-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.quick-card{background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:11px 12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.grid-2>*, .grid-3>*{min-width:0}
+.quick-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.quick-title{font-family:var(--serif);font-size:14px;font-weight:800;color:var(--ink)}
+.quick-badge{font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--chip-bg);color:var(--main);border:1px solid var(--main)}
+.quick-dist-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.quick-dist-btn{width:100%;min-height:34px;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px;border:1px solid var(--line);border-radius:5px;background:var(--paper);color:var(--ink);font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;text-align:left;transition:border-color .15s,background .15s}
+.quick-dist-btn>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.quick-dist-btn:hover{border-color:var(--main);color:var(--main)}
+.quick-dist-btn.selected{border-color:var(--main);background:var(--chip-bg);color:var(--main);font-weight:700}
+.quick-dist-btn.selected .tag{border-color:var(--main);color:var(--main)}
+.q-blood-row{display:flex;gap:5px;align-items:center}
+.q-blood-row .sel{width:46%;flex:0 0 46%;min-width:0}
+.q-blood-row .inp{flex:1 1 auto;min-width:0}
+.quick-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid var(--line-soft)}
+.sky-steps-3{display:grid;grid-template-columns:repeat(3,1fr);background:var(--paper2);border-bottom:1px solid var(--line)}
+.sky-steps-4{display:grid;grid-template-columns:repeat(4,1fr);background:var(--paper2);border-bottom:1px solid var(--line)}
+.filter-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.filter-search{max-width:210px;flex:1 1 140px}
+.scroll-grid{max-height:240px;overflow-y:auto;padding-right:2px}
+.scroll-pills{max-height:110px;overflow-y:auto}
+.build-preview-card{margin-top:8px;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:linear-gradient(135deg,rgba(128,128,128,.05),rgba(128,128,128,.02));font-size:12px;line-height:1.5}
+.bp-hd{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:6px;padding-bottom:5px;border-bottom:1px dashed var(--line-soft)}
+.bp-title{font-weight:700;color:var(--main);font-size:12.5px}
+.bp-list{display:grid;gap:4px}
+.bp-row{display:flex;gap:6px;align-items:baseline}
+.bp-k{flex:none;font-size:11px;font-weight:700;color:var(--acc);min-width:44px}
+.bp-v{color:var(--ink);word-break:break-word}
+.mv-human-line{font-size:11.5px;color:var(--ink2,var(--muted));background:rgba(128,128,128,.05);border:1px solid var(--line-soft);border-radius:7px;padding:5px 8px;line-height:1.45;margin-top:4px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.mv-contract-ta{width:100%;min-height:66px;resize:vertical;font-family:var(--mono,monospace);font-size:11.5px;line-height:1.45;margin-top:5px}
+.sk-health-panel,.sk-health-slot{display:flex;flex-direction:column;gap:4px;margin-top:5px;max-width:100%;min-width:0;box-sizing:border-box}
+.sk-health-panel[hidden],.sk-health-slot:empty{display:none}
+.sk-health-item{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;padding:4px 8px;border-radius:6px;border:1px solid var(--line-soft);background:rgba(128,128,128,.05);font-size:11px;line-height:1.45;color:var(--ink2,var(--muted));max-width:100%;min-width:0;box-sizing:border-box;overflow-wrap:anywhere;word-break:break-word}
+.sk-health-item.is-ok{border-color:rgba(27,122,70,.35);background:rgba(27,122,70,.07);color:#17693c}
+.sk-health-item.is-fallback{border-color:rgba(180,120,16,.38);background:rgba(217,155,38,.08);color:#8a5a08}
+.sk-health-item.is-error{border-color:rgba(196,48,48,.42);background:rgba(214,54,54,.08);color:#a61e1e}
+.sk-health-badge{font-weight:700;flex:none;white-space:nowrap}
+.sk-health-txt{flex:1 1 140px;min-width:0;overflow-wrap:anywhere;word-break:break-word}
+.sk-health-fix{flex:none;padding:2px 7px;border-radius:4px;border:1px solid rgba(196,48,48,.48);background:#fff;color:#a61e1e;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;max-width:100%;line-height:1.35}
+.sk-health-fix:hover{background:#fee2e2}
+@media (max-width:420px){.sk-health-item{padding:4px 6px;font-size:10.5px;gap:3px 5px}.sk-health-txt{flex:1 1 100%}.sk-health-fix{font-size:10.5px;padding:2px 6px}}
+.mv-slot.is-subgroup{grid-column:1 / -1;border-left-width:3px}
+.mv-tool-row{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:2px}
+.mv-vfx-sel{flex:1 1 138px;min-width:120px;font-size:11.5px;padding:3px 6px;height:28px;border:1px solid var(--line);border-radius:4px;background:var(--paper2);color:var(--ink);font-family:inherit}
+.mv-mech-drawer{margin-top:4px;padding:7px 8px;border:1px dashed var(--line);border-radius:6px;background:var(--paper2);display:flex;flex-direction:column;gap:6px}
+.bshare-tabs{display:flex;gap:6px;margin-bottom:10px;border-bottom:1px solid var(--line-soft);padding-bottom:8px}
+.bshare-tab{flex:1;padding:6px 10px;border:1px solid var(--line);border-radius:5px;background:var(--paper2);color:var(--muted);font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit}
+.bshare-tab.active{background:var(--main);border-color:var(--main);color:#fff}
+.bshare-badges{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 8px}
+.bshare-badge{font-size:11px;padding:2px 7px;border-radius:999px;background:var(--paper2);border:1px solid var(--line-soft);color:var(--ink)}
+.bshare-badge.acc{color:var(--main);border-color:var(--main)}
+.bshare-preview{margin-top:8px;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--paper2);font-size:12px;line-height:1.5}
+.bshare-mv-list{display:flex;flex-direction:column;gap:4px;margin-top:6px;max-height:168px;overflow-y:auto}
+.bshare-mv-item{padding:4px 7px;border-radius:4px;background:var(--paper);border:1px solid var(--line-soft);font-size:11.5px;display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.bshare-mv-tag{font-size:10.5px;padding:1px 5px;border-radius:4px;background:var(--chip-bg,rgba(128,128,128,.12));color:var(--main);font-weight:600}
+.mv-mech-grp{display:flex;flex-direction:column;gap:3px}
+.mv-mech-glbl{font-size:10.5px;font-weight:700;color:var(--muted)}
+.mv-mech-chips{display:flex;flex-wrap:wrap;gap:4px}
+.mv-mech-chip{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:999px;padding:2px 8px;font-size:11px;cursor:pointer;font-family:inherit;line-height:1.35;transition:border-color .12s,background .12s}
+.mv-mech-chip:hover{border-color:var(--main);color:var(--main);background:var(--chip-bg)}
+.mv-mech-chip.is-active{border-color:var(--main);background:var(--chip-bg,rgba(128,128,128,.14));color:var(--main);font-weight:700}
+.mv-mech-chip.is-active:hover{opacity:.85}
+.mv-sub-box{margin-top:4px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--paper2);display:flex;flex-direction:column;gap:7px}
+.mv-sub-hd{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;font-size:11.5px;color:var(--ink)}
+.mv-sub-hd-ctrl{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.mv-sub-list{display:flex;flex-direction:column;gap:6px}
+.mv-sub-row{padding:6px 7px;border:1px solid var(--line-soft);border-radius:5px;background:var(--paper);display:flex;flex-direction:column;gap:5px}
+.mv-sub-top{display:grid;grid-template-columns:28px minmax(96px,1.35fr) 68px 72px 88px 28px;gap:5px;align-items:center}
+.mv-sub-idx{font-size:11px;font-weight:700;color:var(--main);text-align:center}
+.mv-sub-bot{display:grid;grid-template-columns:minmax(130px,1fr) minmax(140px,1.5fr);gap:5px;align-items:center}
+.mv-sub-qchips{display:flex;flex-wrap:wrap;gap:3px}
+.tr-mech-wrap{margin-top:4px;margin-bottom:8px;padding:8px 9px;border:1px dashed var(--line);border-radius:6px;background:var(--paper2);display:flex;flex-direction:column;gap:6px}
+.tr-mech-hd{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;font-size:11.5px;color:var(--ink)}
+.tr-mech-ctrl{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+@media(max-width:680px){.mv-sub-top{grid-template-columns:24px 1fr 62px 62px 28px}.mv-sub-top .mv-sub-rng{grid-column:2 / -1}.mv-sub-bot{grid-template-columns:1fr}}
+@media(max-width:680px){.sky-head{padding:10px 12px}.sky-body{padding:10px 11px 14px}.quick-grid{grid-template-columns:1fr}.quick-foot{flex-direction:column;align-items:stretch}.nav-foot{flex-wrap:wrap}.btn.sm{min-height:30px}.pill{min-height:30px;padding:5px 10px}}
+@media(max-width:520px){.q-blood-row{flex-direction:column;align-items:stretch}.q-blood-row .sel{width:100%;flex:none}.mv-slot-inputs{grid-template-columns:1fr}.stage-card{grid-template-columns:1fr}.diff-frame{width:100%;max-width:160px;height:180px;margin:0 auto}}
+.sky-shell[data-single-zone="elysium"]{--bg:#0E0E18;--paper:#161626;--paper2:#1E1E34;--ink:#F4F5FA;--muted:#A4A7C4;--main:#FF2E88;--acc:#2BE4F5;--seal:#FF2E88;--line:rgba(244,245,250,.16);--line-soft:rgba(244,245,250,.09);--chip-bg:rgba(255,46,136,.16);--btn-ink:#FFFFFF;border-color:rgba(255,46,136,.36)}
+.sky-shell[data-single-zone="elysium"][data-sz-tone="light"]{--bg:#F5F4F0;--paper:#FFFFFF;--paper2:#ECEAE2;--ink:#141422;--muted:#52546A;--main:#C91863;--acc:#0B7285;--seal:#C91863;--line:rgba(20,20,34,.18);--line-soft:rgba(20,20,34,.09);--chip-bg:rgba(201,24,99,.10);--btn-ink:#FFFFFF;border-color:rgba(201,24,99,.32)}
+.sky-shell[data-single-zone="elysium"] .sky-head{border-top:3px solid var(--main);background:linear-gradient(115deg,var(--paper) 0%,var(--paper2) 100%)}
+.sky-shell[data-single-zone="elysium"] .sky-seal{border-color:var(--main);color:var(--main);background:var(--chip-bg);font-weight:900}
+.sky-shell[data-single-zone="elysium"] .zone-split{grid-template-columns:1fr}
+.ely-showcase{padding:10px 16px;background:var(--paper2);border-bottom:1px solid var(--line)}
+.ely-show-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.ely-show-kicker{font-family:var(--mono);font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--main);text-transform:uppercase}
+.ely-show-badge{font-size:11px;font-weight:700;padding:2px 8px;border-radius:3px;border:1px solid var(--acc);color:var(--acc);background:var(--paper)}
+.ely-feat-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.ely-feat{background:var(--paper);border:1px solid var(--line);border-left:2.5px solid var(--main);border-radius:4px;padding:6px 8px;min-width:0}
+.ely-feat:nth-child(even){border-left-color:var(--acc)}
+.ely-feat-t{font-size:11.5px;font-weight:800;color:var(--ink);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ely-feat-s{font-size:10.5px;color:var(--muted);line-height:1.35;margin-top:2px;word-break:break-word}
+@media(max-width:740px){.ely-feat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:440px){.ely-showcase{padding:9px 11px}.ely-feat-grid{grid-template-columns:1fr}.ely-feat-t{white-space:normal}}
+.q-av-bar{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px dashed var(--line);border-radius:6px;background:var(--paper2);margin-bottom:4px}
+.q-av-thumb{width:38px;height:38px;border-radius:6px;border:1px solid var(--line);background:var(--paper);display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:16px;font-weight:700;color:var(--main);overflow:hidden;flex:none}
+.q-av-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.q-av-meta{display:flex;flex-wrap:wrap;align-items:center;gap:5px 6px;min-width:0;flex:1}
+.q-av-tip{font-size:11px;color:var(--muted);line-height:1.35}
+.entry-guide-box{margin-top:7px;padding:7px 9px;border:1px dashed var(--line);border-radius:6px;background:var(--paper2);font-size:12px;line-height:1.55;color:var(--ink)}
+.entry-guide-box b{color:var(--main)}
+.adv-subnav{background:var(--paper2);border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin-bottom:10px;font-family:"Microsoft YaHei",var(--sans);text-shadow:none;box-sizing:border-box;max-width:100%}
+.adv-subnav-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.adv-subnav-hint{font-size:12px;color:var(--muted);line-height:1.45;text-shadow:none}
+.adv-tabs{display:flex;flex-wrap:wrap;gap:6px;max-width:100%}
+.adv-tab{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:6px;padding:6px 10px;font-size:12.5px;font-weight:700;font-family:"Microsoft YaHei",var(--sans);text-shadow:none;display:inline-flex;align-items:center;gap:6px;cursor:pointer;line-height:1.35;transition:border-color .16s,background-color .16s,color .16s;min-height:34px}
+.adv-tab:hover{border-color:var(--main);color:var(--main)}
+.adv-tab.active{background:var(--main);border-color:var(--main);color:var(--btn-ink)}
+.adv-tab-badge{font-size:12px;font-weight:600;padding:1px 6px;border-radius:999px;background:var(--chip-bg);color:var(--main);text-shadow:none;white-space:nowrap;line-height:1.3}
+.adv-tab.active .adv-tab-badge{background:rgba(255,255,255,.22);color:var(--btn-ink)}
+.adv-tab-badge.warn{background:rgba(198,59,59,.14);color:#c63b3b}
+.adv-tab.active .adv-tab-badge.warn{background:rgba(198,59,59,.88);color:#fff}
+.sky-shell:is([data-skin="obsidian"],[data-skin="torn"],[data-single-zone="elysium"]:not([data-sz-tone="light"])) .adv-tab-badge.warn{color:#ff8a8a;background:rgba(255,107,107,.18)}
+.adv-panels{min-width:0;max-width:100%}
+.adv-panel{display:none;background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:12px;margin-bottom:12px;font-family:"Microsoft YaHei",var(--sans);text-shadow:none;box-sizing:border-box;max-width:100%;overflow-x:hidden}
+.adv-panels[data-view="single"] .adv-panel.active{display:block}
+.adv-panels[data-view="all"] .adv-panel{display:block}
+.adv-panel-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-bottom:8px;margin-bottom:10px;border-bottom:1px solid var(--line-soft)}
+.adv-panel-title{font-size:14px;font-weight:800;color:var(--ink);font-family:"Microsoft YaHei",var(--sans);text-shadow:none;margin:0;line-height:1.35}
+.fold-meta{font-size:12px;font-weight:600;color:var(--muted);text-shadow:none}
+.fold-meta.warn{color:#c63b3b;font-weight:700}
+.sky-shell:is([data-skin="obsidian"],[data-skin="torn"],[data-single-zone="elysium"]:not([data-sz-tone="light"])) .fold-meta.warn{color:#ff8a8a}
+@media(max-width:520px){.adv-subnav{padding:7px 8px}.adv-tabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:3px;scrollbar-width:thin}.adv-tab{flex:0 0 auto;padding:6px 9px;font-size:12px}.adv-panel{padding:10px 9px}}
+@media(max-width:430px){body:has(> .sky-shell){padding:2px 0 8px;overflow-x:hidden;touch-action:manipulation}.sky-shell{border-radius:4px;max-width:100%}.sky-head{padding:9px 10px;gap:8px}.sky-head-tools{width:100%;gap:5px}.sky-head-tools .btn.sm{flex:1 1 auto;min-height:34px;padding:5px 7px;font-size:11px;white-space:normal;text-align:center}.track-bar{padding:6px 8px;gap:6px}.track-btn{padding:7px 6px;font-size:12px;min-height:44px}.track-sub{font-size:10px;line-height:1.3;text-align:center}.sky-step{padding:8px 4px;font-size:11px;gap:3px;flex-wrap:wrap;text-align:center}.sky-body{padding:9px 9px 12px}.quick-card{padding:9px 10px;gap:7px}.quick-card .grid-2{grid-template-columns:1fr}.quick-dist-grid{gap:5px}.quick-dist-btn{padding:6px 6px;gap:4px;font-size:11.5px;min-height:36px}.quick-dist-btn .tag{font-size:10px;padding:1px 4px;flex-shrink:0}.hero-top{grid-template-columns:64px minmax(0,1fr);gap:8px}.av-box{width:64px;height:64px;font-size:24px}.pill-row{gap:5px}.pill{min-height:34px;padding:5px 9px;font-size:11.5px;white-space:normal;text-align:left;line-height:1.3}.btn{min-height:36px;white-space:normal;word-break:break-word;line-height:1.3}.btn.seal{width:100%;padding:10px 14px;font-size:13.5px}.sug-wrap{flex-wrap:wrap}.sug-wrap .inp{flex:1 1 150px;min-width:0}.sug-wrap .btn{flex:0 1 auto}.nav-foot{gap:6px}.nav-foot .btn{flex:1 1 120px}.gear-grid,.trait-grid{grid-template-columns:1fr}.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.stat-cell{padding:7px 7px}.opt{padding:7px 8px}.opt-t{flex-wrap:wrap;gap:4px}.modal{padding:8px}.modal-box{padding:11px 12px}}
+.nav-foot{flex-wrap:wrap}
+.cabin-pane{display:flex;flex-direction:column;background:var(--paper);color:var(--ink);border-top:1px solid var(--line);box-sizing:border-box;width:100%}
+.cabin-pane.hidden{display:none!important}
+.cabin-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:11px 14px;border-bottom:1px solid var(--line);background:var(--paper2)}
+.cabin-head-left{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.cabin-head-right{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.drm-title{font-family:var(--serif,serif);font-size:15.5px;font-weight:700;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.drm-badge{font-size:11px;padding:2px 8px;border-radius:999px;background:var(--chip-bg);color:var(--main);border:1px solid var(--line);font-weight:700}
+.drm-progress{height:3px;width:100%;background:var(--line-soft);overflow:hidden}
+.drm-progress-bar{height:100%;width:0;background:linear-gradient(90deg,var(--main),var(--acc));transition:width .25s ease}
+.drm-banner{padding:9px 14px;font-size:12.5px;line-height:1.5;border-bottom:1px solid var(--line-soft);background:rgba(56,189,248,.09);color:var(--ink);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.drm-banner.warn{background:rgba(245,158,11,.13);border-left:3px solid #f59e0b}
+.drm-banner.ok{background:rgba(34,197,94,.11);border-left:3px solid #22c55e}
+.drm-banner.err{background:rgba(239,68,68,.14);border-left:3px solid #ef4444}
+.drm-slow-bar{padding:8px 14px;background:rgba(245,158,11,.12);border-bottom:1px solid rgba(245,158,11,.35);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--ink)}
+.dist-rec-badge{display:inline-block;margin-left:4px;padding:0 5px;border-radius:999px;font-size:10px;font-weight:700;background:rgba(34,197,94,.16);color:#15803d;border:1px solid rgba(34,197,94,.38);vertical-align:middle}
+.sky-shell:is([data-skin="obsidian"],[data-skin="torn"],[data-single-zone="elysium"]:not([data-sz-tone="light"])) .dist-rec-badge{background:rgba(74,222,128,.18);color:#86efac;border-color:rgba(74,222,128,.45)}
+.preset-rec-badge{display:inline-block;margin-left:5px;padding:0 6px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.02em;background:linear-gradient(90deg,#e11d48,#f43f5e,#ec4899);color:#fff;border:1px solid rgba(255,255,255,.35);vertical-align:middle;line-height:1.45}
+.pill.featured-transam,.btn.featured-transam{border-color:#e11d48;background:rgba(225,29,72,.10);color:#be123c;font-weight:700}
+.pill.featured-transam.selected,.btn.featured-transam.primary{background:linear-gradient(90deg,#be123c,#e11d48,#db2777);border-color:#f43f5e;color:#fff}
+.opt.featured-transam{border-color:#e11d48;background:linear-gradient(135deg,rgba(225,29,72,.10),rgba(236,72,153,.06))}
+.opt.featured-transam .tag{background:#e11d48;color:#fff;border-color:#f43f5e;font-weight:800}
+.sky-shell:is([data-skin="obsidian"],[data-skin="torn"],[data-single-zone="elysium"]:not([data-sz-tone="light"])) .pill.featured-transam,.sky-shell:is([data-skin="obsidian"],[data-skin="torn"],[data-single-zone="elysium"]:not([data-sz-tone="light"])) .btn.featured-transam{background:rgba(244,63,94,.18);color:#fda4af;border-color:rgba(244,63,94,.65)}
+.zone-map-cap{flex-wrap:wrap;gap:4px 8px}
+.zone-map-sub{white-space:normal;line-height:1.45;font-size:11.5px}
+.free-ex-box{padding:8px 10px;border:1px dashed var(--line);border-radius:6px;background:var(--paper2);margin-bottom:4px}
+.free-ex-hd{font-size:11.5px;font-weight:700;color:var(--main);margin-bottom:6px}
+.cabin-telem{padding:7px 14px;font-size:11.5px;line-height:1.45;color:var(--muted);background:var(--paper2);border-bottom:1px solid var(--line-soft);display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.cabin-telem.err{background:rgba(239,68,68,.1);color:#ef4444;font-weight:600}
+.cabin-telem-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;background:var(--paper);border:1px solid var(--line);color:var(--ink);font-family:var(--mono,monospace);font-size:11px}
+.cabin-raw-details{padding:6px 14px;border-bottom:1px solid var(--line-soft);background:var(--paper2);font-size:11.5px}
+.cabin-raw-details summary{cursor:pointer;font-weight:700;color:var(--main);user-select:none}
+.cabin-raw-pre{margin:6px 0 2px;padding:8px;max-height:240px;overflow:auto;border-radius:6px;background:rgba(0,0,0,.22);border:1px solid var(--line);font-family:var(--mono,monospace);font-size:11px;white-space:pre-wrap;word-break:break-all;color:var(--ink)}
+.cabin-dirty{padding:9px 14px;background:rgba(245,158,11,.14);border-bottom:1px solid rgba(245,158,11,.35);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12.5px}
+.cabin-dirty-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.drm-tabs{display:flex;gap:4px;padding:8px 12px 0;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:thin;background:var(--paper2)}
+.drm-tab{border:1px solid transparent;border-bottom:none;background:transparent;color:var(--muted);padding:7px 11px;border-radius:7px 7px 0 0;font-size:12.5px;cursor:pointer;white-space:nowrap;font-weight:700;flex:0 0 auto}
+.drm-tab.active{background:var(--paper);border-color:var(--line);color:var(--main)}
+.drm-body{padding:12px 14px;display:flex;flex-direction:column;gap:11px;min-width:0}
+.drm-card{border:1px solid var(--line);border-radius:9px;padding:11px 12px;background:var(--paper2)}
+.drm-card-inner{border:1px solid var(--line-soft);border-radius:8px;padding:10px;background:var(--paper);margin-top:8px}
+.drm-card-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+.drm-card-title{font-weight:700;font-size:13.5px;color:var(--main)}
+.drm-card-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.drm-lock-btn{border:1px solid var(--line);background:var(--paper);color:var(--muted);border-radius:6px;padding:3px 8px;font-size:11.5px;cursor:pointer;font-weight:600}
+.drm-lock-btn.locked{background:var(--chip-bg);color:var(--main);border-color:var(--main);font-weight:700}
+.drm-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.drm-field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.drm-field.full{grid-column:1 / -1}
+.drm-field label{font-size:11.5px;color:var(--muted);font-weight:700}
+.drm-input,.drm-textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:6px;padding:7px 9px;background:var(--paper);color:var(--ink);font-size:12.5px;font-family:inherit;line-height:1.45}
+.drm-textarea{min-height:62px;resize:vertical}
+.drm-hook{border:1px solid var(--line);border-radius:9px;padding:10px 12px;cursor:pointer;transition:border-color .15s,background-color .15s;background:var(--paper)}
+.drm-hook:hover{border-color:var(--main)}
+.drm-hook.selected{border-color:var(--main);background:var(--chip-bg)}
+.cabin-skel-wrap{display:flex;flex-direction:column;gap:10px}
+.cabin-skel-card{border:1px solid var(--line);border-radius:9px;padding:12px;background:var(--paper2)}
+.cabin-skel-line{height:12px;border-radius:6px;background:linear-gradient(90deg,var(--line-soft) 25%,var(--line) 50%,var(--line-soft) 75%);background-size:200% 100%;animation:cabinPulse 1.4s ease-in-out infinite;margin-bottom:8px}
+.cabin-skel-line.w60{width:60%}
+.cabin-skel-line.w85{width:85%}
+.cabin-skel-line.w40{width:40%;margin-bottom:0}
+@keyframes cabinPulse{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.cabin-fail-box{border:1px solid rgba(239,68,68,.4);border-radius:10px;padding:14px;background:rgba(239,68,68,.07);display:flex;flex-direction:column;gap:10px}
+.cabin-fail-actions{display:flex;flex-wrap:wrap;gap:8px}
+.cabin-pills{display:flex;flex-wrap:wrap;gap:6px;padding:8px 14px 0;background:var(--paper2);border-top:1px solid var(--line-soft)}
+.cabin-pill{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:999px;padding:4px 9px;font-size:11.5px;cursor:pointer}
+.cabin-pill:hover{border-color:var(--main);color:var(--main)}
+.tone-lock-bar{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:4px;padding:7px 10px;border:1px dashed var(--line);border-radius:10px;background:var(--paper2)}
+.tone-lock-bar.cabin-tone-bar{margin-top:0;border:0;border-bottom:1px solid var(--line-soft);border-radius:0;padding:7px 14px}
+.jb-mode-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 14px;border-bottom:1px solid var(--line-soft);background:rgba(255,255,255,.35);font-size:12px}
+.jb-mode-bar .jb-label{font-weight:700;color:var(--ink2);margin-right:2px}
+.jb-pill{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:3px 10px;font-size:11.5px;cursor:pointer;transition:all .15s}
+.jb-pill.active{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:700}
+.jb-status{font-size:11px;color:var(--ink2);margin-left:auto;padding:2px 8px;border-radius:999px;background:rgba(0,0,0,.04)}
+.drm-btn-warn{border-color:#d97706 !important;box-shadow:0 0 0 1px rgba(217,119,6,.25)}
+.drm-confirm-bar{padding:9px 14px;background:rgba(217,119,6,.12);border-bottom:1px solid rgba(217,119,6,.45);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--ink)}
+.drm-rev-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:flex-end;flex:0 1 auto;max-width:100%;min-width:0}
+.drm-rev-actions .btn{white-space:nowrap;flex:0 1 auto}
+.drm-telem-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 14px;border-bottom:1px solid var(--line-soft);background:rgba(255,255,255,.35)}
+.drm-telem-row .cabin-telem{padding:0;border:0;background:transparent;flex:1 1 200px;min-width:0}
+.drm-raw-panel{padding:10px 14px;border-bottom:1px solid var(--line-soft);background:var(--paper2);display:flex;flex-direction:column;gap:8px}
+.drm-raw-panel-hd{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.drm-raw-tabs{display:flex;gap:6px;flex-wrap:wrap}
+.drm-raw-tab{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:3px 10px;font-size:11.5px;cursor:pointer}
+.drm-raw-tab.active{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:700}
+.drm-raw-editor{width:100%;min-height:220px;max-height:460px;resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:12px;line-height:1.5;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);box-sizing:border-box}
+.drm-raw-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.drm-view-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:7px 14px;border-bottom:1px solid var(--line-soft);background:rgba(255,255,255,.55)}
+.drm-view-tabs{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.drm-view-btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:4px 12px;font-size:12px;cursor:pointer;transition:all .15s}
+.drm-view-btn.active{background:var(--main);color:#fff;border-color:var(--main);font-weight:700}
+.drm-view-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.drm-md-wrap{position:relative;padding:10px 14px;border-bottom:1px solid var(--line-soft);background:var(--paper)}
+.drm-md-doc-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center}
+.drm-md-sec-pills{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;align-items:center}
+.drm-md-pill{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink2)}
+.drm-md-pill.done{border-color:#16a34a;color:#15803d;background:rgba(22,163,74,.08)}
+.drm-md-pill.live{border-color:var(--main);color:var(--main);background:rgba(37,99,235,.08);font-weight:700}
+.drm-md-stream-box{max-height:62vh;overflow-y:auto;overscroll-behavior:contain;overflow-anchor:none;border:1px solid var(--line);border-radius:10px;background:#fff;padding:12px 14px;font-size:13px;line-height:1.68;color:var(--ink);box-sizing:border-box}
+.drm-md-sec{padding:6px 8px;border-radius:8px;margin-bottom:8px;border-left:3px solid transparent;transition:background-color .4s ease,border-color .4s ease}
+.drm-md-sec h2{font-size:14px;margin:0 0 6px;color:var(--main);border-bottom:1px dashed var(--line-soft);padding-bottom:3px}
+.drm-md-sec h3{font-size:13px;margin:8px 0 4px;color:var(--ink);font-weight:700}
+.drm-md-sec p{margin:3px 0;white-space:pre-wrap;word-break:break-word}
+.drm-md-sec ul{margin:4px 0 6px 18px;padding:0}
+.drm-md-sec li{margin:2px 0;word-break:break-word}
+@keyframes drmPatchFlash{0%{background:rgba(250,204,21,.34);border-left-color:#d97706}100%{background:transparent;border-left-color:transparent}}
+.drm-md-sec.patched{animation:drmPatchFlash 1.5s ease-out forwards}
+@keyframes drmBlink{0%,49%{opacity:1}50%,100%{opacity:0}}
+.drm-md-cursor{display:inline-block;margin-left:2px;color:var(--main);font-weight:700;animation:drmBlink .9s infinite}
+.drm-md-jump-btn{position:sticky;bottom:10px;float:right;margin-top:-34px;margin-right:10px;z-index:5;border:1px solid var(--main);background:var(--main);color:#fff;border-radius:999px;padding:4px 12px;font-size:11.5px;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.16)}
+.drm-md-inline-edit{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.drm-md-inline-edit textarea{width:100%;min-height:260px;max-height:56vh;resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:12px;line-height:1.55;padding:10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);box-sizing:border-box}
+.tone-lock-lbl{font-size:11.5px;font-weight:700;color:var(--ink2);margin-right:2px;white-space:nowrap}
+.tone-lock-pill{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:999px;padding:3px 9px;font-size:11.5px;cursor:pointer;transition:all .15s}
+.tone-lock-pill:hover{border-color:var(--main);color:var(--main)}
+.tone-lock-pill.active{background:var(--main);border-color:var(--main);color:#fff;font-weight:700}
+.drm-rev-bar{padding:10px 14px;background:var(--paper2);display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;box-sizing:border-box;max-width:100%}
+.drm-rev-bar textarea{flex:1 1 240px;min-width:0;max-width:100%;min-height:44px;max-height:96px;box-sizing:border-box}
+.drm-foot-hint{padding:6px 14px;font-size:12px;line-height:1.45;border-top:1px solid var(--line-soft);background:rgba(56,189,248,.09);color:var(--ink)}
+.drm-foot-hint.warn{background:rgba(245,158,11,.13);border-left:3px solid #f59e0b}
+.drm-foot-hint.ok{background:rgba(34,197,94,.11);border-left:3px solid #22c55e}
+.drm-health-bar{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:7px 14px;border-bottom:1px solid var(--line-soft);background:var(--paper2);font-size:11.5px;line-height:1.35}
+.drm-health-lbl{font-weight:700;color:var(--ink2);white-space:nowrap}
+.drm-hpill{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:var(--paper);color:var(--ink2);white-space:nowrap}
+.drm-hpill.ok{border-color:rgba(22,163,74,.45);background:rgba(22,163,74,.10);color:#15803d;font-weight:700}
+.drm-hpill.warn{border-color:rgba(217,119,6,.55);background:rgba(245,158,11,.13);color:#b45309;font-weight:700}
+.drm-health-fix{margin-left:auto;padding:3px 10px;border-radius:7px;border:1px solid #d97706;background:rgba(245,158,11,.16);color:#92400e;font-weight:700;font-size:11.5px;cursor:pointer;white-space:nowrap}
+.drm-health-fix:hover{background:#d97706;color:#fff}
+.drm-foot-hint.err{background:rgba(239,68,68,.14);border-left:3px solid #ef4444}
+.drm-foot{padding:11px 14px 14px;border-top:1px solid var(--line);background:var(--paper2);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.drm-foot-left,.drm-foot-right{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+@media (max-width:640px){.drm-grid{grid-template-columns:1fr}.drm-foot{flex-direction:column;align-items:stretch}.drm-foot-left,.drm-foot-right{justify-content:space-between}.drm-foot-right .btn.seal{width:100%}.drm-rev-actions{width:100%}.drm-rev-actions .btn{flex:1 1 auto}}
+@media (max-width:430px){.cabin-head,.drm-banner,.cabin-telem,.drm-body,.drm-rev-bar,.drm-foot{padding-left:10px;padding-right:10px}.cabin-head-right{width:100%}.cabin-head-right .btn{flex:1 1 auto}.cabin-fail-actions .btn{flex:1 1 100%}}
+.nj-tip-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 11px;margin:6px 0 8px;border-radius:8px;background:var(--chip-bg);border:1px solid var(--line);font-size:12px;line-height:1.5;color:var(--ink)}
+.nj-tip-bar.cabin-tip{margin:0;border-radius:0;border-left:none;border-right:none;border-top:none;padding:7px 14px;background:rgba(56,189,248,.07)}
+.drm-health-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:7px 14px;border-bottom:1px solid var(--line-soft);background:rgba(16,185,129,.07);font-size:11.5px;line-height:1.45;color:var(--ink)}
+.drm-health-bar.warn{background:rgba(245,158,11,.10);border-bottom-color:rgba(245,158,11,.35)}
+.drm-health-pills{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.drm-health-pill{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:var(--paper);font-size:11px;font-weight:600;white-space:nowrap}
+.drm-health-pill.ok{border-color:rgba(22,163,74,.48);background:rgba(34,197,94,.11);color:#15803d}
+.drm-health-pill.warn{border-color:rgba(217,119,6,.55);background:rgba(245,158,11,.14);color:#b45309}
+.drm-health-pill.info{border-color:rgba(37,99,235,.40);background:rgba(59,130,246,.10);color:var(--main)}
+@media (max-width:430px){.drm-health-bar{padding:6px 10px}}
+.nj-tip-bar .nj-tip-close{flex-shrink:0;padding:2px 8px;font-size:12px;border-radius:6px}
+.help-card-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:6px 0 10px}
+.help-card{padding:9px 10px;border-radius:9px;border:1px solid var(--line);background:var(--paper2);font-size:12px;line-height:1.55;color:var(--ink)}
+.help-card-hd{font-weight:700;font-size:12.5px;color:var(--main);margin-bottom:5px}
+.help-card ul{margin:0;padding-left:15px}
+.help-card li{margin:2px 0;color:var(--muted)}
+.help-card li b{color:var(--ink)}
+.help-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 8px}
+.help-tab{border:1px solid var(--line);background:var(--paper2);color:var(--ink);border-radius:999px;padding:4px 12px;font-size:12px;font-weight:700;cursor:pointer}
+.help-tab.active{background:var(--main);border-color:var(--main);color:#fff}
+.help-pane.hidden{display:none}
+.help-track-demo{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;margin:6px 0}
+.help-cell{border:1px solid var(--line);border-radius:6px;padding:5px 2px;text-align:center;font-size:10.5px;line-height:1.3;background:var(--paper);color:var(--muted)}
+.help-cell.ally{border-color:#2563eb;background:rgba(37,99,235,.12);color:#1d4ed8;font-weight:700}
+.help-cell.enemy{border-color:#dc2626;background:rgba(220,38,38,.12);color:#b91c1c;font-weight:700}
+.help-cell.range{border-style:dashed;border-color:#0284c7;background:rgba(56,189,248,.10);color:var(--ink)}
+.help-cell.tile{border-color:#d97706;background:rgba(245,158,11,.12);color:#b45309;font-weight:600}
+.help-battle-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:6px 0 10px}
+.help-reassure{padding:7px 10px;border-radius:8px;border:1px solid rgba(22,163,74,.38);background:rgba(34,197,94,.09);color:var(--ink);font-size:12px;line-height:1.5;margin-bottom:8px}
+.drm-loop-card{border:1px solid rgba(37,99,235,.32);border-radius:10px;padding:10px 12px;margin-bottom:10px;background:rgba(59,130,246,.06)}
+.drm-loop-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:7px}
+.drm-loop-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.drm-loop-step{padding:7px 9px;border-radius:8px;border:1px solid var(--line);background:var(--paper);font-size:11.5px;line-height:1.45;color:var(--ink)}
+.drm-loop-step-k{font-weight:700;color:var(--main);margin-bottom:2px;font-size:11.5px}
+.drm-plain-box{padding:7px 9px;border-radius:7px;border:1px solid rgba(37,99,235,.22);background:rgba(56,189,248,.07);font-size:12px;line-height:1.5;color:var(--ink);margin-bottom:7px}
+.drm-plain-box b{color:var(--main)}
+.drm-sub-pills{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+.drm-sub-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:var(--paper);font-size:11px;color:var(--ink)}
+.drm-code-fold{border:1px dashed var(--line);border-radius:7px;padding:5px 8px;background:var(--paper2)}
+.drm-code-fold>summary{cursor:pointer;font-size:11.5px;font-weight:600;color:var(--muted);user-select:none}
+.drm-code-fold[open]>summary{margin-bottom:6px;color:var(--main)}
+.chassis-card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:7px;margin-bottom:6px}
+.chassis-card{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer;transition:border-color .15s,background-color .15s}
+.chassis-card:hover{border-color:var(--main);background:var(--paper2)}
+.chassis-card.selected{border-color:var(--main);background:rgba(37,99,235,.09);box-shadow:0 0 0 1px var(--main)}
+.chassis-card-top{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;font-size:12.5px;font-weight:700;color:var(--ink)}
+.chassis-card.selected .chassis-card-top{color:var(--main)}
+.chassis-card-tag{font-size:10px;padding:1px 6px;border-radius:999px;border:1px solid var(--line);background:var(--paper2);color:var(--muted);font-weight:600;white-space:nowrap}
+.chassis-card.selected .chassis-card-tag{border-color:rgba(37,99,235,.4);background:rgba(37,99,235,.12);color:var(--main)}
+.chassis-card-sub{font-size:11px;line-height:1.4;color:var(--muted)}
+.mech-board{margin-top:8px;padding:8px 10px;border-radius:8px;border:1px dashed var(--line);background:var(--paper2)}
+.mech-board-hd{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:6px;font-size:12px;font-weight:700;color:var(--main)}
+.mech-board-cats{display:flex;flex-direction:column;gap:6px}
+.mech-cat-row{display:flex;align-items:flex-start;gap:6px;flex-wrap:wrap}
+.mech-cat-lbl{font-size:11px;font-weight:700;color:var(--muted);min-width:68px;padding-top:3px;flex-shrink:0}
+.mech-chip-wrap{display:flex;flex-wrap:wrap;gap:5px;flex:1;min-width:0}
+.mech-chip{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:999px;padding:2px 9px;font-size:11px;line-height:1.5;cursor:pointer;transition:border-color .12s,background-color .12s}
+.mech-chip:hover{border-color:var(--main);color:var(--main)}
+.mech-chip.on{border-color:var(--main);background:var(--main);color:#fff;font-weight:700}
+.head-tools-fold{position:relative;display:inline-block}
+.head-tools-fold>summary{list-style:none;cursor:pointer}
+.head-tools-fold>summary::-webkit-details-marker{display:none}
+.head-tools-pop{position:absolute;right:0;top:calc(100% + 5px);z-index:40;min-width:154px;display:flex;flex-direction:column;gap:5px;padding:7px;border-radius:9px;border:1px solid var(--line);background:var(--paper);box-shadow:0 8px 24px rgba(15,23,42,.16)}
+.head-tools-pop .btn{width:100%;justify-content:flex-start;text-align:left}
+.hero-pitch-bar{display:flex;align-items:center;justify-content:flex-start;gap:8px;flex-wrap:wrap;margin:4px 14px 0;padding:2px 2px;border:none;background:transparent;font-size:11.5px;color:var(--muted)}
+.hero-pitch-pillars{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.hero-pitch-pill{display:inline-flex;align-items:center;gap:3px;padding:0;border:none;background:transparent;font-size:11.5px;font-weight:500;color:var(--muted);white-space:nowrap}.hero-pitch-pill:not(:last-child)::after{content:'·';margin-left:6px;opacity:.55}
+.drm-jb-fold{margin:0 14px 6px;border:1px dashed var(--line-soft);border-radius:7px;padding:3px 8px;background:var(--paper2)}
+.drm-jb-fold>summary{cursor:pointer;font-size:11.5px;color:var(--muted);user-select:none}
+.drm-jb-fold .jb-mode-bar{border:0;padding:6px 0 3px;margin:0;background:transparent}
+.combo-bp-bar{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px;padding:7px 9px;border-radius:8px;border:1px solid rgba(37,99,235,.25);background:rgba(59,130,246,.06)}
+.combo-bp-btn{border:1px solid rgba(37,99,235,.35);background:var(--paper);color:var(--main);border-radius:999px;padding:3px 10px;font-size:11.5px;font-weight:700;cursor:pointer}
+.combo-bp-btn:hover{background:var(--main);color:#fff}
+.vault-list{display:flex;flex-direction:column;gap:7px;max-height:54vh;overflow-y:auto;margin:8px 0}
+.vault-item{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--paper2)}
+.vault-item-main{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.vault-item-acts{display:flex;gap:5px;flex-wrap:wrap}
+.poster-card{border:1.5px solid var(--main);border-radius:10px;padding:11px 13px;margin-bottom:10px;background:var(--paper2);color:var(--ink)}
+.poster-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.poster-id{display:flex;align-items:center;gap:9px;min-width:0}
+.poster-av{width:40px;height:40px;border-radius:50%;background:var(--main);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;flex-shrink:0;overflow:hidden}
+.poster-av img{width:100%;height:100%;object-fit:cover}
+.poster-pills{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.poster-pill{padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:var(--paper);font-size:11px;color:var(--ink)}
+@media (max-width:480px){.hero-pitch-bar{margin:6px 10px 0;padding:7px 10px}.head-tools-pop{right:0;left:auto;max-width:calc(100vw - 16px)}}
+@media (max-width:680px){.help-card-grid,.help-battle-grid,.drm-loop-steps{grid-template-columns:1fr}.help-track-demo{grid-template-columns:repeat(5,minmax(0,1fr))}.chassis-card-grid{grid-template-columns:1fr}.mech-cat-lbl{min-width:100%;padding-top:0}}
+@media (max-width:420px){.sky-shell,.sky-body,.quick-card,.modal-box{min-width:0;overflow-x:hidden}.sky-shell .inp,.sky-shell .sel,.sky-shell .ta{min-width:0;max-width:100%}.sec-head,.sec-head>div{flex-wrap:wrap;min-width:0}.sky-steps-4{grid-template-columns:repeat(2,minmax(0,1fr))}.sky-steps-4 .sky-step{border-bottom:1px solid var(--line-soft)}.sky-steps,.sky-steps-3{grid-template-columns:repeat(3,minmax(0,1fr))}.help-track-demo{grid-template-columns:repeat(3,minmax(0,1fr))}.mv-sub-top{grid-template-columns:24px minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 28px;gap:4px}.mv-sub-top [data-mvsub-field="name"]{grid-column:2 / 5;grid-row:1;min-width:0}.mv-sub-top .picked-rm{grid-column:5;grid-row:1}.mv-sub-top [data-mvsub-field="cost"]{grid-column:1 / 3;grid-row:2}.mv-sub-top [data-mvsub-field="power"]{grid-column:3 / 4;grid-row:2}.mv-sub-top .mv-sub-rng{grid-column:4 / 6;grid-row:2}.mv-vfx-sel{min-width:0;flex:1 1 100%}.gear-cust-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.gear-cust-grid>*,.grid-2>*,.grid-3>*,.blood-grid>*,.quick-dist-grid>*,.stats-grid>*{min-width:0}#gBloodCustomMods{grid-template-columns:repeat(2,minmax(0,1fr)) !important}.job-name-row{grid-template-columns:minmax(0,1fr) 72px}.filter-search{max-width:100%;flex:1 1 100%}#qGenderCustom,#fGenderCustom,#gGenderCustom{max-width:100% !important;flex:1 1 100%;min-width:0 !important}.drm-rev-bar,.drm-rev-actions,.drm-tabs,.drm-health-bar,.bshare-tabs,.tone-lock-bar{flex-wrap:wrap;min-width:0}.drm-rev-actions .btn,.drm-hpill,.drm-health-pill,.drm-health-fix,.tag,.chassis-card-tag{white-space:normal;word-break:break-word}.drm-tab,.bshare-tab{flex:1 1 auto;min-width:0;padding:6px 8px;font-size:11.5px;text-align:center}}
+.nl-builder-box{margin:8px 0 10px;padding:10px 11px;border:1px solid var(--line);border-radius:8px;background:var(--paper2);display:flex;flex-direction:column;gap:8px}
+.nl-builder-top{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.nl-builder-top .inp{flex:1 1 240px;min-width:0}
+.nl-builder-top .sel{width:auto;min-width:108px;flex:0 0 auto}
+.nl-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:24px}
+.nl-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:700;border:1px solid transparent;cursor:pointer;line-height:1.45;user-select:none}
+.nl-chip .nl-x{font-size:12px;opacity:.7;margin-left:1px}
+.nl-chip.cost{background:rgba(217,119,6,.13);border-color:rgba(217,119,6,.4);color:#b45309}
+.nl-chip.phase{background:rgba(225,29,72,.12);border-color:rgba(225,29,72,.38);color:#be123c}
+.nl-chip.res{background:rgba(13,148,136,.13);border-color:rgba(13,148,136,.4);color:#0f766e}
+.nl-chip.ctrl{background:rgba(79,70,229,.12);border-color:rgba(79,70,229,.38);color:#4338ca}
+.nl-chip.dmg{background:rgba(37,99,235,.12);border-color:rgba(37,99,235,.38);color:#1d4ed8}
+.nl-chip.unk{background:rgba(245,158,11,.15);border:1px dashed #d97706;color:#92400e;cursor:default}
+.nl-unk-sel{font-size:11px;padding:1px 4px;border-radius:4px;border:1px solid rgba(217,119,6,.45);background:var(--paper);color:var(--ink);max-width:120px}
+.nl-budget-wrap{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--muted)}
+.nl-budget-head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}
+.nl-budget-bar{height:7px;border-radius:999px;background:rgba(128,128,128,.16);overflow:hidden;border:1px solid var(--line-soft)}
+.nl-budget-fill{height:100%;border-radius:999px;background:#16a34a;transition:width .18s ease,background-color .18s ease}
+.nl-budget-fill.low{background:#0ea5e9}
+.nl-budget-fill.high{background:#e11d48}
+.sky-shell:not([data-expert="1"]) .mv-contract-ta{display:none !important}
+.sky-shell:not([data-expert="1"]) [data-mvtoggle]{display:none !important}
+@media(max-width:520px){.nl-builder-top .sel{width:100%;flex:1 1 100%}.nl-builder-top .btn{flex:1 1 auto}}
+</style>
+<div class="sky-shell" id="skyShell" data-skin="sky">
+  <header class="sky-head">
+    <div class="sky-brand">
+      <div class="sky-seal" id="headSeal">夏</div>
+      <div>
+        <div class="sky-title" id="headTitle">千夏入城登记簿</div>
+        <div class="sky-sub" id="headSub">新学年报到 · 海风、钟塔与主音叉</div>
+      </div>
+    </div>
+    <div class="sky-head-tools">
+      <button type="button" class="btn sm" id="btnRandAll">🎲 随机开局</button>
+      <button type="button" class="btn sm hidden" id="btnElysiumTone">☀ 浅色纸刊</button>
+      <button type="button" class="btn sm" id="btnExpertMode" title="默认收起原始招式契约源码，打开后可直改源码">🧪 专家模式: 关</button>
+      <button type="button" class="btn sm" id="btnHelp">📖 30秒上手</button>
+      <details class="head-tools-fold" id="headToolsFold">
+        <summary class="btn sm" title="流派预设、流派码、导入导出与清空">⚙ 工具 ▾</summary>
+        <div class="head-tools-pop">
+          <button type="button" class="btn sm" id="btnQuickToggle" title="新人推荐：一键套用现成强力流派与同人原型">✦ 一键流派预设 ▾</button>
+          <button type="button" class="btn sm" id="btnOpenVault" title="本地多槽位角色档案库（最多保存 10 份随时切换）">🗂️ 我的角色档案库</button>
+          <button type="button" class="btn sm" id="btnBuildShare" title="生成或导入流派分享码（含招式、子技能组、特效与属性）">🔗 流派码分享/导入</button>
+          <button type="button" class="btn sm" id="btnExportPreset">📤 导出开局预设</button>
+          <button type="button" class="btn sm" id="btnImportPreset">📥 导入开局预设</button>
+          <button type="button" class="btn sm" id="btnResetDraft" title="清空已填表单与本地自动存档">🗑️ 清空重填</button>
+        </div>
+      </details>
+    </div>
+  </header>
+  <div id="skyRestoreToast" class="hidden" style="margin:6px 14px 0;padding:6px 12px;border-radius:8px;background:var(--chip-bg);border:1px solid var(--line);font-size:12px;color:var(--main);display:flex;align-items:center;justify-content:space-between;gap:8px"><span id="skyRestoreToastMsg">✨ 已恢复上次未填完内容</span><button type="button" class="btn sm" id="skyRestoreToastClose" style="padding:2px 8px;font-size:11px">知道了</button></div>
+  <div class="hero-pitch-bar" id="heroPitchBar">
+    <div class="hero-pitch-pillars">
+      <span class="hero-pitch-pill">⚔ 交互 3D 活地块战盘</span>
+      <span class="hero-pitch-pill">📱 随身小手机实时动态</span>
+      <span class="hero-pitch-pill">🌌 无限自建同人/原创世界</span>
+    </div>
+  </div>
+  <details class="fold" id="noviceQuickGuideFold" style="margin:4px 14px 0">
+    <summary style="font-size:12px;font-weight:700;color:var(--main);cursor:pointer">第一次玩点我（3分钟速查）</summary>
+    <div style="font-size:12px;line-height:1.6;color:var(--ink);padding:6px 2px 2px">
+      <div><b>1. 直接开演：</b>选个出发地、填个主角名（或点右上「随机开局」），直接点底部「直接开演」就能进正文，没填的都会自动配好。</div>
+      <div><b>2. 战斗和试打：</b>想先看技能效果？点底部「10秒试打体验」直接去靶场打两下，不会弄乱存档。</div>
+      <div><b>3. 想自己捏人：</b>切到「进阶自定义」精调职业与技能，或切到「自建同人/原创世界」零串台开新档。</div>
+    </div>
+  </details>
+  <section class="ely-showcase hidden" id="elysiumShowcase" aria-label="极乐霓虹界招牌玩法">
+    <div class="ely-show-top">
+      <span class="ely-show-kicker">ELYSIUM · 极乐霓虹界招牌玩法</span>
+      <span class="ely-show-badge">单区纯净版 · 全层开放</span>
+    </div>
+    <div class="ely-feat-grid">
+      <div class="ely-feat"><div class="ely-feat-t">双屏连麦 PK</div><div class="ely-feat-s">全彩立绘拉锯 · 节奏打赏博弈</div></div>
+      <div class="ely-feat"><div class="ely-feat-t">Livehouse 对邦演播</div><div class="ely-feat-s">乐队编排 · 高潮舞台演播</div></div>
+      <div class="ely-feat"><div class="ely-feat-t">偶像个人养成</div><div class="ely-feat-s">声乐舞台人气多维成长</div></div>
+      <div class="ely-feat"><div class="ely-feat-t">暗巷赌局与深夜酒吧</div><div class="ely-feat-s">灰域加密盘口与情报交易</div></div>
+      <div class="ely-feat"><div class="ely-feat-t">实机战盘特效</div><div class="ely-feat-s">地形联动 · 专属必杀演播</div></div>
+    </div>
+  </section>
+  <div class="preset-bar hidden" id="quickPresetBar"></div>
+  <div class="track-bar" id="trackBar">
+    <button type="button" class="track-btn active" data-track="quick"><span>⚡ 30秒极速开局</span><span class="track-sub">选舞台 + 填名字，点下面立刻开演</span></button>
+    <button type="button" class="track-btn" data-track="adv"><span>🎛️ 进阶自定义</span><span class="track-sub">世界设定 → 主角能力 → AI预览试打 → 启程</span></button>
+    <button type="button" class="track-btn" data-track="freeworld"><span>🌌 自建同人/原创世界</span><span class="track-sub">独立世界观零串台 · 技能数量无上限</span></button>
+  </div>
+  <div class="nj-tip-bar hidden" data-tip-key="sky_tip_home_v1" style="margin:6px 14px 0"><span>💡 <b>第一次玩？</b>选好出发地、填个主角名，直接点底部<b>「⚡ 直接开演」</b>就能开始（其余全已自动配好）；想玩自建同人世界点上方<b>「🌌 自建同人/原创世界」</b>。</span><button type="button" class="btn sm nj-tip-close">知道了</button></div>
+  <!-- ========== 轨道 A：30 秒极速开局（默认首屏） ========== -->
+  <main class="sky-body" id="quickTrack">
+    <div class="quick-grid">
+      <div class="quick-card">
+        <div class="quick-hd">
+          <span class="quick-title">① 开局模式与出发地</span>
+          <span class="quick-badge">模式前置</span>
+        </div>
+        <div class="pill-row" id="qModeRow"></div>
+        <div id="qNormalBox">
+          <div class="quick-dist-grid" id="qDistrict" style="margin-bottom:8px"></div>
+          <div class="zone-map-wrap" id="qMapWrap" style="margin-bottom:8px"><img class="zone-map-img is-broken" id="qMapImg" alt="大区手绘地图"><div class="zone-map-cap"><span class="zone-map-name" id="qBriefTitle">千夏学园都</span><span class="zone-map-sub" id="qBriefSub"></span></div></div>
+          <label class="lbl">身份（点选或留空自定义）</label>
+          <div class="pill-row" id="qIdent" style="margin-bottom:5px"></div>
+          <input type="text" class="inp" id="qIdentCustom" placeholder="自填身份（留空沿用上方选中）">
+        </div>
+        <div id="qLineBox" class="hidden">
+          <div class="grid-2" id="qLineGrid"></div>
+        </div>
+        <div id="qCorridorBox" class="hidden">
+          <div class="grid-2" id="qPlayGrid" style="margin-bottom:6px"></div>
+          <div class="sec-note">已自动隐藏无关大区与引路人，按所选剧目直入第一幕。</div>
+        </div>
+        <div id="qFreeBox" class="hidden">
+          <div style="display:grid;gap:6px">
+            <input type="text" class="inp" id="qFreeWorld" placeholder="自定义大区（留空由 AI 自然设定）">
+            <input type="text" class="inp" id="qFreeLoc" placeholder="自定义具体地点（留空由 AI 自然设定）">
+            <input type="text" class="inp" id="qFreeTime" placeholder="时间段（如：雨夜 21:00，选填）">
+            <textarea class="inp" id="qFreeWorldDesc" rows="3" placeholder="世界观 / 设定简介（选填）：可贴同人背景、力量体系、势力、货币历法或想玩的剧情钩子；留空则由AI按大区名自动补全" style="resize:vertical;min-height:66px"></textarea>
+            <label style="display:flex;align-items:flex-start;gap:6px;font-size:12px;line-height:1.45;cursor:pointer;margin-top:2px">
+              <input type="checkbox" id="qFreeIsolate" checked style="margin-top:2px;flex-shrink:0">
+              <span><b>开启世界观隔离（纯自定义世界，不串台）</b><br><span class="sec-note" style="display:block;margin-top:2px">开启后自动屏蔽所有原版角色、地名与后台设定，只保留你填写的世界观、主角与基础规则；想把新世界接入原版大宇宙跨区游玩可取消勾选。</span></span>
+            </label>
+          </div>
+        </div>
+      </div>
+      <div class="quick-card">
+        <div class="quick-hd">
+          <span class="quick-title">② 主角档案（留空即由 AI 补全）</span>
+          <button type="button" class="btn sm" id="qBtnClearHero">清空为自由留空</button>
+        </div>
+        <div style="margin-bottom:6px">
+          <label class="lbl">✦ 一键套用同人原型（保留当前大区与引路人）</label>
+          <div class="pill-row" id="qQuickPresetsRow" style="max-height:74px;overflow-y:auto;padding-bottom:2px"></div>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label class="lbl">主角姓名</label>
+            <div style="display:flex;gap:5px">
+              <input type="text" class="inp" id="qName" value="陆沉" placeholder="输入姓名">
+              <button type="button" class="btn sm" id="qRandName">随机</button>
+            </div>
+          </div>
+          <div>
+            <label class="lbl">初始阶位 <span class="sec-note">（3阶=精英起步，高阶即爽文）</span></label>
+            <select class="sel" id="qRank"></select>
+            <div class="pill-row hidden" id="qRankIsoBar" style="margin-top:5px"></div>
+            <div class="sec-note hidden" id="qRankIsoHint" style="margin-top:3px">独立世界已放开全阶位自由开局（含高阶/满级降维）</div>
+          </div>
+        </div>
+        <div id="qGenderWrap" style="margin-top:6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+          <label class="lbl" style="margin:0;white-space:nowrap">主角性别</label>
+          <div class="pill-row" id="qGenderPills" data-gender-group="q" style="margin:0">
+            <button type="button" class="pill" data-gender="男">男</button>
+            <button type="button" class="pill" data-gender="女">女</button>
+            <button type="button" class="pill" data-gender="自定义">自定义</button>
+          </div>
+          <input type="text" class="inp hidden" id="qGenderCustom" placeholder="输入自定义性别（如：中性/无性）" style="flex:1 1 130px;min-width:0;max-width:220px">
+        </div>
+        <details class="fold" id="qHeroDetailFold" style="margin-top:6px">
+          <summary>🎛 微调人设细节（选填：头像 / 血脉 / 战斗与生活职业，留空交 AI 自动补全）</summary>
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+            <div class="q-av-bar">
+              <div class="q-av-thumb" id="qAvatarThumb">陆</div>
+              <div class="q-av-meta">
+                <button type="button" class="btn sm" data-avatar-act="pick">📷 上传主角头像</button>
+                <button type="button" class="btn sm hidden" id="qAvatarClearBtn" data-avatar-act="clear">恢复默认</button>
+                <span class="q-av-tip">选填，进游戏后大本营随时可改</span>
+              </div>
+            </div>
+            <div>
+              <label class="lbl">血脉（默认留空，可自拟或选预设）</label>
+              <div class="q-blood-row">
+                <select class="sel" id="qBloodSel"></select>
+                <input type="text" class="inp" id="qBloodCustom" placeholder="自拟血脉名（留空由AI补全）">
+              </div>
+            </div>
+            <div class="grid-2">
+              <div>
+                <label class="lbl">战斗职业（默认留空）</label>
+                <select class="sel" id="qCombatSel" style="margin-bottom:4px"></select>
+                <input type="text" class="inp" id="qCombatName" placeholder="自拟战职名（留空交AI）">
+              </div>
+              <div>
+                <label class="lbl">生活职业（默认留空）</label>
+                <select class="sel" id="qLifeSel" style="margin-bottom:4px"></select>
+                <input type="text" class="inp" id="qLifeName" placeholder="自拟生计名（留空交AI）">
+              </div>
+            </div>
+          </div>
+        </details>
+        <div class="sec-note" id="qHeroCleanHint">当前为自由留空起步：不强塞初始技能与武器，未填项交由首楼 AI 按你的设定补全。</div>
+        <div class="build-preview-card hidden" id="qBuildPreview"></div>
+      </div>
+    </div>
+    <details class="fold" id="qMoreSetupFold" style="margin-top:8px">
+      <summary>🎭 更多选填：引路人 / 开场情境与 AI 一句话定制（不填也能直接开演）</summary>
+      <div class="quick-grid" style="margin-top:8px">
+      <div class="quick-card" id="qGuideCard">
+        <div class="quick-hd">
+          <span class="quick-title">③ 邂逅引路人与开场情境</span>
+          <button type="button" class="btn sm" id="qBtnNoGuide">独自出发</button>
+        </div>
+        <div id="qGuideSection">
+          <div class="pill-row" id="qGuidePills" style="margin-bottom:6px"></div>
+          <div class="sug-wrap" style="display:flex;gap:5px;margin-bottom:6px">
+            <input type="text" class="inp" id="qGuideSearch" autocomplete="off" placeholder="搜全城在册人物或填原创同行名">
+            <button type="button" class="btn sm" id="qBtnSetGuide">指定</button>
+            <div class="sug-menu hidden" id="qGuideSug"></div>
+          </div>
+          <div class="sec-note" id="qGuideStatus" style="margin-bottom:6px"></div>
+        </div>
+        <div class="sec-note hidden" id="qGuideIsoHint" style="margin-bottom:6px">已开启独立世界隔离，默认不带入内置引路人</div>
+        <div style="margin-bottom:6px">
+          <label class="lbl" for="qPace">世界节奏档位（含天数 + 楼层数双监测）</label>
+          <select class="sel" id="qPace">
+            <option value="自动">自动（推荐 · 标准基线 + 天数/楼层双监测动态爬坡）</option>
+            <option value="标准">标准（均衡推进）</option>
+            <option value="风暴">风暴（高压密集）</option>
+            <option value="缓慢">缓慢（舒缓长呼吸 · 仍保留日历必发大事与双监测兜底）</option>
+            <option value="静默">静默（仅手动触发）</option>
+          </select>
+        </div>
+        <label class="lbl">第一幕开局情境（选填，最高优先级）</label>
+        <textarea class="ta" id="qCustomOpen" style="min-height:66px" placeholder="留空则结合大区与引路人自然起笔；也可直接写你想怎么开场……"></textarea>
+      </div>
+      <div class="quick-card">
+        <div class="quick-hd">
+          <span class="quick-title">④ AI 一句话定制（交互战盘统一实装）</span>
+        </div>
+        <textarea class="inp ai-wish-ta" id="qAiGlobalWish" rows="3" placeholder="一句话写你想要的角色气质、技能感觉、武器或流派（例：雨夜执伞的冷面剑客，擅长反击与读心），留空则按上方手填开局"></textarea>
+        <div class="ai-wish-bar">
+          <label class="ai-wish-chk"><input type="checkbox" id="qAiAutoFill" checked><span>未填的特质 / 技能 / 行囊交由 AI 首楼按阶位自动补全并写入角色档案</span></label>
+          <button type="button" class="btn sm" id="qBtnAiClean">🧹 清空全部预设交 AI 全权定制</button>
+        </div>
+        <div class="sec-note" id="qSummaryMini"></div>
+      </div>
+      </div>
+    </details>
+    <div class="gear-warn hidden" id="qSubmitWarn" style="margin-top:10px"><span id="qSubmitWarnText"></span><button type="button" class="btn sm" id="qBtnAutoFix">一键自动合规裁剪</button></div>
+    <div class="quick-foot">
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+        <button type="button" class="btn sm" id="qGoAdvBtn">进阶自定义精调 →</button>
+        <button type="button" class="btn seal" id="qSubmitBtn"><span id="qSubmitText">⚡ 直接开演（推荐·10秒进正文）</span></button>
+        <button type="button" class="btn" id="btnHeroInstantTrial" title="无需填写任何内容，立刻进入零污染实战靶场体验技能特效">⚔ 10秒试打体验</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+        <button type="button" class="btn" id="qBtnDirectTrial" title="零等待直接进战斗靶场实测当前流派招式与特效">⚔ 立刻进靶场试打</button>
+        <button type="button" class="btn" id="qGoCabinBtn">🎼 AI 预生成技能组并试打（约20~40秒）</button>
+      </div>
+    </div>
+    <div class="receipt hidden" id="qSubmitReceipt">
+      <b>已写入开局档案并发送首轮建档指令</b>
+      <div class="entry-guide-box"><b>进游戏后常用入口速查</b>：状态栏点「大本营」（查角色、换头像、看独立周历）｜右侧「诺亚悬浮坞」磁吸抽屉一键展开 <b>📱 随身小手机</b>（私信/商城/热点）、<b>☀ 战斗引擎</b>（右上 <b>❓</b> 看指南 · <b>✨ 拼好效</b> 改特效）、<b>🎭 诺亚剧院</b>（全屏沉浸正文）与 <b>♪ 留声机</b>（场景氛围音乐）。</div>
+      <pre id="qSubmitPromptPreview"></pre>
+    </div>
+  </main>
+  <!-- ========== 轨道 C：自定义大区（最自由版 · 4 步向导） ========== -->
+  <div id="freeWorldTrack" class="hidden">
+    <nav class="sky-steps-4" id="freeSteps">
+      <button type="button" class="sky-step active" data-fstep="0"><span class="num">1</span><span>世界与设定</span></button>
+      <button type="button" class="sky-step" data-fstep="1"><span class="num">2</span><span>主角与能力</span></button>
+      <button type="button" class="sky-step" data-fstep="2"><span class="num">3</span><span>AI 预览与试打</span></button>
+      <button type="button" class="sky-step" data-fstep="3"><span class="num">4</span><span>总览与启程</span></button>
+    </nav>
+    <main class="sky-body">
+      <section class="sky-pane active" id="fpane-0">
+        <div class="nj-tip-bar" data-tip-key="sky_tip_free1_v1"><span>💡 <b>第 1 步提示：</b>只需填<b>世界观名字</b>即可点下一步（默认勾选「世界观隔离」即独立世界不串台），其余留空交给 AI 补全。</span><button type="button" class="btn sm nj-tip-close">知道了</button></div>
+        <div class="sec">
+          <div class="sec-hd">
+            <span class="sec-t">① 世界与设定（0 束缚自由构建）</span>
+            <span class="sec-note">支持任意同人 / 原创世界，留空项交由 AI 补全</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <div class="free-ex-box">
+              <div class="free-ex-hd" style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap">
+                <span>✦ 一键范例胶囊（不知怎么写？点一下自动填好示范，改个名字就能玩）</span>
+                <button type="button" class="btn sm" id="btnFreeMixRoll" title="随机混搭时代舞台 × 异常法则 × 起手地点，破冰起名困难症">🎲 混搭抽一发</button>
+              </div>
+              <div class="pill-row" id="fFreeExamples"></div>
+            </div>
+            <div>
+              <label class="lbl">世界 / 大区名称</label>
+              <input type="text" class="inp" id="fFreeWorld" placeholder="如：鬼灭之刃、型月冬木市、诡秘之主、原创修仙界（留空由 AI 开场确立）">
+            </div>
+            <label style="display:flex;align-items:flex-start;gap:6px;font-size:12px;line-height:1.45;cursor:pointer;padding:7px 9px;border:1px dashed var(--line);border-radius:6px;background:var(--paper2)">
+              <input type="checkbox" id="fFreeIsolate" checked style="margin-top:2px;flex-shrink:0">
+              <span><b>开启独立世界观隔离（勾选=纯同人世界不串台）</b><br><span class="sec-note" style="display:block;margin-top:2px">默认屏蔽原版内置大区、内置引路人与默认历法货币，所有设定完全按你填的世界观运行；如需融入原版多区宇宙可手动取消勾选。</span></span>
+            </label>
+            <div>
+              <label class="lbl">世界观 / 设定简介（选填，外挂同人世界书可直接留空）</label>
+              <textarea class="inp" id="fFreeWorldDesc" rows="4" placeholder="可贴同人背景、力量体系、本土货币历法或想玩的剧情钩子；已外挂世界书或想交由 AI 发挥可直接留空" style="resize:vertical;min-height:84px"></textarea>
+            </div>
+            <div class="grid-2">
+              <div>
+                <label class="lbl">起手地点</label>
+                <input type="text" class="inp" id="fFreeLoc" placeholder="如：浅草繁华街、冬木大桥、青云宗山门">
+              </div>
+              <div>
+                <label class="lbl">时间 / 历法（选填）</label>
+                <input type="text" class="inp" id="fFreeTime" placeholder="如：大正四年秋·黄昏 / 现代 21:00 雨夜">
+              </div>
+            </div>
+            <details class="fold" style="margin-top:4px">
+              <summary>更多精细设定（选填：本土战力封顶 / 货币 / 氛围基调 / 力量体系 / 主要势力）</summary>
+              <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+                <div class="grid-3">
+                  <div><label class="lbl">本土战力封顶</label><input type="text" class="inp" id="fWorldCeiling" placeholder="如：中低魔世界·封顶 6 阶"></div>
+                  <div><label class="lbl">本土货币</label><input type="text" class="inp" id="fWorldCurrency" placeholder="如：日元 / 银币 / 信用点"></div>
+                  <div><label class="lbl">氛围基调</label><input type="text" class="inp" id="fWorldAtmos" placeholder="如：大正浪漫诡谲 / 赛博霓虹冷峻"></div>
+                </div>
+                <div class="tone-lock-bar" id="fToneLockBar" data-tone-lock-group="free"></div>
+                <div>
+                  <label class="lbl">力量体系（选填）</label>
+                  <textarea class="inp" id="fWorldPowerSys" rows="2" placeholder="描述本土力量体系、修行规则与阶位映射（留空可由第 3 步 AI 补全）" style="resize:vertical;min-height:48px"></textarea>
+                </div>
+                <div>
+                  <label class="lbl">主要势力（选填）</label>
+                  <textarea class="inp" id="fWorldFactions" rows="2" placeholder="描述主要势力、组织格局与关键人物（留空可由第 3 步 AI 补全）" style="resize:vertical;min-height:48px"></textarea>
+                </div>
+              </div>
+            </details>
+          </div>
+        </div>
+        <div class="nav-foot">
+          <button type="button" class="btn" data-track="quick">← 返回极速首屏</button>
+          <button type="button" class="btn primary" data-fgo="1">下一步：主角与能力 →</button>
+        </div>
+      </section>
+
+      <section class="sky-pane" id="fpane-1">
+        <div class="nj-tip-bar" data-tip-key="sky_tip_free2_v1"><span>💡 <b>第 2 步提示：</b>只需填<b>主角姓名</b>即可点下一步，外貌、招式与武装等均可留空交给 AI 补全。</span><button type="button" class="btn sm nj-tip-close">知道了</button></div>
+        <div class="sec">
+          <div class="sec-hd">
+            <span class="sec-t">② 主角与能力（全开放自由写）</span>
+            <span class="sec-note">1~10 阶任意开局 · 含满级降维</span>
+          </div>
+          <div class="free-ex-box" style="margin-bottom:8px">
+            <div class="free-ex-hd">✦ 一键导入流派预设（点击直接把完整招式契约 / 特质 / 武装填满下方，可直接增删改或直启）</div>
+            <div class="pill-row" id="fQuickPresetsRow"></div>
+          </div>
+          <div class="nj-tip-bar hidden" id="fPresetBanner" style="margin-bottom:8px;border-color:rgba(217,119,6,.45);background:rgba(245,158,11,.10)"></div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <div class="grid-2">
+              <div>
+                <label class="lbl">主角姓名</label>
+                <div style="display:flex;gap:5px">
+                  <input type="text" class="inp" id="fName" value="陆沉" placeholder="输入主角姓名">
+                  <button type="button" class="btn sm" id="fRandName">随机</button>
+                </div>
+              </div>
+              <div>
+                <label class="lbl">主角身份（选填）</label>
+                <input type="text" class="inp" id="fIdent" placeholder="如：鬼杀队剑士、转校生、隐世散修（留空由 AI 确立）">
+              </div>
+            </div>
+            <div id="fGenderWrap" style="margin-top:6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <label class="lbl" style="margin:0;white-space:nowrap">主角性别</label>
+              <div class="pill-row" id="fGenderPills" data-gender-group="f" style="margin:0">
+                <button type="button" class="pill" data-gender="男">男</button>
+                <button type="button" class="pill" data-gender="女">女</button>
+                <button type="button" class="pill" data-gender="自定义">自定义</button>
+              </div>
+              <input type="text" class="inp hidden" id="fGenderCustom" placeholder="输入自定义性别（如：中性/无性）" style="flex:1 1 130px;min-width:0;max-width:220px">
+            </div>
+            <div class="grid-2">
+              <div>
+                <label class="lbl">本土实力称号（选填）</label>
+                <input type="text" class="inp" id="fPowerTitle" placeholder="如：特级咒术师、柱级剑豪、第七精灵、金丹圆满">
+              </div>
+              <div>
+                <label class="lbl">血脉 / 种族（选填）</label>
+                <input type="text" class="inp" id="fBlood" placeholder="如：反灵结晶·精灵、纯血鬼族、凡人">
+              </div>
+            </div>
+            <div>
+              <label class="lbl">实力阶位 <span class="sec-note">（1~10阶任选，高阶即爽文）</span></label>
+              <select class="sel" id="fRank"></select>
+              <div class="pill-row" id="fRankQuickBar" style="margin-top:5px"></div>
+            </div>
+            <div>
+              <label class="lbl">特质与被动（自由写，可留空由 AI 补全）</label>
+              <textarea class="inp" id="fTraits" rows="2" placeholder="如：时间操控免疫、剑心通明、不死鸟再生、极高感知..." style="resize:vertical;min-height:48px"></textarea>
+            </div>
+            <div>
+              <label class="lbl">技能与招式（自由写，数量无上限，可留空由 AI 谱写）</label>
+              <textarea class="inp" id="fSkills" rows="2" placeholder="想写多少招就写多少招，如：刻刻帝·一之弹、水之呼吸全型、无量空处、自拟必杀技..." style="resize:vertical;min-height:48px"></textarea>
+              <div class="sk-health-panel" id="fSkillsHealth" hidden></div>
+              <div class="mech-board" id="fMechBoard"></div>
+            </div>
+            <div>
+              <label class="lbl">初始装备与随身物品（选填）</label>
+              <textarea class="inp" id="fGear" rows="2" placeholder="如：燧发长短枪、日轮刀、黑风衣、怀表（留空由 AI 补全；点上方流派预设可自动填满）" style="resize:vertical;min-height:46px"></textarea>
+            </div>
+            <details class="fold" style="margin-top:4px">
+              <summary>更多精细设定（选填：外貌与气质细节 / 性格反差 / 过往执念）</summary>
+              <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+                <div><label class="lbl">外貌与气质细节</label><textarea class="inp" id="fAppear" rows="2" placeholder="描写外貌、衣着、标志性配饰与第一印象…" style="resize:vertical;min-height:46px"></textarea></div>
+                <div><label class="lbl">性格反差</label><textarea class="inp" id="fPerson" rows="2" placeholder="描写表里性格特质与反差细节…" style="resize:vertical;min-height:46px"></textarea></div>
+                <div><label class="lbl">过往执念</label><textarea class="inp" id="fObsession" rows="2" placeholder="描写过往来历、心结或核心执念…" style="resize:vertical;min-height:46px"></textarea></div>
+              </div>
+            </details>
+          </div>
+        </div>
+        <div class="nav-foot">
+          <button type="button" class="btn" data-fgo="0">← 上一步：世界与设定</button>
+          <button type="button" class="btn primary" data-fgo="2">下一步：静默定稿与试打 →</button>
+        </div>
+      </section>
+
+      <section class="sky-pane" id="fpane-2">
+        <div class="sec">
+          <div class="sec-hd">
+            <span class="sec-t">④ 总览确认 &amp; 开启第一幕 · 独立世界开局总览</span>
+            <span class="sec-note" id="fSummaryMini"></span>
+          </div>
+          <div id="fPosterCard"></div>
+          <div class="dossier" id="fDossier"></div>
+          <div style="margin-top:10px">
+            <label class="lbl" for="fPace">世界节奏档位（含天数 + 楼层数双监测）</label>
+            <select class="sel" id="fPace" style="margin-bottom:8px">
+              <option value="自动">自动（推荐 · 标准基线 + 天数/楼层双监测动态爬坡）</option>
+              <option value="标准">标准（均衡推进）</option>
+              <option value="风暴">风暴（高压密集）</option>
+              <option value="缓慢">缓慢（舒缓长呼吸 · 仍保留日历必发大事与双监测兜底）</option>
+              <option value="静默">静默（仅手动触发）</option>
+            </select>
+            <label class="lbl">开场情境 / 剧情切入（选填，最高优先级）</label>
+            <textarea class="inp" id="fCustomOpen" rows="3" placeholder="可指定开场发生什么、身旁有哪些原著/原创角色或想立即展开的桥段" style="resize:vertical;min-height:60px"></textarea>
+          </div>
+        </div>
+        <div class="nav-foot">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn" data-fgo="2">← 上一步：静默定稿与试打</button>
+            <button type="button" class="btn sm" id="fDirectSubmitBtn">⚡ 跳过定稿直启</button>
+          </div>
+          <button type="button" class="btn seal" id="fSubmitBtn"><span id="fSubmitText">✅ 确认定稿 · 开启第一幕</span></button>
+        </div>
+        <div class="receipt hidden" id="fSubmitReceipt">
+          <b>已写入独立世界开局档案并发送首轮建档指令</b>
+          <pre id="fSubmitPromptPreview"></pre>
+        </div>
+      </section>
+    </main>
+  </div>
+  <!-- ========== 轨道 B：4 步进阶自定义 ========== -->
+  <div id="advTrack" class="hidden">
+    <nav class="sky-steps-4" id="skySteps">
+      <button type="button" class="sky-step active" data-step="0"><span class="num">1</span><span>世界与设定</span></button>
+      <button type="button" class="sky-step" data-step="1"><span class="num">2</span><span>主角与能力</span></button>
+      <button type="button" class="sky-step" data-step="2"><span class="num">3</span><span>静默定稿与试打</span></button>
+      <button type="button" class="sky-step" data-step="3"><span class="num">4</span><span>总览与启程</span></button>
+    </nav>
+    <main class="sky-body">
+      <section class="sky-pane active" id="pane-0">
+        <div class="sec">
+          <div class="sec-head">
+            <h2 class="sec-title">开局模式</h2>
+          </div>
+          <div class="pill-row" id="gModeRow" style="margin-bottom:10px"></div>
+          <div id="modeLineBox" class="hidden" style="margin-bottom:10px">
+            <div class="grid-2" id="gLineGrid"></div>
+          </div>
+          <div id="modeCorridorBox" class="hidden" style="margin-bottom:10px">
+            <div class="grid-2" id="gPlayGrid" style="margin-bottom:8px"></div>
+            <div class="grid-3">
+              <div><label class="lbl">同坠同伴</label><input type="text" class="inp" id="gPartner"></div>
+              <div><label class="lbl">初始心防（理智）</label><input type="number" class="inp" id="gSan" min="10" max="100" value="100"></div>
+              <div><label class="lbl">初始共鸣</label><input type="number" class="inp" id="gHeart" min="0" max="100" value="20"></div>
+            </div>
+          </div>
+          <div id="modeFreeBox" class="hidden" style="margin-bottom:10px">
+            <div class="grid-3">
+              <div><label class="lbl">自定义大区</label><input type="text" class="inp" id="gFreeWorld" placeholder="留空由AI设定"></div>
+              <div><label class="lbl">自定义地点</label><input type="text" class="inp" id="gFreeLoc" placeholder="留空由AI设定"></div>
+              <div><label class="lbl">时间段</label><input type="text" class="inp" id="gFreeTime" placeholder="如：黄昏 17:30"></div>
+            </div>
+            <div style="margin-top:8px">
+              <label class="lbl">世界观 / 设定简介（选填）</label>
+              <textarea class="inp" id="gFreeWorldDesc" rows="3" placeholder="世界观 / 设定简介（选填）：可贴同人背景、力量体系、势力、货币历法或想玩的剧情钩子；留空则由AI按大区名自动补全" style="resize:vertical;min-height:66px"></textarea>
+            </div>
+            <label style="display:flex;align-items:flex-start;gap:6px;font-size:12px;line-height:1.45;cursor:pointer;margin-top:8px">
+              <input type="checkbox" id="gFreeIsolate" checked style="margin-top:2px;flex-shrink:0">
+              <span><b>开启世界观隔离（纯自定义世界，不串台）</b><br><span class="sec-note" style="display:block;margin-top:2px">开启后自动屏蔽所有原版角色、地名与后台设定，只保留你填写的世界观、主角与基础规则；想把新世界接入原版大宇宙跨区游玩可取消勾选。</span></span>
+            </label>
+          </div>
+        </div>
+        <div class="sec" id="advNormalDistSec">
+          <div class="sec-head">
+            <h2 class="sec-title">选择出发大区、落脚点与身份</h2>
+            <span class="sec-note" id="step0Hint">已选：千夏学园都 · 交互战盘</span>
+          </div>
+          <div class="zone-split">
+            <div class="grid-2" id="gDistrict"></div>
+            <div class="zone-brief">
+              <div class="zone-map-wrap" id="zMapWrap"><img class="zone-map-img is-broken" id="zMapImg" alt="大区手绘地图"><div class="zone-map-cap"><span class="zone-map-name" id="zBriefTitle">千夏学园都</span><span class="zone-map-sub" id="zBriefSub"></span></div></div>
+              <div class="zone-rumor" id="zBriefRumor"></div>
+              <details class="fold">
+                <summary>选填：自定义落脚点与初始身份</summary>
+                <div style="margin-top:8px">
+                  <label class="lbl">具体落脚点（点选预设，或在下方自填）</label>
+                  <div class="pill-row" id="gLoc" style="margin-bottom:6px"></div>
+                  <input type="text" class="inp" id="gLocCustom" placeholder="或自填落脚点（留空用上方选定）" style="margin-bottom:8px">
+                  <label class="lbl">在此地的身份（点选预设，或在下方自填）</label>
+                  <div class="pill-row" id="gIdent" style="margin-bottom:6px"></div>
+                  <input type="text" class="inp" id="gIdentCustom" placeholder="或自填身份">
+                </div>
+              </details>
+            </div>
+          </div>
+        </div>
+        <div class="sec hidden" id="advGuideIsoHint"><div class="sec-note">已开启独立世界隔离，默认不带入内置引路人</div></div>
+        <div class="sec" id="advGuideSec">
+          <div class="sec-head">
+            <h2 class="sec-title">邂逅引路人</h2>
+            <span class="sec-note">可从本区点选、搜全城 410 人，或点「独自出发」清空引路人</span>
+          </div>
+          <div class="guide-stage">
+            <div>
+              <div class="grid-2" id="gGuideList" style="margin-bottom:10px"></div>
+              <label class="lbl">搜全城 410 位在册人物 / 自填原创同行</label>
+              <div class="sug-wrap" style="display:flex;gap:6px">
+                <input type="text" class="inp" id="gGuideSearch" autocomplete="off" placeholder="输入名字，如 芙莉莲、摩根、斯卡蒂">
+                <button type="button" class="btn" id="btnSetGuide">指定</button>
+                <button type="button" class="btn" id="btnNoGuide">独自出发</button>
+                <div class="sug-menu hidden" id="gGuideSug"></div>
+              </div>
+            </div>
+            <div class="stage-card" id="gStageCard">
+              <div class="diff-frame">
+                <span class="diff-seal-fb" id="stageSeal">蕾</span>
+                <img class="diff-img" id="stageImg" alt="" style="display:none">
+              </div>
+              <div>
+                <div class="stage-name" id="stageName">蕾缪安</div>
+                <div class="stage-meta" id="stageMeta">学生会三年级顾问 · 五阶</div>
+                <div class="stage-motif" id="stageMotif">温和克制，狙击与星图观测皆精</div>
+                <div class="expr-row" id="stageExprs"></div>
+              </div>
+            </div>
+          </div>
+          <details class="fold" id="gGuideRelFold" style="margin-top:10px">
+            <summary>选填：自定义与引路人的初始关系与好感（默认初识 5）</summary>
+            <div id="gGuideRelBox" style="margin-top:8px">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap">
+                <div class="pill-row" id="gGuideRelPills"></div>
+                <span style="display:inline-flex;align-items:center;gap:6px;font-size:12px">初始好感：<input type="number" class="inp" id="gGuideFav" min="0" max="100" value="5" style="width:68px;padding:3px 6px"></span>
+              </div>
+              <input type="text" class="inp" id="gGuideRelCustom" placeholder="自拟关系定位（如：从小一起长大的搭档、养母、直属部下... 留空则默认初识）">
+            </div>
+          </details>
+        </div>
+        <div class="sec">
+          <details class="fold">
+            <summary>更多精细设定（选填：本土战力封顶 / 货币 / 氛围基调 / 力量体系 / 主要势力）</summary>
+            <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+              <div class="grid-3">
+                <div><label class="lbl">本土战力封顶</label><input type="text" class="inp" id="gWorldCeiling" placeholder="如：中低魔世界·封顶 6 阶"></div>
+                <div><label class="lbl">本土货币</label><input type="text" class="inp" id="gWorldCurrency" placeholder="如：弦币 / 日元 / 银币"></div>
+                <div><label class="lbl">氛围基调</label><input type="text" class="inp" id="gWorldAtmos" placeholder="如：学园轻喜剧 / 赛博冷峻"></div>
+              </div>
+              <div class="tone-lock-bar" id="gToneLockBar" data-tone-lock-group="std"></div>
+              <div>
+                <label class="lbl">力量体系（选填）</label>
+                <textarea class="inp" id="gWorldPowerSys" rows="2" placeholder="补充世界力量体系或特殊秩序法则（留空则沿用大区默认或第 3 步 AI 补全）" style="resize:vertical;min-height:48px"></textarea>
+              </div>
+              <div>
+                <label class="lbl">主要势力（选填）</label>
+                <textarea class="inp" id="gWorldFactions" rows="2" placeholder="补充想聚焦的主要势力或关键人物" style="resize:vertical;min-height:48px"></textarea>
+              </div>
+            </div>
+          </details>
+        </div>
+        <div class="nav-foot">
+          <button type="button" class="btn" data-track="quick">← 返回极速首屏</button>
+          <button type="button" class="btn primary" data-go="1">下一步：主角与能力 →</button>
+        </div>
+      </section>
+      <section class="sky-pane" id="pane-1">
+        <div class="sec">
+          <div class="sec-head">
+            <h2 class="sec-title">姓名、肖像、初始阶位与九相</h2>
+            <span class="sec-note">先定阶位、血脉与职业，下一步六维/乐章/行囊自动联动不冲突</span>
+          </div>
+          <div class="hero-top">
+            <div>
+              <div class="av-box" id="gAvatarThumb">陆</div>
+              <div style="display:flex;gap:4px;margin-top:5px">
+                <button type="button" class="btn sm" id="gAvatarPickBtn" style="flex:1">肖像</button>
+                <button type="button" class="btn sm hidden" id="gAvatarClearBtn">删</button>
+              </div>
+              <input type="file" id="gAvatarInput" accept="image/*" class="hidden">
+            </div>
+            <div>
+              <div class="grid-2" style="margin-bottom:8px">
+                <div>
+                  <label class="lbl">主角姓名</label>
+                  <div style="display:flex;gap:6px">
+                    <input type="text" class="inp" id="gName" value="陆沉" placeholder="输入姓名">
+                    <button type="button" class="btn" id="gRandName">随机</button>
+                  </div>
+                </div>
+                <div>
+                  <label class="lbl">初始阶位 <span class="sec-note">（3阶=精英起步，高阶即爽文）</span></label>
+                  <select class="sel" id="gRank"></select>
+                  <div class="pill-row hidden" id="gRankIsoBar" style="margin-top:5px"></div>
+                  <div class="sec-note hidden" id="gRankIsoHint" style="margin-top:3px">独立世界已放开全阶位自由开局（含高阶/满级降维）</div>
+                </div>
+              </div>
+              <div id="gGenderWrap" style="margin-top:6px;margin-bottom:8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                <label class="lbl" style="margin:0;white-space:nowrap">主角性别</label>
+                <div class="pill-row" id="gGenderPills" data-gender-group="g" style="margin:0">
+                  <button type="button" class="pill" data-gender="男">男</button>
+                  <button type="button" class="pill" data-gender="女">女</button>
+                  <button type="button" class="pill" data-gender="自定义">自定义</button>
+                </div>
+                <input type="text" class="inp hidden" id="gGenderCustom" placeholder="输入自定义性别（如：中性/无性）" style="flex:1 1 130px;min-width:0;max-width:220px">
+              </div>
+              <label class="lbl">相位（影响元素克制）</label>
+              <div class="pill-row" id="gPhase" style="margin-bottom:6px"></div>
+              <div class="phase-desc" id="gPhaseDesc" style="margin-bottom:0"></div>
+            </div>
+          </div>
+        </div>
+        <div class="sec">
+          <div class="sec-head">
+            <h2 class="sec-title">血脉与种族特质（默认自定义空态 · 不计特质上限）</h2>
+            <span class="sec-note">切回「✦ 自定义血统」将立即清空旧预设与属性修正</span>
+          </div>
+          <div class="blood-grid" id="gBlood"></div>
+          <div id="customBloodBox" style="margin-top:6px">
+            <div class="grid-2">
+              <input type="text" class="inp" id="gBloodCustomName" placeholder="自拟血脉名（留空默认凡人或交AI补全）">
+              <input type="text" class="inp" id="gBloodCustomTrait" placeholder="种族特质说明（选填）">
+            </div>
+            <div id="gBloodCustomModsWrap" style="margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:rgba(128,128,128,.04)">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap">
+                <span class="sec-note" style="margin:0">可选 · 自定义属性增减（净值 <b id="gBloodModNet">0</b> / 上限 +2 · 最终单项 ≥ 5）</span>
+                <button type="button" class="btn sm hidden" id="btnResetBloodMods">清零修正</button>
+              </div>
+              <div id="gBloodCustomMods" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px"></div>
+            </div>
+          </div>
+          <div class="sec-note" id="bloodNote" style="margin-top:6px"></div>
+        </div>
+        <div class="sec">
+          <div class="sec-head">
+            <h2 class="sec-title">战斗职业（默认自定义空态 · 16 大同人流派可选）</h2>
+            <span class="sec-note">选预设自动联动相位、核心先天气质与乐章；切回「✦ 自由自定义职业」自动清空</span>
+          </div>
+          <div class="filter-bar"><div class="pill-row" id="gCombatCatRow"></div><input type="text" class="inp filter-search" id="gCombatSearch" placeholder="搜同人流派(如:蓝染/风后/五条/时停/剑制)"></div>
+          <div class="grid-3 scroll-grid" id="gCombatGrid" style="margin-bottom:10px"></div>
+          <div class="grid-3" style="margin-bottom:8px">
+            <div><label class="lbl">战斗职名与水平（可自由改写）</label><div class="job-name-row"><input type="text" class="inp" id="gCombatName" placeholder="自填战斗职名（留空交AI）"><select class="sel" id="gCombatLevel" aria-label="战斗职业水平"></select></div></div>
+            <div><label class="lbl">当前行囊主手（点此去④精调）</label><button type="button" class="btn" id="gCombatGearBtn" data-go="3" style="width:100%;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">尚未选主手 · 去④精调行囊 →</button></div>
+            <div><label class="lbl">起手战技</label><input type="text" class="inp" id="gCombatSkill" placeholder="自填起手战技（选填）"></div>
+          </div>
+          <details class="fold">
+            <summary>选填：战斗流派底盘（默认「简单直爽·自由流」，选预设职业时自动联动）</summary>
+            <div style="margin-top:8px">
+              <div class="chassis-card-grid" id="gChassisRow"></div>
+              <div class="sec-note" id="gChassisDesc"></div>
+            </div>
+          </details>
+        </div>
+        <div class="sec">
+          <div class="sec-head">
+            <h2 class="sec-title">生活职业（默认自定义空态 · 30 大行当可选）</h2>
+            <span class="sec-note">切回「✦ 自定义生计」将自动清空旧职名、指令与战前私货</span>
+          </div>
+          <div class="filter-bar"><div class="pill-row" id="gLifeCatRow"></div><input type="text" class="inp filter-search" id="gLifeSearch" placeholder="搜行当(如:偶像/厨/医/侦探)"></div>
+          <div class="pill-row scroll-pills" id="gLifeDir" style="margin-bottom:8px"></div>
+          <div class="sec-note" id="gLifeTraitPreview" style="margin-bottom:8px"></div>
+          <div class="grid-2">
+            <div><label class="lbl">生活职名与水平</label><div class="job-name-row"><input type="text" class="inp" id="gLifeName" placeholder="自填生活职名（留空交AI）"><select class="sel" id="gLifeLevel" aria-label="生活职业水平"></select></div></div>
+            <div><label class="lbl">场外指令</label><input type="text" class="inp" id="gLifeCmd" placeholder="如：[手艺]：自拟日常破局方式（选填）"></div>
+          </div>
+          <details class="fold" style="margin-top:10px">
+            <summary>更多精细设定（选填：外貌与气质细节 / 性格反差 / 过往执念）</summary>
+            <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+              <div><label class="lbl">外貌与气质细节</label><textarea class="inp" id="gAppear2" rows="2" placeholder="如：深灰风衣，左腕戴旧怀表，眉眼冷静…" style="resize:vertical;min-height:46px"></textarea></div>
+              <div><label class="lbl">性格反差</label><textarea class="inp" id="gPerson2" rows="2" placeholder="如：平日少言务实，遇同伴受委屈时会果断护短…" style="resize:vertical;min-height:46px"></textarea></div>
+              <div><label class="lbl">过往执念</label><textarea class="inp" id="gKnot2" rows="2" placeholder="如：寻找失踪的旧日乐谱 / 兑现未竟之约（留空则交由剧情浮现）" style="resize:vertical;min-height:46px"></textarea></div>
+            </div>
+          </details>
+        </div>
+        <div class="nav-foot">
+          <button type="button" class="btn" data-go="0">← 上一步：世界与设定</button>
+          <button type="button" class="btn primary" data-go="2">下一步：静默定稿与试打 →</button>
+        </div>
+      </section>
+      <section class="sky-pane" id="pane-2">
+        <div class="adv-subnav">
+          <div class="adv-subnav-top">
+            <span class="adv-subnav-hint">点击下方小标题快速切换精调模块；未改项沿用当前流派或交 AI 首楼补全</span>
+            <button type="button" class="btn sm" id="btnAdvViewAll" style="font-size:12px">查看全部 / 平铺</button>
+          </div>
+          <div class="adv-tabs" id="advSubTabs" role="tablist">
+            <button type="button" class="adv-tab active" data-adv-tab="stats" role="tab" aria-selected="true"><span>📊 六维加点</span><span class="adv-tab-badge" id="advBadgeStats">余0点</span></button>
+            <button type="button" class="adv-tab" data-adv-tab="moves" role="tab" aria-selected="false"><span>🎼 乐章招式</span><span class="adv-tab-badge" id="advBadgeMoves">0/3槽</span></button>
+            <button type="button" class="adv-tab" data-adv-tab="traits" role="tab" aria-selected="false"><span>✨ 五级特质</span><span class="adv-tab-badge" id="advBadgeTraits">先0·后0</span></button>
+            <button type="button" class="adv-tab" data-adv-tab="gear" role="tab" aria-selected="false"><span>🎒 行囊军备</span><span class="adv-tab-badge" id="advBadgeGear">空行囊</span></button>
+            <button type="button" class="adv-tab" data-adv-tab="story" role="tab" aria-selected="false"><span>📝 侧写开场</span><span class="adv-tab-badge" id="advBadgeStory">选填</span></button>
+          </div>
+        </div>
+        <div class="adv-panels" id="advPanels" data-view="single">
+        <section class="adv-panel active" id="foldStats" data-adv-panel="stats">
+          <div class="adv-panel-hd"><h3 class="adv-panel-title">📊 六维加点与实战阈值</h3><span class="fold-meta" id="foldStatsMeta"></span></div>
+          <div class="sec-head">
+            <span class="sec-note" id="gStatTitle">六维加点</span>
+            <div style="display:flex;align-items:center;gap:8px">
+              <span class="sec-note">剩余 <b id="gPtsLeft" style="color:var(--main)">0</b> 点</span>
+              <button type="button" class="btn sm" id="gApplyInspStats">套用当前职业/均衡推荐</button>
+            </div>
+          </div>
+          <div class="stats-grid" id="gStats"></div>
+          <div class="tier-caps" id="gTierCaps"></div>
+          <div class="sec-note" style="margin-top:6px">扮演分级参考：<b>5~7</b> 明显短板 ｜ <b>8~11</b> 凡俗常态 ｜ <b>12~14</b> 精锐强项 ｜ <b>15~19</b> 质变专精 ｜ <b>20~24</b> 冠绝凡尘 ｜ <b>25~34</b> 传奇超凡 ｜ <b>35+</b> 怪物概念级</div>
+        </section>
+        <section class="adv-panel" id="foldMoves" data-adv-panel="moves">
+          <div class="adv-panel-hd"><h3 class="adv-panel-title">🎼 初始乐章招式与合奏技</h3><span class="fold-meta" id="foldMovesMeta"></span></div>
+          <div class="sec-head">
+            <label class="lbl" id="gMovesLabel" style="margin:0">初始乐章招式槽（默认干净空槽，不填则由 AI 按阶位谱写）</label>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button type="button" class="btn sm" id="btnAddMoveSlot" title="无上限追加一个新招式槽">+ 新增招式槽</button>
+              <button type="button" class="btn sm primary" id="btnMovesTrial" title="零等待拉起战斗靶场，直接实测当前招式、子技能组与特效">⚔ 靶场直试</button>
+              <button type="button" class="btn sm" id="btnMovesShare" title="把当前招式、子技能组、特效与加点打包为一行流派码">📤 分享流派码</button>
+              <button type="button" class="btn sm" id="btnMovesImport" title="粘贴好友的 NJBUILD1 流派码一键导入">📥 导入流派码</button>
+              <button type="button" class="btn sm" id="btnRestoreJobMoves">恢复本职招式</button>
+              <button type="button" class="btn sm" id="btnClearMoves">清空全部乐章</button>
+            </div>
+          </div>
+          <div class="nl-builder-box" id="nlMoveBuilderBox">
+            <div class="nl-builder-top">
+              <input type="text" class="inp" id="nlMoveInput" placeholder="一句话白话捏招，例：1费冲过去挥火剑，命中攒3点剑意并击退1格">
+              <select class="sel" id="nlMoveTargetSel" title="写入哪个招式槽位"><option value="0">写入槽位 1</option><option value="1">写入槽位 2</option><option value="2">写入槽位 3</option><option value="new">新增招式槽</option></select>
+              <button type="button" class="btn sm primary" id="nlMoveApplyBtn">写入槽位</button>
+            </div>
+            <div class="nl-chips" id="nlMoveChips"><span class="sec-note">输入白话后实时拆成彩色积木；点积木可删除，黄框词条可直接下拉替换。</span></div>
+            <div class="nl-budget-wrap" id="nlBudgetBox">
+              <div class="nl-budget-head"><span id="nlBudgetLabel">强度预算（当前阶位）</span><span id="nlBudgetStatus">均衡</span></div>
+              <div class="nl-budget-bar"><div class="nl-budget-fill" id="nlBudgetFill" style="width:45%"></div></div>
+            </div>
+          </div>
+          <div class="mv-grid" id="gMovesRow"></div>
+          <div style="margin-bottom:8px">
+            <label class="lbl">合奏技名称（可手填，留空由 AI 按职业与人设生成）</label>
+            <input type="text" class="inp" id="gEnsemble" placeholder="留空交 AI 自动生成">
+          </div>
+          <div class="ai-wish-inline">
+            <label class="lbl" for="gAiMovesWish">✨ 招式交给 AI 补全（选填，数量无上限，不覆盖上方已手填槽位）</label>
+            <input type="text" class="inp" id="gAiMovesWish" placeholder="不想逐条写？填想要的战斗感觉，如「冰系伞剑高速连斩+反击」">
+            <div class="mech-board" id="gMechBoard"></div>
+          </div>
+        </section>
+        <section class="adv-panel" id="foldTraits" data-adv-panel="traits">
+          <div class="adv-panel-hd"><h3 class="adv-panel-title">✨ 五级特质库（先天/后天）与进阶自拟</h3><span class="fold-meta" id="foldTraitsMeta"></span></div>
+          <div class="sec-head">
+            <span class="sec-note" id="gTraitQuotaHint">先天固定 ≤3 条；后天上限 = 当前阶位</span>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="btn sm" id="btnAllTraits">展开全十区特质</button>
+              <button type="button" class="btn sm" id="btnClearTraits">清空特质</button>
+            </div>
+          </div>
+          <div class="trait-mode-bar">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <span class="sec-note">当前点击加入目标：</span>
+              <button type="button" class="pill selected" id="btnTargetInnate" data-tmode="innate">先天气质 (0/3)</button>
+              <button type="button" class="pill" id="btnTargetAcquired" data-tmode="acquired">后天特质 (0/3)</button>
+            </div>
+          </div>
+          <div class="gear-warn hidden" id="gTraitWarn"><span id="gTraitWarnText"></span><button type="button" class="btn sm" id="btnAutoTrimTraits">一键裁剪超限后天特质</button></div>
+          <div class="filter-bar"><div class="pill-row" id="gTraitTabs"></div><input type="text" class="inp filter-search" id="gTraitSearch" placeholder="搜同人特质(如:镜花水月/无下限/时停/直死)"></div>
+          <div class="trait-grid" id="gTraitCatalog"></div>
+          <div class="trait-preview" id="gTraitPreview">点选上方任意特质卡可即时加入当前目标槽位，再次点击可移除。</div>
+          <div style="display:flex;gap:6px;margin-top:8px;margin-bottom:6px;flex-wrap:wrap">
+            <select class="sel" id="gTraitSlotSel" style="width:92px;flex:none" aria-label="自拟特质归属">
+              <option value="innate">先天气质</option>
+              <option value="acquired">后天特质</option>
+            </select>
+            <select class="sel" id="gTraitTier" style="width:74px;flex:none" aria-label="自拟特质阶位">
+              <option value="Ⅰ">Ⅰ阶</option>
+              <option value="Ⅱ" selected>Ⅱ阶</option>
+              <option value="Ⅲ">Ⅲ阶</option>
+              <option value="Ⅳ">Ⅳ阶</option>
+              <option value="Ⅴ">Ⅴ阶</option>
+            </select>
+            <input type="text" class="inp" id="gTraitCustom" style="flex:1 1 160px;min-width:0" placeholder="自拟特质名｜【战】...【生】...｜权限[可选]（可点下方板块自动拼装）">
+            <button type="button" class="btn sm" id="btnToggleTraitMech" title="展开/收起特质机制词条板块">🧩 机制板块 ▴</button>
+            <button type="button" class="btn primary" id="btnAddTrait">添加</button>
+          </div>
+          <div class="tr-mech-wrap" id="gTraitMechDrawer">
+            <div class="tr-mech-hd">
+              <span><b>🧩 特质机制词条板块</b>（先选触发时机，再点词条自动拼入【战】原生契约）</span>
+              <div class="tr-mech-ctrl">
+                <label class="sec-note" for="gTraitTrigTiming">触发时机</label>
+                <select class="sel" id="gTraitTrigTiming" style="width:auto;min-width:128px;height:26px;font-size:11.5px;padding:2px 6px">
+                  <option value="战斗开始">战斗开始（开局）</option>
+                  <option value="回合开始">回合开始（每回合初）</option>
+                  <option value="对方回合开始">对方回合开始（敌回合初）</option>
+                  <option value="出手时" selected>出手时（每次出招）</option>
+                  <option value="释放时">释放时（释放招式）</option>
+                  <option value="命中时">命中时（击中敌人）</option>
+                  <option value="未命中时">未命中时（攻击落空）</option>
+                  <option value="暴击时">暴击时（打出暴击）</option>
+                  <option value="受击前">受击前（将要挨打）</option>
+                  <option value="受击时">受击时（挨打后）</option>
+                  <option value="被暴击时">被暴击时（受到暴击）</option>
+                  <option value="闪避时">闪避时（成功闪避）</option>
+                  <option value="被治疗时">被治疗时（受到治疗）</option>
+                  <option value="破防时">破防时（击破敌势）</option>
+                  <option value="被破防时">被破防时（自身破防）</option>
+                  <option value="位移时">位移时（发生位移）</option>
+                  <option value="地形变化时">地形变化时（地形变更）</option>
+                  <option value="击杀时">击杀时（击杀目标）</option>
+                  <option value="倒下时">倒下时（致命倒下）</option>
+                  <option value="回合结束">回合结束（每回合末）</option>
+                  <option value="常驻">常驻（持续生效）</option>
+                </select>
+                <label class="sec-note" for="gTraitMechPhase">相位</label>
+                <select class="sel" id="gTraitMechPhase" style="width:auto;min-width:54px;height:26px;font-size:11.5px;padding:2px 5px" title="植入弱点等词条使用的相位属性"></select>
+                <label class="sec-note" for="gTraitMechTerrain">地形</label>
+                <select class="sel" id="gTraitMechTerrain" style="width:auto;min-width:66px;height:26px;font-size:11.5px;padding:2px 5px" title="改地形/地形亲和词条使用的地形"></select>
+                <label class="sec-note" for="gTraitMechNum">数值</label>
+                <input type="text" inputmode="decimal" class="inp" id="gTraitMechNum" style="width:74px;height:26px;font-size:11.5px;padding:2px 5px" placeholder="自由(如100)" title="自由输入任意数值或公式（如 100、250、目标.攻），留空用参考值">
+                <button type="button" class="btn sm" data-mech-num-preset="trait" data-val="50" style="padding:1px 6px;height:24px;font-size:11px">50%</button>
+                <button type="button" class="btn sm" data-mech-num-preset="trait" data-val="100" style="padding:1px 6px;height:24px;font-size:11px">100%</button>
+                <button type="button" class="btn sm" data-mech-num-preset="trait" data-val="" style="padding:1px 6px;height:24px;font-size:11px">默认</button>
+                <label class="sec-note" for="gTraitMechTurn">合/次</label>
+                <input type="number" min="1" class="inp" id="gTraitMechTurn" style="width:52px;height:26px;font-size:11.5px;padding:2px 5px" placeholder="自由" title="自由输入回合/段数/格数/回能点数（无上限，留空用参考值）">
+                <input type="search" class="inp mv-mech-search" data-mech-skey="trait" style="width:130px;height:26px;font-size:11.5px;padding:2px 7px" placeholder="🔍 筛选机制词条…" title="按名称或关键字筛选机制词条">
+                <button type="button" class="btn sm" id="btnClearTraitDraft" title="清空自拟特质输入框">清空</button>
+              </div>
+            </div>
+            <div style="font-size:11px;color:var(--muted);line-height:1.45">💡 新手指引：先在上方选好「触发时机」，再搜关键词（如 <code>护盾 / 破势 / 回能 / 领域</code>）点胶囊自动拼入【战】契约；想交由 AI 自由发挥可直接留空。</div>
+            <div id="gTraitMechChips" style="display:flex;flex-direction:column;gap:5px"></div>
+          </div>
+          <div class="trait-picked-split">
+            <div>
+              <label class="lbl" id="gInnatePickedLbl">已选先天气质（0/3）</label>
+              <div class="picked-list" id="gPickedTraits"></div>
+            </div>
+            <div>
+              <label class="lbl" id="gAcquiredPickedLbl">已选后天特质（0/3）</label>
+              <div class="picked-list" id="gPickedAcquired"></div>
+            </div>
+          </div>
+          <details class="fold" id="advSelfFold" style="margin-top:10px">
+            <summary>进阶自拟（可选）：成长架构 / 战前私货 / 个人戒律 / 特质里相</summary>
+            <div style="margin-top:8px;display:grid;gap:10px">
+              <div>
+                <label class="lbl">非对称成长架构（默认标准均衡；极意流可封印多余招式槽换初始升格点）</label>
+                <div class="pill-row" id="gGrowthArchRow" style="margin-bottom:5px"></div>
+                <div class="sec-note" id="gGrowthArchDesc"></div>
+                <div class="hidden" id="gSealBox" style="display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap">
+                  <span class="sec-note" id="gSealLabel">封印招式槽数：0 / 1</span>
+                  <button type="button" class="btn sm" id="btnSealMinus">-1</button>
+                  <button type="button" class="btn sm" id="btnSealPlus">+1</button>
+                </div>
+              </div>
+              <div class="hidden" id="gSubLifeBox">
+                <label class="lbl">杂学家 · 副生计方向（跨行联名「载体 × 工艺」，选填）</label>
+                <input type="text" class="inp" id="gSubLifeDir" placeholder="如：爆破手 / 骇客 / 灵媒 / 甜点师">
+              </div>
+              <div>
+                <label class="lbl">生活职业 · 战前私货（1 格免背包槽，开局 0 费一次性手牌，选填）</label>
+                <input type="text" class="inp" id="gPrivateStash" placeholder="如：滚烫辣油 / 信号干扰器 / 替身假人">
+              </div>
+              <div>
+                <label class="lbl">个人戒律 / 反面誓约（选填，最多 2 条）</label>
+                <div class="pill-row" id="gVowPresets" style="margin-bottom:6px"></div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  <input type="text" class="inp" id="gVowInput" style="flex:1 1 160px;min-width:0" placeholder="戒律名 | 守戒[条件] | 红利[收益] | 破戒[反噬]">
+                  <button type="button" class="btn primary" id="btnAddVow">添加戒律</button>
+                </div>
+                <div class="picked-list" id="gPickedVows" style="margin-top:6px"></div>
+              </div>
+              <div>
+                <label class="lbl">特质心境相变 · 里相绑定（选填）</label>
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  <select class="sel" id="gShadowTraitSel" style="flex:1 1 130px;min-width:0" aria-label="选择绑定里相的特质"></select>
+                  <input type="text" class="inp" id="gShadowDesc" style="flex:1.6 1 150px;min-width:0" placeholder="里相表现">
+                  <input type="text" class="inp" id="gShadowTrig" style="flex:1 1 130px;min-width:0" value="理智<40 / 队友倒下 / 同位体共鸣" placeholder="触发条件">
+                  <button type="button" class="btn primary" id="btnBindShadow">绑定里相</button>
+                </div>
+              </div>
+            </div>
+          </details>
+          <div class="ai-wish-inline">
+            <label class="lbl" for="gAiTraitsWish">✨ 特质交给 AI 补全（选填，不覆盖上方已手选特质）</label>
+            <input type="text" class="inp" id="gAiTraitsWish" placeholder="不想逐个挑？填想要的天赋/体质方向，如「敏锐直觉、微弱机械义体」">
+          </div>
+        </section>
+        <section class="adv-panel" id="foldGear" data-adv-panel="gear">
+          <div class="adv-panel-hd"><h3 class="adv-panel-title">🎒 行囊与军备（默认空行囊 · 按阶点数构筑）</h3><span class="fold-meta" id="foldGearMeta"></span></div>
+          <div class="sec-head">
+            <span class="sec-note">自拟武器/防具将自动替换同部位旧装备，不强塞默认木剑</span>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="btn sm" id="btnApplyJobGear">一键套用职业推荐行囊</button>
+              <button type="button" class="btn sm" id="btnClearGear">清空行囊</button>
+            </div>
+          </div>
+          <div class="gear-bar" id="gGearBar"><div class="gear-kpi" id="gGearKpi"></div><span class="sec-note" id="gGearSlotInfo">五槽位：武0/1 · 防0/1 · 饰0/3</span></div>
+          <div class="gear-warn hidden" id="gGearWarn"><span id="gGearWarnText"></span><button type="button" class="btn sm" id="btnAutoTrimGear">一键自动裁剪超标项</button></div>
+          <div class="gear-cash-row"><span><b>剩余点数折现弦币</b>（1点=200弦币，上限10点）：</span><button type="button" class="btn sm" id="btnCashDec">-1</button><b id="gCashPts">0</b><span>点（+<span id="gCashAdd">0</span>）</span><button type="button" class="btn sm" id="btnCashInc">+1</button><button type="button" class="btn sm" id="btnCashMax">一键折现</button><span class="sec-note" style="margin-left:auto">总初始弦币：<b id="gTotalCoins">1200</b></span></div>
+          <div class="filter-bar"><div class="pill-row" id="gGearTabs"></div><input type="text" class="inp filter-search" id="gGearSearch" placeholder="搜同人装备(如:斩魄刀/阎魔刀/崩玉/仙豆)"></div>
+          <div class="gear-grid" id="gGearCatalog"></div>
+          <div class="sec-head" style="margin-top:8px"><span class="lbl" style="margin:0">已选行囊与自定义装备/道具</span><span class="sec-note" id="gCustCostHint">当前单价：4 点</span></div>
+          <div class="gear-bag-list" id="gPickedGear" style="margin-bottom:10px"></div>
+          <div class="gear-cust-grid"><input type="text" class="inp" id="gCustGearName" placeholder="自定义名称（如：星穹光剑）"><select class="sel" id="gCustGearCat"><option value="武器">武器</option><option value="防具">防具</option><option value="饰品">饰品</option><option value="消耗">战术消耗品</option><option value="奇物">奇物与工具</option></select><select class="sel" id="gCustGearQual"><option value="白">白品</option><option value="绿">绿品</option><option value="蓝" selected>蓝品</option><option value="紫">紫品</option><option value="橙">橙(金)品</option><option value="红">红品</option></select><input type="number" class="inp" id="gCustGearQty" min="1" max="5" value="1"></div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap"><input type="text" class="inp" id="gCustGearDesc" placeholder="效用说明：【战】...【生】...（选填）" style="flex:1 1 160px;min-width:0"><button type="button" class="btn primary" id="btnAddCustGear">加入行囊</button></div>
+          <div class="ai-wish-inline">
+            <label class="lbl" for="gAiGearWish">✨ 行囊军备交给 AI 补全（选填，不覆盖上方已手选物品）</label>
+            <input type="text" class="inp" id="gAiGearWish" placeholder="不想配点？填想要的本命武器或随身物件，如「折伞剑+侦查小工具」">
+          </div>
+        </section>
+        <section class="adv-panel" id="foldStory" data-adv-panel="story">
+          <div class="adv-panel-hd"><h3 class="adv-panel-title">📝 人物侧写、AI 一句话与第一幕开场白</h3><span class="fold-meta" id="foldStoryMeta">选填</span></div>
+          <div class="grid-2" style="margin-bottom:8px">
+            <div><label class="lbl">外貌穿搭</label><input type="text" class="inp" id="gAppear" placeholder="如：深灰风衣，左腕戴旧怀表"></div>
+            <div><label class="lbl">性格做派</label><input type="text" class="inp" id="gPerson" placeholder="如：少言务实，遇事不慌"></div>
+            <div><label class="lbl">出身背景</label><input type="text" class="inp" id="gBg" placeholder="简述来历"></div>
+            <div><label class="lbl">心结（回廊与惧形会照见）</label><input type="text" class="inp" id="gKnot" placeholder="留空则交由剧情浮现"></div>
+          </div>
+          <div class="ai-wish-card" style="margin-top:0;margin-bottom:8px">
+            <div class="ai-wish-hd">
+              <span class="ai-wish-title">✨ AI 灵感补全（与手动精配互补）</span>
+              <button type="button" class="btn sm" id="btnAiCleanAdv">🧹 清空全部预设交 AI</button>
+            </div>
+            <textarea class="inp ai-wish-ta" id="gAiGlobalWish" rows="2" placeholder="一句话描述整体流派、气质或补全方向"></textarea>
+            <div class="ai-wish-bar">
+              <label class="ai-wish-chk"><input type="checkbox" id="gAiAutoFill" checked><span>未填的特质 / 招式 / 装备交由 AI 在首楼按当前阶位自动补全并写入 MVU</span></label>
+            </div>
+          </div>
+          <div style="margin-bottom:8px">
+            <label class="lbl" for="gPace">世界节奏档位（含天数 + 楼层数双监测）</label>
+            <select class="sel" id="gPace">
+              <option value="自动">自动（推荐 · 标准基线 + 天数/楼层双监测动态爬坡）</option>
+              <option value="标准">标准（均衡推进 · 常规主线与日历节拍）</option>
+              <option value="风暴">风暴（高压密集 · 事件与主动叩门更频繁）</option>
+              <option value="缓慢">缓慢（舒缓长呼吸 · 仍保留日历必发大事与天数/楼层双监测兜底）</option>
+              <option value="静默">静默（仅在玩家主动触发或手切时推进）</option>
+            </select>
+            <div id="gPaceHint" style="font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.45">默认「自动」；选「缓慢」可获得更舒缓的长呼吸日常体验，同时保留日历必发大事与天数/楼层数双监测兜底（进游戏后也可在状态栏随时切换）。</div>
+          </div>
+          <label class="lbl">第一幕开局情境（选填，最高优先级）</label>
+          <textarea class="ta" id="gCustomOpen" placeholder="留空则由 AI 结合大区、身份与引路人自然起笔；也可直接写你想怎么开场……"></textarea>
+        </section>
+        </div>
+        <div class="sec">
+          <div class="sec-head">
+            <h2 class="sec-title">入城档案终览</h2>
+            <span class="sec-note">确认无误后盖章写入变量并开启第一幕</span>
+          </div>
+          <div id="gPosterCard"></div>
+          <div class="dossier-grid" id="gDossier"></div>
+        </div>
+        <div class="gear-warn hidden" id="gSubmitWarn"><span id="gSubmitWarnText"></span><button type="button" class="btn sm" id="btnSubmitFixGo">一键自动合规裁剪</button></div>
+        <div class="nav-foot">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn" data-go="2">← 上一步：静默定稿与试打</button>
+            <button type="button" class="btn sm" id="gDirectSubmitBtn">⚡ 跳过定稿直启</button>
+          </div>
+          <button type="button" class="btn seal" id="gSubmitBtn"><span id="gSubmitText">✅ 确认定稿 · 开启第一幕</span></button>
+        </div>
+        <div class="receipt hidden" id="submitReceipt">
+          <b>已写入开局档案并发送首轮建档指令</b>
+          <div class="entry-guide-box"><b>进游戏后常用入口速查</b>：状态栏点「大本营」（查角色、换头像、看独立周历）｜右侧「诺亚悬浮坞」磁吸抽屉一键展开 <b>📱 随身小手机</b>（私信/商城/热点）、<b>☀ 战斗引擎</b>（右上 <b>❓</b> 看指南 · <b>✨ 拼好效</b> 改特效）、<b>🎭 诺亚剧院</b>（全屏沉浸正文）与 <b>♪ 留声机</b>（场景氛围音乐）。</div>
+          <pre id="submitPromptPreview"></pre>
+        </div>
+      </section>
+    </main>
+  </div>
+  <!-- ========== 共享内联第 3 步：静默定稿与试打（文档流自然展开 · 零弹窗裁切） ========== -->
+  <section id="cabinPane" class="cabin-pane hidden" aria-label="静默定稿与试打">
+    <div class="cabin-head">
+      <div class="cabin-head-left">
+        <button type="button" class="btn sm" id="drmBtnBack">← 返回上一步：主角与能力</button>
+        <div class="drm-title"><span>🎼 第 3 步 · AI 预生成与试打预览</span><span class="drm-badge" id="drmModeBadge">纯净通道</span></div>
+      </div>
+      <div class="cabin-head-right" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+        <button type="button" class="btn sm" id="drmBtnGenWorld">🌐 仅生成世界观</button>
+        <button type="button" class="btn sm" id="drmBtnGenHero">🎭 仅生成主角与技能</button>
+        <button type="button" class="btn seal" id="drmBtnRegen">✨ 全部生成</button>
+      </div>
+    </div>
+    <div class="tone-lock-bar cabin-tone-bar" id="drmToneLockBar" data-tone-lock-group="cabin"></div>
+    <details class="drm-jb-fold">
+      <summary>⚙ 高级通道选项（破限模式 · 默认关，正常游玩无需开启）</summary>
+      <div class="jb-mode-bar" id="drmJbBar">
+        <span class="jb-label">🔓 破限模式：</span>
+        <button type="button" class="jb-pill active" data-jb-mode="off">关</button>
+        <button type="button" class="jb-pill" data-jb-mode="preset">联动当前预设</button>
+        <button type="button" class="jb-pill" data-jb-mode="builtin">内置通用放行</button>
+        <span class="jb-status" id="drmJbStatus">当前：关</span>
+      </div>
+    </details>
+    <div class="drm-progress"><div class="drm-progress-bar" id="drmProgressBar"></div></div>
+    <div class="nj-tip-bar cabin-tip" data-tip-key="sky_tip_cabin_v1"><span>📖 <b>定稿舱速懂：</b>①<b>双视图互通</b>：「表单」改字段，「📄 查看/编辑 AI 原文」直改全文并一键回填；②<b>局部精修与锁定</b>：底栏写一句即可单修某一段，点 🔒 锁定防覆盖且支持回退；③<b>随时强停或直启</b>：等待过久可点「🛑 强制中止/解锁」，想直接开演随时点「⚡ 跳过定稿直启」。</span><button type="button" class="btn sm nj-tip-close">知道了</button></div>
+    <div class="drm-banner" id="drmBanner"><span id="drmBannerText">就绪（手动留白态）：可先查阅或编辑下方页签，点击顶部三联按钮按需「仅生成世界观」「仅生成主角与技能」或「全部生成」，也可直接前往第 4 步总览启程。</span><span id="drmBannerMeta" style="font-size:11.5px;opacity:.85">世界观：未生成 ｜ 主角技能：未生成</span></div>
+    <div class="drm-health-bar hidden" id="drmHealthBar"></div>
+    <div class="drm-confirm-bar hidden" id="drmRewriteConfirm">
+      <span id="drmRewriteConfirmText">⚠️ 即将重写对应区块并覆盖未锁定内容（已锁项保留，支持回退上一版）。</span>
+      <div class="cabin-dirty-actions">
+        <button type="button" class="btn sm primary" id="drmBtnConfirmRewrite">✅ 确认重写</button>
+        <button type="button" class="btn sm" id="drmBtnCancelRewrite">取消</button>
+      </div>
+    </div>
+    <div class="drm-slow-bar hidden" id="drmSlowBar">
+      <span>⏳ 模型响应较慢，后台仍在继续等待…</span>
+      <div class="cabin-dirty-actions">
+        <button type="button" class="btn sm drm-btn-warn" data-drm-action="abort-unlock">🛑 强制中止/解锁</button>
+        <button type="button" class="btn sm" data-drm-action="skip">⚡ 跳过定稿·带当前设定直接开演</button>
+        <button type="button" class="btn sm" data-drm-action="copy-diag">📋 复制简明报错</button>
+      </div>
+    </div>
+    <div class="drm-telem-row" id="drmTelemRow">
+      <div class="cabin-telem hidden" id="drmTelemBar"></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+        <button type="button" class="btn sm" id="drmBtnSaveVault" title="将当前世界与主角存入本地角色档案库（最多 10 槽，免导文件）">💾 存档案库</button>
+        <button type="button" class="btn sm" id="drmBtnOpenVault" title="打开本地角色档案库，一键切换或带走角色">🗂️ 档案库</button>
+        <button type="button" class="btn sm" id="drmBtnExportPreset" title="导出当前世界观、主角契约与随身武装为 JSON 预设包（自动下载并复制）">📤 导出预设包</button>
+        <button type="button" class="btn sm" id="drmBtnExportHeroOnly" title="仅导出当前主角契约、招式与武装，换新世界可直接带走">🎭 单导角色</button>
+        <button type="button" class="btn sm" id="drmBtnImportPreset" title="从本地 .json 文件导入世界观+主角预设包">📥 导入文件</button>
+        <button type="button" class="btn sm" id="drmBtnPastePreset" title="从剪贴板或粘贴文本直接导入 JSON 预设包（手机端推荐）">📋 粘贴预设</button>
+        <input type="file" id="drmPresetFileInput" accept=".json,application/json" style="display:none">
+        <button type="button" class="btn sm" id="drmBtnRawEditor" title="直接阅读、复制或编辑 AI 返回的完整原文（即使 JSON 未闭合也不丢字）">📄 查看/编辑 AI 原文</button>
+      </div>
+    </div>
+    <div class="drm-raw-panel hidden" id="drmRawEditorPanel">
+      <div class="drm-raw-panel-hd">
+        <div class="drm-raw-tabs" id="drmRawTabs">
+          <button type="button" class="drm-raw-tab active" data-raw-tab="world">🌐 世界观原文</button>
+          <button type="button" class="drm-raw-tab" data-raw-tab="hero">🎭 人设与技能原文</button>
+          <button type="button" class="drm-raw-tab" data-raw-tab="patch">✨ 精修原文</button>
+        </div>
+        <button type="button" class="btn sm" id="drmBtnRawClose">收起</button>
+      </div>
+      <textarea class="drm-raw-editor" id="drmRawEditorText" placeholder="尚未产生该通道的 AI 原文；你也可以直接在此粘贴设定原文后点击「重新解析回填表单」或「保存原文直写蓝灯」。"></textarea>
+      <div class="drm-raw-actions">
+        <button type="button" class="btn sm" id="drmBtnRawCopy">📋 复制原文</button>
+        <button type="button" class="btn sm" id="drmBtnRawReparse">🔄 重新解析回填表单</button>
+        <button type="button" class="btn sm primary" id="drmBtnRawSave">💾 保存原文直写蓝灯</button>
+      </div>
+    </div>
+    <details class="cabin-raw-details hidden" id="drmRawDetails">
+      <summary>🔍 查看原始 AI 返回与通道诊断（排查解析异常时展开）</summary>
+      <pre class="cabin-raw-pre" id="drmRawPre"></pre>
+    </details>
+    <div class="cabin-dirty hidden" id="drmDirtyBanner">
+      <span>⚠️ 检测到你在前序步骤修改了世界或主角设定，当前缓存草案可能与新设定不同步。</span>
+      <div class="cabin-dirty-actions">
+        <button type="button" class="btn sm primary" id="drmBtnDirtyRegen">🔄 按新设定重绘未锁区块</button>
+        <button type="button" class="btn sm" id="drmBtnDirtyClear">🗑️ 清空草案重来</button>
+      </div>
+    </div>
+    <div class="drm-view-bar" id="drmViewBar">
+      <div class="drm-view-tabs">
+        <button type="button" class="drm-view-btn" data-drm-view="md">📄 原文视图</button>
+        <button type="button" class="drm-view-btn active" data-drm-view="form">🧩 表单与战盘视图</button>
+      </div>
+      <div class="drm-view-actions" id="drmMdViewActions">
+        <button type="button" class="btn sm" id="drmBtnMdQuickEdit">✏️ 随手改字</button>
+      </div>
+    </div>
+    <div class="drm-md-wrap hidden" id="drmMdStreamWrap">
+      <div class="drm-md-doc-tabs" id="drmMdDocTabs">
+        <button type="button" class="drm-raw-tab active" data-md-doc="world">🌐 世界总纲原文</button>
+        <button type="button" class="drm-raw-tab" data-md-doc="hero">🎭 主角与战盘原文</button>
+      </div>
+      <div class="drm-md-sec-pills" id="drmMdSecPills"></div>
+      <div class="drm-md-stream-box" id="drmMdStreamBox">
+        <div class="drm-md-sections" id="drmMdSections"></div>
+      </div>
+      <button type="button" class="drm-md-jump-btn hidden" id="drmMdJumpBtn">↓ 回到最新生成处</button>
+      <div class="drm-md-inline-edit hidden" id="drmMdQuickEditWrap">
+        <textarea id="drmMdQuickEditText" placeholder="可直接在此修改半结构化 Markdown 原文，保存后将无损同步回填表单与交互战盘。"></textarea>
+        <div class="drm-raw-actions">
+          <button type="button" class="btn sm" id="drmBtnMdQuickCancel">取消</button>
+          <button type="button" class="btn sm primary" id="drmBtnMdQuickSave">💾 保存并同步表单与战盘</button>
+        </div>
+      </div>
+    </div>
+    <div class="drm-tabs" id="drmTabs"></div>
+    <div class="drm-body" id="drmBody"></div>
+    <div class="cabin-pills" id="drmQuickPills"></div>
+    <div class="drm-rev-bar" id="drmRevBar">
+      <textarea class="drm-textarea" id="drmFeedbackInput" placeholder="输入局部精修意见（例如：把第二招改成反制位移技、强化核心资源的代价感、保留已锁定项）…"></textarea>
+      <div class="drm-rev-actions">
+        <button type="button" class="btn sm" id="drmBtnPatchWorld" title="仅精修世界观与开局钩子，自动锁定保护人设/技能/武装">🌐 修世界观</button>
+        <button type="button" class="btn sm" id="drmBtnPatchHero" title="仅精修主角人设/特质/招式/武装，自动锁定保护世界观与钩子">🎭 修人设</button>
+        <button type="button" class="btn primary" id="drmBtnPatchAll" title="全局联动精修未锁定区块，已锁项保持原样">✨ 全修</button>
+      </div>
+    </div>
+    <div class="drm-foot-hint hidden" id="drmFootHint"></div>
+    <div class="drm-foot" id="drmFoot">
+      <div class="drm-foot-left">
+        <button type="button" class="btn" id="drmBtnTrial">⚔️ 试打一局 · 实测手感</button>
+        <button type="button" class="btn sm" id="drmBtnUndo" disabled title="暂无可回退的历史版本（生成、精修、增删或首次编辑后可用）">↶ 回退上一版</button>
+        <button type="button" class="btn sm" id="drmBtnSkip">⚡ 跳过定稿直启</button>
+      </div>
+      <div class="drm-foot-right" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+        <button type="button" class="btn seal" id="drmBtnNextOverview">下一步：总览与启程 →</button>
+        <button type="button" class="btn seal hidden" id="drmBtnCommit">✅ 确认定稿 · 开启第一幕</button>
+      </div>
+    </div>
+    <div class="receipt hidden" id="cabinReceipt" style="margin:0 14px 14px">
+      <b>已定稿写入开局档案并发送首轮开演指令</b>
+      <div class="entry-guide-box"><b>进游戏后常用入口速查</b>：状态栏点「大本营」（查角色、换头像、看独立周历）｜右侧「诺亚悬浮坞」磁吸抽屉一键展开 <b>📱 随身小手机</b>（私信/商城/热点）、<b>☀ 战斗引擎</b>（右上 <b>❓</b> 看指南 · <b>✨ 拼好效</b> 改特效）、<b>🎭 诺亚剧院</b>（全屏沉浸正文）与 <b>♪ 留声机</b>（场景氛围音乐）。</div>
+      <pre id="cabinPromptPreview"></pre>
+    </div>
+  </section>
+</div>
+<div class="modal hidden" id="presetIoModal">
+  <div class="modal-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <b style="font-family:var(--serif);font-size:15px" id="presetIoTitle">开局预设导入 / 导出</b>
+      <button type="button" class="btn sm" id="btnPresetIoClose">关闭</button>
+    </div>
+    <p class="sec-note" id="presetIoHint" style="margin:0 0 8px"></p>
+    <textarea class="inp" id="gPresetIoText" rows="8" style="width:100%;font-family:monospace;font-size:11.5px;resize:vertical" placeholder="在此粘贴导出的 JSON 预设内容，或点击下方选择 .json 文件"></textarea>
+    <input type="file" id="gPresetFileInput" accept=".json,application/json" style="display:none">
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;justify-content:flex-end">
+      <button type="button" class="btn sm hidden" id="btnPresetDownload">下载 .json 文件</button>
+      <button type="button" class="btn sm hidden" id="btnPresetCopy">一键复制 JSON</button>
+      <button type="button" class="btn sm hidden" id="btnPresetPickFile">选择 .json 文件</button>
+      <button type="button" class="btn primary sm hidden" id="btnPresetApplyImport">确认导入并还原</button>
+    </div>
+    <div class="sec-note" id="presetIoMsg" style="margin-top:6px;color:var(--acc)"></div>
+  </div>
+</div>
+<div class="modal hidden" id="buildShareModal">
+  <div class="modal-box" style="max-width:600px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <b style="font-family:var(--serif);font-size:15px">🔗 流派代码分享与靶场直试</b>
+      <button type="button" class="btn sm" id="btnBuildShareClose">关闭</button>
+    </div>
+    <div class="bshare-tabs">
+      <button type="button" class="bshare-tab active" id="tabBuildExport" data-bsmode="export">📤 生成流派码</button>
+      <button type="button" class="bshare-tab" id="tabBuildImport" data-bsmode="import">📥 导入流派码</button>
+    </div>
+    <div id="paneBuildExport">
+      <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap">
+        <label class="lbl" for="gBuildTitle" style="margin:0;white-space:nowrap">流派名称</label>
+        <input type="text" class="inp" id="gBuildTitle" placeholder="如：水之呼吸·全十型 / 冰伞反击流" style="flex:1 1 140px;min-width:0">
+      </div>
+      <label class="hidden" id="gBuildBundleFxWrap" style="display:flex;align-items:center;gap:6px;font-size:12px;margin:4px 0 6px;cursor:pointer">
+        <input type="checkbox" id="gBuildBundleFx" checked>
+        <span id="gBuildBundleFxLabel">同时打包匹配的拼好效自定义配方</span>
+      </label>
+      <div class="bshare-badges" id="gBuildExportBadges"></div>
+      <textarea class="inp" id="gBuildExportCode" rows="4" readonly style="width:100%;font-family:monospace;font-size:11.5px;resize:vertical;word-break:break-all"></textarea>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;justify-content:flex-end">
+        <button type="button" class="btn sm" id="btnBuildExportTrial">⚔ 立刻进靶场试打</button>
+        <button type="button" class="btn primary sm" id="btnBuildCopyCode">📋 一键复制流派码</button>
+      </div>
+    </div>
+    <div id="paneBuildImport" class="hidden">
+      <p class="sec-note" style="margin:0 0 6px">粘贴 <code>NJBUILD1:...</code> 流派码（可直接粘贴整段群聊消息，系统会自动提取代码并预览内容）。</p>
+      <textarea class="inp" id="gBuildImportText" rows="4" style="width:100%;font-family:monospace;font-size:11.5px;resize:vertical" placeholder="在此粘贴 NJBUILD1:... 流派码"></textarea>
+      <div class="bshare-preview hidden" id="gBuildImportPreview"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;justify-content:flex-end">
+        <button type="button" class="btn sm" id="btnBuildApplyOnly" disabled>✅ 导入到当前表单</button>
+        <button type="button" class="btn primary sm" id="btnBuildApplyTrial" disabled>⚔ 导入并立刻进靶场试打</button>
+      </div>
+    </div>
+    <div class="sec-note" id="buildShareMsg" style="margin-top:6px;color:var(--acc)"></div>
+  </div>
+</div>
+<div class="modal hidden" id="vaultModal">
+  <div class="modal-box" style="max-width:660px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+      <b style="font-family:var(--serif);font-size:15px">🗂️ 我的本地角色档案库（最多 10 槽）</b>
+      <button type="button" class="btn sm" id="btnVaultClose">关闭</button>
+    </div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:6px">存在本机浏览器中，换新世界可一键「带走角色」或「完整载入」，手机端无需倒腾 JSON 文件。</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">
+      <button type="button" class="btn sm primary" id="btnVaultSaveNow">💾 把当前表单/定稿存入新槽位</button>
+      <span class="sec-note" id="vaultMsg" style="align-self:center"></span>
+    </div>
+    <div class="vault-list" id="vaultList"></div>
+  </div>
+</div>
+<div class="modal hidden" id="helpModal">
+  <div class="modal-box" style="max-width:760px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+      <b style="font-family:var(--serif);font-size:15px">📖 30秒上手 · 开局与战盘速查</b>
+      <button type="button" class="btn sm" id="btnHelpClose">关闭</button>
+    </div>
+    <div class="help-tabs" id="helpModalTabs">
+      <button type="button" class="help-tab active" data-help-tab="start">📖 开局怎么填</button>
+      <button type="button" class="help-tab" data-help-tab="battle">⚔ 30秒看懂战盘</button>
+      <button type="button" class="help-tab" data-help-tab="mech">🧩 机制怎么玩</button>
+      <button type="button" class="help-tab" data-help-tab="entries">🧭 进游戏去哪找</button>
+    </div>
+    <div class="help-pane" id="helpPaneStart">
+    <div style="font-size:12px;color:var(--muted);margin-bottom:8px;padding:6px 9px;border:1px dashed var(--line);border-radius:6px;background:var(--paper2)">
+      <b>三步开演：</b>① 挑一条开局轨道 → ② 填好主角名字（其余均可留空交 AI 补全）→ ③ 点启程或先去定稿舱试打。
+    </div>
+    <div class="help-card-grid">
+      <div class="help-card">
+        <div class="help-card-hd">① 开局轨道怎么选</div>
+        <ul>
+          <li><b>⚡ 30秒极速开局</b>：选出发地＋填名字，立刻开演。</li>
+          <li><b>🎛️ 进阶自定义</b>：逐步细调血脉、属性、招式与随身武装。</li>
+          <li><b>🌌 自定义大区</b>：自建原创/同人世界，只填<b>世界观名与主角名</b>即可下一步，其余留空交 AI 补全。</li>
+        </ul>
+      </div>
+      <div class="help-card">
+        <div class="help-card-hd">② 独立世界与自由留空</div>
+        <ul>
+          <li><b>独立世界开启（默认）</b>：纯独立舞台，不串入原版角色与地名。</li>
+          <li><b>独立世界关闭</b>：接入原版大世界，可自由跨区往来。</li>
+          <li><b>放心留空</b>：血脉、招式、特质与武装都不强塞占位，留空即由 AI 按人设自然谱写。</li>
+        </ul>
+      </div>
+      <div class="help-card">
+        <div class="help-card-hd">③ 自定义招式、子技能组与特效</div>
+        <ul>
+          <li><b>🧩 机制检索 + 白话预览</b>：点开招式/特质抽屉，直接输关键词搜索上百种机制词条，并实时生成中文白话摘要预览。</li>
+          <li><b>🎡 子技能组（一槽多招）</b>：招式多（如呼吸法多型、多形态切换）时，点「转为子技能组」即可在一格内增删多招，战盘轮盘切换释放。</li>
+          <li><b>✨ 特效绑定与流派码</b>：招式与子招式都能直选特效，配好后可生成「流派码」分享或点「⚔ 靶场直试」零等待试打。</li>
+        </ul>
+      </div>
+      <div class="help-card">
+        <div class="help-card-hd">④ 定稿舱常用操作</div>
+        <ul>
+          <li><b>双视图互通</b>：表单改单字段，切「📄 查看/编辑 AI 原文」改全文并一键回填。</li>
+          <li><b>局部精修＋锁定</b>：底栏写一句可单修世界观或人设，点 🔒 锁定防覆盖，支持随时回退。</li>
+          <li><b>随时强停或跳过</b>：等待过久点「🛑 强制中止/解锁」不丢进度；不想等预生成可点「⚡ 跳过定稿直启」。</li>
+        </ul>
+      </div>
+    </div>
+    </div>
+    <div class="help-pane hidden" id="helpPaneBattle">
+      <div class="help-reassure">
+        <b>💡 一句定心丸：</b>所有伤害、距离、概率、破防与地形反应都由战盘<b>全自动结算</b>。你完全不用背公式，实战只需 <b>点下方选招 → 点亮着的敌人 → 点「确认施放」</b>。
+      </div>
+      <div class="help-card" style="margin-bottom:8px">
+        <div class="help-card-hd">① 一条战轨看懂距离与地形（以 9 格为例）</div>
+        <div class="help-track-demo" aria-label="9格战轨示意图">
+          <div class="help-cell">格0<br>边缘</div>
+          <div class="help-cell ally">格1<br>我方</div>
+          <div class="help-cell range">格2<br>射程内</div>
+          <div class="help-cell tile">格3<br>⛰高台</div>
+          <div class="help-cell tile">格4<br>🌊积水</div>
+          <div class="help-cell enemy">格5<br>敌方</div>
+          <div class="help-cell tile">格6<br>🛢油污</div>
+          <div class="help-cell">格7<br>后排</div>
+          <div class="help-cell">格8<br>撞墙</div>
+        </div>
+        <div style="font-size:11.5px;color:var(--muted)">够不着就点<b>「微步」</b>挪一格；把敌人<b>击退撞墙</b>会吃追加撞击伤；站<b>高台</b>加射程与命中；在<b>积水/油污</b>上放雷或火会自动触发导电与燃烧反应。</div>
+      </div>
+      <div class="help-battle-grid">
+        <div class="help-card">
+          <div class="help-card-hd">② 只看三个核心数值条</div>
+          <ul>
+            <li><b>❤️ HP + 护盾</b>：血条与吸收盾；护盾先替你扛伤。</li>
+            <li><b>🛡 架势点</b>：打空＝<b>破防</b>，强行打断敌方蓄力大招，额外送 <b>+1 AP</b> 追击并让敌人吃高额增伤。</li>
+            <li><b>⚡ AP 与谐能（蓝条）</b>：顶部行动轴亮谁谁出手；<b>AP</b> 管本回合能动几次，<b>谐能</b>靠 0 费招攒满再放高费终曲。</li>
+          </ul>
+        </div>
+        <div class="help-card">
+          <div class="help-card-hd">③ 三个招牌爽点</div>
+          <ul>
+            <li><b>🎡 子技能轮盘</b>：一格里藏多招，点开轮盘即可自由切换变招。</li>
+            <li><b>✦ 专属资源与机制胶囊</b>：血条下方常驻显示专属豆子、狂怒槽与延时炸弹，开局自动补给。</li>
+            <li><b>🎼 零门槛合奏与切磋</b>：随时与在场队友发动合体技；顶栏可随时切<b>死斗/切磋</b>，定稿舱靶场可一键把木偶压残 25% 测斩杀。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="help-pane hidden" id="helpPaneEntries">
+      <div class="help-reassure">
+        <b>🗺️ 一眼分清四大面板：</b>进游戏后不用死记功能在哪，遇到任何操作按下面四个入口找就行：
+      </div>
+      <div class="help-card-grid">
+        <div class="help-card">
+          <div class="help-card-hd">📊 楼层状态栏（正文每楼下方）</div>
+          <ul>
+            <li><b>① 概览 / ② 在场</b>：看主角血量状态、同场角色情绪与好感。</li>
+            <li><b>③ 行动</b>：点招式或指令自动填入聊天输入框，可再补充描写后发送。</li>
+            <li><b>顶栏控制</b>：点顶栏空白可折叠面板，随时查看状态与行动。</li>
+          </ul>
+        </div>
+        <div class="help-card">
+          <div class="help-card-hd">🏛️ 调律大本营（状态栏 ④ 大本营）</div>
+          <ul>
+            <li><b>即时存档</b>：编队换人、换主角头像、吃药锻造与特质升格，改动即时生效。</li>
+            <li><b>长线视图</b>：整页查看「📅 本周周历」、图鉴回忆与「📌 记忆透视」。</li>
+            <li><b>卡死救场</b>：切到「🧭 星图与脉搏」可一键重置或修复异常状态。</li>
+          </ul>
+        </div>
+        <div class="help-card">
+          <div class="help-card-hd">📱 随身小手机（右侧悬浮坞）</div>
+          <ul>
+            <li><b>日常社交</b>：给同伴发私信、刷各地热搜活化与附近人物动态。</li>
+            <li><b>网购补给</b>：随时在商城购买消耗品与特色道具。</li>
+            <li><b>底栏精简</b>：设置内支持一键切换「极简新手（4核心）/ 全能终端」。</li>
+          </ul>
+        </div>
+        <div class="help-card">
+          <div class="help-card-hd">☀ 战斗引擎与 ✨ 拼好效（右侧悬浮坞）</div>
+          <ul>
+            <li><b>战前选人</b>：触发战斗自动弹出遭遇卡，勾选队友与敌方阵容开打。</li>
+            <li><b>战盘指南</b>：进战盘点右上角 <b>❓</b> 随时查看 7 页图解教程（含机制速懂）。</li>
+            <li><b>✨ 拼好效</b>：在战斗引擎、大本营或战后高光点开，给招式换模板配色并在靶场试播。</li>
+            <li><b>🎭 剧院 &amp; ♪ 留声机</b>：同收纳在右侧悬浮坞抽屉内，可切全屏剧院阅读或播停场景配乐。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="help-pane hidden" id="helpPaneMech">
+      <div class="help-reassure">
+        <b>💡 一句定心丸：</b>所有战斗与特质机制都<b>不用手写代码</b>！点开<b>「🧩 机制速选 / 机制板块」</b>，输入关键词搜词条，点胶囊就会自动拼入契约并实时生成<b>中文白话预览</b>；拿不准也可直接留空交给 AI 自动补全。
+      </div>
+      <div class="help-card-grid">
+        <div class="help-card">
+          <div class="help-card-hd">① 关键词速搜与白话校验</div>
+          <ul>
+            <li><b>直接搜中文</b>：在抽屉搜索框输入<code>破盾 / 连击 / 护盾 / 领域 / 回能</code>即可秒筛词条。</li>
+            <li><b>点胶囊自动拼</b>：每点一个词条自动追加进契约，下方实时翻译成白话，确认无误再启程。</li>
+            <li><b>放心留空</b>：不填任何机制词条也不影响开局，AI 会按人设自动谱写适配机制。</li>
+          </ul>
+        </div>
+        <div class="help-card">
+          <div class="help-card-hd">② 五大常用机制流派</div>
+          <ul>
+            <li><b>输出爆发</b>：连击、暴击爆伤、穿透无视防御、残血斩杀。</li>
+            <li><b>生存反制</b>：护盾吸收、闪避反击、受击反伤、濒死锁血。</li>
+            <li><b>控场削势</b>：破势打断、眩晕封动、<b>禁疗</b>与<b>封被动</b>（专治回血首领）。</li>
+            <li><b>资源与场域</b>：0费回能、扣敌能量、展开<b>领域</b>、召唤分身或虫洞换位。</li>
+          </ul>
+        </div>
+        <div class="help-card">
+          <div class="help-card-hd">③ 特质触发时机 &amp; 子技能组</div>
+          <ul>
+            <li><b>特质先选时机</b>：支持「开局 / 出手时 / 挨打后 / 破防时」等 21 种触发时机，再点词条拼入【战】契约。</li>
+            <li><b>子技能组（一槽多招）</b>：呼吸法多型或多形态切换，点「🎡 转为子技能组」即可一格装多招。</li>
+            <li><b>专属资源自动算</b>：豆子层数、狂怒槽与延时炸弹进战后自动在血条下方亮起。</li>
+          </ul>
+        </div>
+        <div class="help-card">
+          <div class="help-card-hd">④ 怎么测手感和防写歪</div>
+          <ul>
+            <li><b>⚔ 靶场直试</b>：进定稿舱点「靶场直试」，可一键把木偶压残 25% 实测斩杀、破防与子技能切换。</li>
+            <li><b>流派码复用</b>：配顺手的招式与机制组合可一键生成「流派码」保存或分享。</li>
+            <li><b>战后升格铭刻</b>：进游戏后还能在大本营用「升格」给老招烙印扩域/减负/去限/融技/权能。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;font-size:12px;line-height:1.6;color:var(--muted);padding-top:8px;border-top:1px solid var(--line-soft)">
+      <span><b>进游戏后常用入口：</b>状态栏点「大本营」（换头像/查角色/看周历）｜右侧「诺亚悬浮坞」抽屉直达 <b>📱 小手机</b> / <b>☀ 战斗引擎</b>（<b>❓</b> 指南 · <b>✨ 拼好效</b>）/ <b>🎭 剧院</b> / <b>♪ 留声机</b>。</span>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button type="button" class="btn sm primary" id="btnHelpGoQuick">⚡ 去极速开局</button>
+        <button type="button" class="btn sm" id="btnHelpGoFree">🌌 去自定义大区</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var root = document.getElementById('skyShell') || document.body;
+  var timer = 0, slowTimer = 0, elapsed = 0, mounted = false, step = 50, maxWait = 6000, slowStep = 1000;
+  function stopTimers() {
+    if (timer) { clearInterval(timer); timer = 0; }
+    if (slowTimer) { clearInterval(slowTimer); slowTimer = 0; }
+  }
+  function findHosts() {
+    var list = [];
+    function pushWin(w) { if (w && list.indexOf(w) < 0) list.push(w); }
+    try { if (window.top) pushWin(window.top); } catch (e) {}
+    var cur = window, hop = 0;
+    while (cur && hop < 8) {
+      pushWin(cur);
+      var nxt = null;
+      try { nxt = cur.parent; } catch (e) { break; }
+      if (!nxt || nxt === cur) break;
+      cur = nxt;
+      hop += 1;
+    }
+    return list;
+  }
+  function removeFallback() {
+    var box = document.getElementById('skyCoreFallback');
+    if (box && box.parentNode) box.parentNode.removeChild(box);
+  }
+  function showFallback(reason) {
+    var msgHtml = '<b>⚠ 开局调律舱核心引擎未就绪</b><div style="margin:6px 0">请确认已启用脚本「<b>开局调律舱 · 核心引擎</b>」后点击重试。' + (reason ? (' <small>(' + String(reason).replace(/</g, '&lt;') + ')</small>') : '') + '</div><button type="button" id="skyCoreRetryBtn" style="padding:5px 12px;border:1px solid #b45309;background:#f59e0b;color:#fff;border-radius:6px;cursor:pointer;">重试挂载</button>';
+    var box = document.getElementById('skyCoreFallback');
+    if (!box) {
+      box = document.createElement('div'); box.id = 'skyCoreFallback';
+      box.style.cssText = 'margin:16px;padding:14px 16px;border:1px solid #d97706;background:#fffbeb;color:#78350f;border-radius:10px;font:13px/1.6 system-ui,sans-serif;';
+      if (root) root.insertBefore(box, root.firstChild);
+    }
+    box.innerHTML = msgHtml;
+    var btn = document.getElementById('skyCoreRetryBtn');
+    if (btn) btn.onclick = function () { removeFallback(); elapsed = 0; startWait(); };
+  }
+  function tryMount() {
+    if (mounted) return true;
+    var hs = findHosts(), foundCore = null, foundHost = null;
+    for (var i = 0; i < hs.length; i++) {
+      try {
+        var c = hs[i] && hs[i].NoahOpeningCore;
+        if (c && typeof c.mount === 'function') { foundCore = c; foundHost = hs[i]; break; }
+      } catch (e) {}
+    }
+    if (!foundCore) return false;
+    mounted = true;
+    stopTimers();
+    try {
+      var r = foundCore.mount(root, { doc: document, win: window, hostWin: foundHost });
+      if (r && r.ok === false) {
+        mounted = false;
+        showFallback(r.reason || 'mount 返回失败');
+        return false;
+      }
+      removeFallback();
+      return true;
+    } catch (mountErr) {
+      mounted = false;
+      showFallback(mountErr && mountErr.message ? mountErr.message : String(mountErr || 'mount 异常'));
+      return false;
+    }
+  }
+  function startSlowPoll() {
+    if (mounted || slowTimer) return;
+    slowTimer = setInterval(function () { if (tryMount()) stopTimers(); }, slowStep);
+  }
+  function startWait() {
+    if (tryMount()) return;
+    stopTimers();
+    timer = setInterval(function () {
+      elapsed += step;
+      if (!tryMount() && elapsed >= maxWait) {
+        clearInterval(timer); timer = 0;
+        showFallback("等待核心脚本超时 6s");
+        startSlowPoll();
+      }
+    }, step);
+  }
+  var hs = findHosts(); for (var j = 0; j < hs.length; j++) { try { hs[j].addEventListener('noah:opening-core-ready', tryMount); } catch (e) {} }
+  startWait();
+})();
+</script>
+</body>
+```
