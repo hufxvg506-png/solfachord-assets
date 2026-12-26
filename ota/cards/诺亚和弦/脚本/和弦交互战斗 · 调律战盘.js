@@ -4,46 +4,46 @@
 //   [contract  ] 01c_board_space.js           L   48 - L 2735 (2688 lines)
 //   [contract  ] 01d_chord_core.js            L 2737 - L 4441 (1705 lines)
 //   [contract  ] 01_contract.js               L 4443 - L 9237 (4795 lines)
-//   [runner    ] 02a_data_tables.js           L 9239 - L12625 (3387 lines)
-//   [runner    ] 02b_unit_factory.js          L12627 - L17300 (4674 lines)
-//   [runner    ] 03_runner_probes.js          L17302 - L19994 (2693 lines)
-//   [runner    ] 04_runner_combat.js          L19996 - L24201 (4206 lines)
-//   [runner    ] 04b_fantasy_actions.js       L24203 - L25192 (990 lines)
-//   [runner    ] 04c_stage_systems.js         L25194 - L27014 (1821 lines)
-//   [runner    ] 04d_foundations.js           L27016 - L31177 (4162 lines)
-//   [runner    ] 04e_fantasy_pillars.js       L31179 - L31837 (659 lines)
-//   [runner    ] 04f_flavor_builds.js         L31839 - L33027 (1189 lines)
-//   [runner    ] 04g_ascension_chassis.js     L33029 - L34479 (1451 lines)
-//   [runner    ] 05_runner_ai.js              L34481 - L38106 (3626 lines)
-//   [runner    ] 06_runner_ops.js             L38108 - L43637 (5530 lines)
-//   [packs     ] bundledPacks(5)              L43639 - L43660 (22 lines)
-//   [uiAssets  ] 04h_cell_tiles_embedded.js   L43662 - L43738 (77 lines)
-//   [ui        ] 07a_ui_styles.js             L43740 - L49698 (5959 lines)
-//   [ui        ] 07b_ui_mvu_bridge.js         L49700 - L52961 (3262 lines)
-//   [ui        ] 07c_ui_render.js             L52963 - L65400 (12438 lines)
-//   [ui        ] 07d_ui_events.js             L65402 - L72907 (7506 lines)
-//   [ui        ] 07e_fx_canvas_core.js        L72909 - L76438 (3530 lines)
-//   [ui        ] 07f_fx_storyboards_a.js      L76440 - L77302 (863 lines)
-//   [ui        ] 07g_fx_storyboards_b.js      L77304 - L79074 (1771 lines)
-//   [ui        ] 07h_cell_webgl3d.js          L79076 - L81369 (2294 lines)
-//   [ui        ] 07i_board_fx_layer.js        L81371 - L90899 (9529 lines)
-//   [ui        ] 07j_board_fx_magic.js        L90901 - L92524 (1624 lines)
-//   [ui        ] 07k_board_fx_status.js       L92526 - L94190 (1665 lines)
-//   [ui        ] 07l_board_fx_cinema_canon.js L94192 - L95428 (1237 lines)
-//   [ui        ] 07m_board_fx_iconic_uni.js   L95430 - L97184 (1755 lines)
-//   [ui        ] 07n_board_fx_eastern_s.js    L97186 - L98869 (1684 lines)
-//   [ui        ] 07o_board_fx_uni_ult_a.js    L98871 - L100274 (1404 lines)
-//   [ui        ] 07p_board_fx_uni_ult_b.js    L100276 - L101620 (1345 lines)
-//   [ui        ] 07q_board_fx_eastern_s2.js   L101622 - L103056 (1435 lines)
-//   [ui        ] 07r_board_fx_uni_skills.js   L103058 - L104480 (1423 lines)
-//   [ui        ] 07s_board_fx_eastern_skills.js L104482 - L105900 (1419 lines)
-//   [ui        ] 07t_board_fx_magic_skills.js L105902 - L106909 (1008 lines)
-//   [ui        ] 07v_board_fx_anime_presets.js L106911 - L108676 (1766 lines)
-//   [ui        ] 07x_board_fx_trans_am.js     L108678 - L110055 (1378 lines)
-//   [ui        ] 07y_board_fx_sanhong_tactics.js L110057 - L111317 (1261 lines)
-//   [ui        ] 07z_board_fx_sanhong_arsenal.js L111319 - L113147 (1829 lines)
-//   [ui        ] 07w_board_fx_extra_atoms.js  L113149 - L118538 (5390 lines)
-//   [ui        ] 07u_board_fx_composer.js     L118540 - L125102 (6563 lines)
+//   [runner    ] 02a_data_tables.js           L 9239 - L12626 (3388 lines)
+//   [runner    ] 02b_unit_factory.js          L12628 - L17301 (4674 lines)
+//   [runner    ] 03_runner_probes.js          L17303 - L19995 (2693 lines)
+//   [runner    ] 04_runner_combat.js          L19997 - L24202 (4206 lines)
+//   [runner    ] 04b_fantasy_actions.js       L24204 - L25193 (990 lines)
+//   [runner    ] 04c_stage_systems.js         L25195 - L27015 (1821 lines)
+//   [runner    ] 04d_foundations.js           L27017 - L31183 (4167 lines)
+//   [runner    ] 04e_fantasy_pillars.js       L31185 - L31843 (659 lines)
+//   [runner    ] 04f_flavor_builds.js         L31845 - L33033 (1189 lines)
+//   [runner    ] 04g_ascension_chassis.js     L33035 - L34485 (1451 lines)
+//   [runner    ] 05_runner_ai.js              L34487 - L38112 (3626 lines)
+//   [runner    ] 06_runner_ops.js             L38114 - L43647 (5534 lines)
+//   [packs     ] bundledPacks(5)              L43649 - L43670 (22 lines)
+//   [uiAssets  ] 04h_cell_tiles_embedded.js   L43672 - L43748 (77 lines)
+//   [ui        ] 07a_ui_styles.js             L43750 - L49708 (5959 lines)
+//   [ui        ] 07b_ui_mvu_bridge.js         L49710 - L52971 (3262 lines)
+//   [ui        ] 07c_ui_render.js             L52973 - L65388 (12416 lines)
+//   [ui        ] 07d_ui_events.js             L65390 - L72911 (7522 lines)
+//   [ui        ] 07e_fx_canvas_core.js        L72913 - L76442 (3530 lines)
+//   [ui        ] 07f_fx_storyboards_a.js      L76444 - L77306 (863 lines)
+//   [ui        ] 07g_fx_storyboards_b.js      L77308 - L79078 (1771 lines)
+//   [ui        ] 07h_cell_webgl3d.js          L79080 - L81373 (2294 lines)
+//   [ui        ] 07i_board_fx_layer.js        L81375 - L90903 (9529 lines)
+//   [ui        ] 07j_board_fx_magic.js        L90905 - L92528 (1624 lines)
+//   [ui        ] 07k_board_fx_status.js       L92530 - L94194 (1665 lines)
+//   [ui        ] 07l_board_fx_cinema_canon.js L94196 - L95432 (1237 lines)
+//   [ui        ] 07m_board_fx_iconic_uni.js   L95434 - L97188 (1755 lines)
+//   [ui        ] 07n_board_fx_eastern_s.js    L97190 - L98873 (1684 lines)
+//   [ui        ] 07o_board_fx_uni_ult_a.js    L98875 - L100278 (1404 lines)
+//   [ui        ] 07p_board_fx_uni_ult_b.js    L100280 - L101624 (1345 lines)
+//   [ui        ] 07q_board_fx_eastern_s2.js   L101626 - L103060 (1435 lines)
+//   [ui        ] 07r_board_fx_uni_skills.js   L103062 - L104484 (1423 lines)
+//   [ui        ] 07s_board_fx_eastern_skills.js L104486 - L105904 (1419 lines)
+//   [ui        ] 07t_board_fx_magic_skills.js L105906 - L106913 (1008 lines)
+//   [ui        ] 07v_board_fx_anime_presets.js L106915 - L108680 (1766 lines)
+//   [ui        ] 07x_board_fx_trans_am.js     L108682 - L110059 (1378 lines)
+//   [ui        ] 07y_board_fx_sanhong_tactics.js L110061 - L111321 (1261 lines)
+//   [ui        ] 07z_board_fx_sanhong_arsenal.js L111323 - L113151 (1829 lines)
+//   [ui        ] 07w_board_fx_extra_atoms.js  L113153 - L118542 (5390 lines)
+//   [ui        ] 07u_board_fx_composer.js     L118544 - L125106 (6563 lines)
 // ============================================================================
 // 《诺亚和弦》原生战斗引擎 · 模块①c：BoardSpace v2 纯几何空间内核 (01c_board_space.js)
 // 独立 UMD 模块（浏览器 / 酒馆助手 / Node.js 通用），零 DOM / 零业务数值依赖，可跨卡复用：
@@ -10240,9 +10240,9 @@
 
   function syncRogueRunSets(battle) {
     if (!battle) return [];
-    if (!battle.rogueRun || typeof battle.rogueRun !== 'object') battle.rogueRun = {};
-    const rr = battle.rogueRun;
-    if (Array.isArray(rr.boons)) {
+    const _isRogue = isRogueBattle(battle);
+    const rr = (_isRogue && battle.rogueRun && typeof battle.rogueRun === 'object') ? battle.rogueRun : null;
+    if (rr && Array.isArray(rr.boons)) {
       const seenB = new Set();
       rr.boons = rr.boons.filter(item => {
         if (!item) return false;
@@ -10252,7 +10252,7 @@
         return true;
       });
     }
-    if (Array.isArray(rr.relics)) {
+    if (rr && Array.isArray(rr.relics)) {
       const seenR = new Set();
       rr.relics = rr.relics.filter(item => {
         if (!item) return false;
@@ -10276,7 +10276,7 @@
     }
     const extraCounts = Object.create(null);
     const seenSrc = new Set();
-    const srcItems = [].concat(Array.isArray(rr.relics) ? rr.relics : [], Array.isArray(rr.boons) ? rr.boons : []);
+    const srcItems = [].concat(rr && Array.isArray(rr.relics) ? rr.relics : [], rr && Array.isArray(rr.boons) ? rr.boons : []);
     for (let i = 0; i < srcItems.length; i++) {
       const item = srcItems[i];
       if (!item) continue;
@@ -10310,7 +10310,8 @@
         fxTag: 'fx:synergy_' + setNm,
       });
     }
-    rr.sets = merged;
+    battle._activeRelicSets = merged;
+    if (_isRogue && rr) rr.sets = merged;
     return merged;
   }
 
@@ -15354,8 +15355,8 @@
     if (!battle._relicTriggerCounts || typeof battle._relicTriggerCounts !== 'object') battle._relicTriggerCounts = Object.create(null);
     if (!battle._relicStats || typeof battle._relicStats !== 'object') battle._relicStats = Object.create(null);
     if (!battle._activeSynergyKeys || typeof battle._activeSynergyKeys !== 'object') battle._activeSynergyKeys = Object.create(null);
-    if (!battle.rogueRun || typeof battle.rogueRun !== 'object') battle.rogueRun = {};
-    if (battle.teamRelics.length || battle.allies.some(a => a && Array.isArray(a.relics) && a.relics.length)) {
+    const _hasAnyRelic = battle.teamRelics.length > 0 || battle.allies.some(a => a && Array.isArray(a.relics) && a.relics.length > 0);
+    if (_hasAnyRelic) {
       battle.allies.forEach(a => {
         if (a && a.base && typeof recomputeUnitStats === 'function') {
           const prevMax = a.maxHp || 1;
@@ -15365,7 +15366,7 @@
         }
       });
     }
-    if (typeof syncRogueRunSets === 'function') syncRogueRunSets(battle);
+    if ((_isRogueInit || _hasAnyRelic) && typeof syncRogueRunSets === 'function') syncRogueRunSets(battle);
     // 真·断点续战：若 seed 携带进行中残局快照（由 MVU 战斗.状态==='进行中' 自动透传），精准还原回合、血量、护盾、格位与状态
     if (seed.resumeMode) {
       if (Number(seed.resumeTurn) > 1) battle.turn = Math.max(1, Number(seed.resumeTurn));
@@ -27853,8 +27854,13 @@
     if (Array.isArray(endedBattle.teamRelics)) {
       chain.teamRelics = _mergeRelicList([], endedBattle.teamRelics);
     }
-    if (endedBattle.rogueRun && Array.isArray(endedBattle.rogueRun.sets)) {
-      chain.teamRelicSets = endedBattle.rogueRun.sets.map(s => Object.assign({}, s));
+    const endedSets = Array.isArray(endedBattle._activeRelicSets)
+      ? endedBattle._activeRelicSets
+      : (Array.isArray(endedBattle.teamRelicSets)
+        ? endedBattle.teamRelicSets
+        : (endedBattle.rogueRun && Array.isArray(endedBattle.rogueRun.sets) ? endedBattle.rogueRun.sets : null));
+    if (Array.isArray(endedSets)) {
+      chain.teamRelicSets = endedSets.map(s => Object.assign({}, s));
     }
     chain.unitRelics = chain.unitRelics || {};
     chain.allyRelics = chain.unitRelics;
@@ -42681,9 +42687,13 @@ function _readAiCastGate(conds) { if (!conds || typeof conds !== 'object') retur
   function evaluateTeamRelicSets(battle, unit) {
     if (!battle) return [];
     const sets = getTeamRelicSets(battle, unit || null);
-    if (!battle.rogueRun || typeof battle.rogueRun !== 'object') battle.rogueRun = {};
-    // 修复：传入单人 unit 时不得用单人子集覆盖全局 battle.rogueRun.sets
-    battle.rogueRun.sets = unit ? getTeamRelicSets(battle, null) : sets;
+    // 统一写入 _activeRelicSets / teamRelicSets；普通战斗绝不补造 battle.rogueRun = {}
+    const globalSets = unit ? getTeamRelicSets(battle, null) : sets;
+    battle._activeRelicSets = globalSets;
+    battle.teamRelicSets = globalSets;
+    if (battle.rogueRun && typeof battle.rogueRun === 'object') {
+      battle.rogueRun.sets = globalSets;
+    }
     if (!battle._activeSynergyKeys || typeof battle._activeSynergyKeys !== 'object') {
       battle._activeSynergyKeys = Object.create(null);
     }
@@ -57383,7 +57393,7 @@ function _isNonEmptyStatObj(obj) {
           }
         }
       }
-      if (ui.battle && ui.battle.rogueRun && Runner && typeof Runner.syncRogueRunSets === 'function') {
+      if (ui.battle && ui.battle.rogueRun && ui.battle.rogueRun.active && Runner && typeof Runner.syncRogueRunSets === 'function') {
         try { Runner.syncRogueRunSets(ui.battle); } catch (e) {}
       }
     }
@@ -57788,6 +57798,7 @@ function _isNonEmptyStatObj(obj) {
     ui.enginePanelOpen = false;
     ui.rogueDrawerOpen = false;
     ui._startRogueFloor = null;
+    ui._applyRogueMutatorsToBattle = null;
     ui.inspectUnitId = '';
     ui.inspectAnchorRect = null;
     ui.detailUnitId = '';
@@ -58870,7 +58881,7 @@ function _isNonEmptyStatObj(obj) {
       if (b.stageBounty) intelItems.push(`✦ 演目·${b.stageBounty.title}${b.stageBounty.completed ? ' [已达成]' : '：' + b.stageBounty.desc}`);
       if (b.crowd && b.crowd.active) intelItems.push(`📣 围观喝彩 ${b.crowd.cheer}%${b.crowd.alarm > 0 ? ` · 警报 ${b.crowd.alarm}%` : ''}`);
       (b.sceneRules || []).forEach(sr => intelItems.push(`✦ 法则·${sr.name}${sr.permanent ? '' : `（余${sr.turns}合）`}`));
-      const rogueSecHtml = b.rogueRun ? (() => {
+      const rogueSecHtml = (b.rogueRun && b.rogueRun.active) ? (() => {
         const rr = b.rogueRun;
         const rCnt = Array.isArray(rr.relics) ? rr.relics.length : (Array.isArray(rr.boons) ? rr.boons.length : 0);
         const sCnt = rr.sets && typeof rr.sets === 'object' ? Object.values(rr.sets).filter(v => Number(v) >= 2).length : 0;
@@ -63312,7 +63323,7 @@ function _isNonEmptyStatObj(obj) {
         } catch (e) {}
       };
       // 方向 4：多档肉鸽演武（支持刷新/跳过/屏蔽 Banish/确定性洗牌，非破坏挂载至 .njb-slot-modals）
-      if (b.rogueRun) {
+      if (b.rogueRun && b.rogueRun.active) {
         const rr = b.rogueRun;
         const maxFl = Math.max(1, Number(rr.maxFloor) || 7);
         if (typeof rr.rerollsLeft !== 'number') rr.rerollsLeft = 1;
@@ -64553,7 +64564,7 @@ function _isNonEmptyStatObj(obj) {
         <span class="njb-title">${esc(b.scene)} · 第${b.turn}合</span>
         ${(b.isSandboxTrial || ui.isSandboxTrial) ? '<span class="njb-chip pos" title="纯内存开局试炼沙盒：零存档污染、不发战报，关闭后直接返回定稿舱">🧪 试炼沙盒·零污染</span>' : ''}
         <button type="button" class="njb-lethality-btn ${isLethalNow ? 'is-lethal' : 'is-nonlethal'}" data-njb-act="toggle-lethality" aria-pressed="${isLethalNow ? 'true' : 'false'}" title="点击实时切换死斗（致命）与切磋（手下留情）">${isLethalNow ? '⚔ 死斗·致命' : '🕊 切磋·留手'}</button>
-        ${b.rogueRun ? (() => {
+        ${(b.rogueRun && b.rogueRun.active) ? (() => {
           const rr = b.rogueRun;
           const cnt = Array.isArray(rr.relics) ? rr.relics.length : (Array.isArray(rr.boons) ? rr.boons.length : 0);
           const setCnt = rr.sets && typeof rr.sets === 'object' ? Object.values(rr.sets).filter(v => Number(v) >= 2).length : 0;
@@ -64597,29 +64608,6 @@ function _isNonEmptyStatObj(obj) {
         <span class="njb-fallback-banner-txt">⚠ 检测到当前为兜底演习对手（未从剧情拉取到正式敌方）</span>
         <button type="button" class="njb-btn primary mini" data-njb-act="open-custom-encounter" data-v="reconfig">🎛 一键重配对手</button>
       </div>` : ''}
-      ${b.rogueRun ? (() => {
-        const rr = b.rogueRun;
-        const curMax = Math.max(1, Math.min(20, Number(rr.maxFloor) || 7));
-        const curPool = String(rr.enemyPoolMode || 'mixed');
-        const floorOpts = [7, 10, 15, 20];
-        const poolOpts = [
-          { id: 'mixed', label: '混合预设' },
-          { id: 'preset', label: '全预设角色' },
-          { id: 'generic', label: '纯泛型' },
-        ];
-        const actLabel = rr.act ? `第${rr.act}幕${rr.act >= 4 ? '·终焉' : ''}` : '';
-        const regionLabel = rr.region ? `·${esc(rr.region)}` : '';
-        const activeStyle = 'border-color:var(--nj-acc);background:rgba(56,189,248,0.22);font-weight:700;';
-        return `<div class="njb-sandbox-bar njb-rogue-config-bar" role="toolbar" aria-label="肉鸽层数与敌人池配置">
-        <span class="njb-sandbox-lbl">🎲 肉鸽配置${actLabel ? `（${actLabel}${regionLabel}）` : ''}：</span>
-        <div class="njb-sandbox-btns" style="display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap">
-          <span class="njb-sandbox-lbl" style="font-weight:600;opacity:0.85">层数</span>
-          ${floorOpts.map(n => `<button type="button" class="njb-sandbox-btn${curMax === n ? ' on' : ''}" data-njb-act="rogue-set-max-floor" data-v="${n}" aria-pressed="${curMax === n ? 'true' : 'false'}" style="${curMax === n ? activeStyle : ''}" title="切换肉鸽总层数上限为 ${n} 层${n >= 16 ? '（含F16-20第四幕高难终焉层）' : ''}">${n}层</button>`).join('')}
-          <span class="njb-sandbox-lbl" style="font-weight:600;opacity:0.85;margin-left:6px">敌人：</span>
-          ${poolOpts.map(p => `<button type="button" class="njb-sandbox-btn${curPool === p.id ? ' on' : ''}" data-njb-act="rogue-set-enemy-pool" data-v="${p.id}" aria-pressed="${curPool === p.id ? 'true' : 'false'}" style="${curPool === p.id ? activeStyle : ''}" title="切换肉鸽敌人来源：${p.label}">${p.label}</button>`).join('')}
-        </div>
-      </div>`;
-      })() : ''}
       ${(b.isSandboxTrial || ui.isSandboxTrial) ? `<div class="njb-sandbox-bar">
         <span class="njb-sandbox-lbl">🎯 机制验真靶场</span>
         <div class="njb-sandbox-btns">
@@ -64675,10 +64663,10 @@ function _isNonEmptyStatObj(obj) {
             return `<div class="njb-callout-bar">${coU ? renderUnitAvatar(coU, b, true) : ''}<span><b>${esc(b.partnerCallout.partnerName)}暗号：</b>「${esc(b.partnerCallout.text)}」</span></div>`;
           })() : ''}
           ${b.encoreReady ? `<div class="njb-encore-banner"><span>追奏窗口已开启（连段 ${b.duetChain}），可继续无限连合奏</span><button type="button" class="njb-btn seal" data-njb-act="tab" data-v="duet">立刻追奏</button></div>` : ''}`;
-    const rogueMidDraftHtml = (b.rogueRun && b._awaitingDraft && Array.isArray(b.rogueRun.pendingChoices) && b.rogueRun.pendingChoices.length > 0 && !(b.eventQueue && typeof b.eventQueue.hasBlocking === 'function' && b.eventQueue.hasBlocking() && !ui._playbackSkipped))
+    const rogueMidDraftHtml = (b.rogueRun && b.rogueRun.active && b._awaitingDraft && Array.isArray(b.rogueRun.pendingChoices) && b.rogueRun.pendingChoices.length > 0 && !(b.eventQueue && typeof b.eventQueue.hasBlocking === 'function' && b.eventQueue.hasBlocking() && !ui._playbackSkipped))
       ? renderRogueDraftModal(b, b.rogueRun)
       : '';
-    const rogueDrawerHtml = (b.rogueRun && ui.rogueDrawerOpen) ? renderRogueBuildDrawer(b, b.rogueRun) : '';
+    const rogueDrawerHtml = (b.rogueRun && b.rogueRun.active && ui.rogueDrawerOpen) ? renderRogueBuildDrawer(b, b.rogueRun) : '';
     const modalsSlotHtml = `${detailUnit ? renderUnitDetailModal(b, detailUnit) : ''}${rogueMidDraftHtml}${rogueDrawerHtml}${b.pendingObjectiveComplete ? `<div class="njb-modal-mask"><div class="njb-detail-modal" style="max-width:440px" data-njb-stop="1">
         <div class="njb-detail-hd"><span class="njb-uname" style="font-size:15px">★ 非歼灭目标达成</span></div>
         <div style="font-size:12px;line-height:1.6;margin:8px 0">已完成本场目标：<b>${esc(b.pendingObjectiveComplete.label)}</b>（第 ${b.pendingObjectiveComplete.turn} 合）。你可以直接写回 MVU 并让酒馆演出脱出/收尾，也可以留在战盘继续清场。</div>
@@ -67267,16 +67255,32 @@ function commitSettlementToMvu() {
     if (act === 'toggle-mutator') {
       const mid = String(val || '').trim();
       if (!mid) return true;
-      if (!Array.isArray(ui.selectedMutators)) ui.selectedMutators = [];
-      const idx = ui.selectedMutators.indexOf(mid);
-      if (idx >= 0) ui.selectedMutators.splice(idx, 1);
-      else ui.selectedMutators.push(mid);
-      try { P.localStorage.setItem('nj_battle_mutators', JSON.stringify(ui.selectedMutators)); } catch (e) {}
+      const isRogueOrSandbox = !!(ui.isSandboxTrial || (ui.battle && (ui.battle.isSandboxTrial || (ui.battle.rogueRun && ui.battle.rogueRun.active))));
+      const listKey = isRogueOrSandbox ? 'selectedRogueMutators' : 'selectedMutators';
+      const storageKey = isRogueOrSandbox ? 'nj_battle_mutators_rogue' : 'nj_battle_mutators';
+      if (!Array.isArray(ui[listKey])) {
+        if (isRogueOrSandbox) {
+          try {
+            const rawRogueMut = P.localStorage.getItem(storageKey);
+            const parsedRogueMut = rawRogueMut ? JSON.parse(rawRogueMut) : [];
+            ui[listKey] = Array.isArray(parsedRogueMut) ? parsedRogueMut : [];
+          } catch (e) { ui[listKey] = []; }
+        } else {
+          ui[listKey] = [];
+        }
+      }
+      const list = ui[listKey];
+      const idx = list.indexOf(mid);
+      if (idx >= 0) list.splice(idx, 1);
+      else list.push(mid);
+      try { P.localStorage.setItem(storageKey, JSON.stringify(list)); } catch (e) {}
       if (ui.battle && Runner.applyMutatorsToBattle) {
         if (idx >= 0 && Runner.removeSceneRule) Runner.removeSceneRule(ui.battle, 'mut_' + mid);
-        else Runner.applyMutatorsToBattle(ui.battle, ui.selectedMutators);
+        else Runner.applyMutatorsToBattle(ui.battle, list);
       }
-      ui.engineToast = idx >= 0 ? `已关闭变体词条（重开或下场生效）` : `已启用变体词条（已同步至当前/后续战局）`;
+      ui.engineToast = idx >= 0
+        ? (isRogueOrSandbox ? `已关闭演武变体词条（仅影响演武/肉鸽）` : `已关闭变体词条（重开或下场生效）`)
+        : (isRogueOrSandbox ? `已启用演武变体词条（与正式战隔离）` : `已启用变体词条（已同步至当前/后续战局）`);
       refreshEngineUi();
       return true;
     }
