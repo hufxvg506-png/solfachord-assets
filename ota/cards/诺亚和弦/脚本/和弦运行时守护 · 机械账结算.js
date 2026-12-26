@@ -1625,35 +1625,76 @@
     return changed;
   }
 
+  function normalizeLegacyBagString(rawVal) {
+    return { 类别: '消耗', 数量: 1, 品质: '白', 效果: rawVal.trim(), 部位: '', 装备者: '', 校准: '' };
+  }
+
+  function resolveBagItemCalibration(item, extractedCal) {
+    const cat = String(unVal(item.类别, '') || '');
+    const qual = String(unVal(item.品质, '') || '');
+    const eff = String(unVal(item.效果, '') || '');
+    const isHighGear = cat === '装备' && /^(紫|橙|金|红)$/.test(qual);
+    const isBound = eff.indexOf('绑定本命武装；') === 0;
+    const curCal = String(unVal(item.校准, '') || '').trim();
+    return {
+      curCal,
+      nextCal: curCal || extractedCal || (isHighGear && !isBound ? '3/3' : '')
+    };
+  }
+
+  // 承接原 schema.ts 背包 .transform() 的 4 项清洗，同时保护 $meta/__meta 不被误删
   function sanitizeBagKeys(sd) {
     const bag = sd.背包;
-    if (!bag || typeof bag !== 'object') return 0;
+    if (!bag || typeof bag !== 'object' || Array.isArray(bag)) return 0;
     let changed = 0;
     const re = /\s*[\[【(（]校(\d+\/3(?:·[^\s\]】)）]+)?)[\]】)）]\s*$/;
     Object.keys(bag).forEach(rawKey => {
-      const item = bag[rawKey];
-      const qty = Number(unVal(item && item.数量, NaN));
-      if (!item || typeof item !== 'object' || !Number.isFinite(qty) || qty <= 0) {
+      if (rawKey === '$meta' || rawKey === '__meta') return;
+      let item = bag[rawKey];
+      if (typeof item === 'string') {
+        item = normalizeLegacyBagString(item);
+        bag[rawKey] = item;
+        changed++;
+      }
+      if (!item || typeof item !== 'object' || Array.isArray(item)) {
+        delete bag[rawKey];
+        changed++;
+        return;
+      }
+      const rawQty = Number(unVal(item.数量, NaN));
+      const qty = Number.isFinite(rawQty) ? Math.round(rawQty) : NaN;
+      if (!Number.isFinite(qty) || qty <= 0) {
         delete bag[rawKey];
         changed++;
         return;
       }
       const m = rawKey.match(re);
-      if (!m) return;
-      const cleanKey = rawKey.replace(re, '').trim() || rawKey;
-      const extractedCal = m[1];
-      if (!String(item.校准 || '').trim()) item.校准 = extractedCal;
+      const cleanKey = m ? (rawKey.replace(re, '').trim() || rawKey) : rawKey;
+      const extractedCal = m ? m[1] : '';
+      const calInfo = resolveBagItemCalibration(item, extractedCal);
+      if (calInfo.nextCal !== calInfo.curCal) {
+        item.校准 = calInfo.nextCal;
+        changed++;
+      }
       if (cleanKey !== rawKey) {
-        if (bag[cleanKey]) {
-          const baseQty = Number(unVal(bag[cleanKey].数量, 0));
-          bag[cleanKey].数量 = (Number.isFinite(baseQty) ? baseQty : 0) + qty;
-          if (!bag[cleanKey].校准) bag[cleanKey].校准 = item.校准;
+        const rawPrev = bag[cleanKey];
+        const prevObj = typeof rawPrev === 'string'
+          ? normalizeLegacyBagString(rawPrev)
+          : (rawPrev && typeof rawPrev === 'object' && !Array.isArray(rawPrev) ? rawPrev : null);
+        if (prevObj) {
+          const baseQty = Number(unVal(prevObj.数量, 0));
+          const mergedQty = (Number.isFinite(baseQty) ? Math.round(baseQty) : 0) + qty;
+          const prevCal = String(unVal(prevObj.校准, '') || '').trim();
+          bag[cleanKey] = Object.assign({}, prevObj, item, {
+            数量: mergedQty,
+            校准: calInfo.nextCal || prevCal
+          });
         } else {
           bag[cleanKey] = item;
         }
         delete bag[rawKey];
+        changed++;
       }
-      changed++;
     });
     return changed;
   }
@@ -2309,8 +2350,15 @@
                   if (buildStatFingerprint(sd) === targetFp) return false;
                   if (snapStat && typeof snapStat === 'object') {
                     const nextSnap = cloneStatSafe(snapStat);
-                    Object.keys(sd).forEach(k => { if (!Object.prototype.hasOwnProperty.call(nextSnap, k)) delete sd[k]; });
+                    const prevBag = (sd['背包'] && typeof sd['背包'] === 'object' && !Array.isArray(sd['背包'])) ? sd['背包'] : null;
+                    Object.keys(sd).forEach(k => {
+                      if (k === '背包') return;
+                      if (!Object.prototype.hasOwnProperty.call(nextSnap, k)) delete sd[k];
+                    });
                     Object.assign(sd, nextSnap);
+                    if (!sd['背包'] || typeof sd['背包'] !== 'object' || Array.isArray(sd['背包'])) {
+                      sd['背包'] = prevBag || {};
+                    }
                   }
                 }, { runGuard: false, chatToken: persistToken || getHostChatToken(), source: 'guardian.persist_fallback' });
               } else {
