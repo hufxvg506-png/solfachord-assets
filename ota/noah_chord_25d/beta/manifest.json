@@ -4,16 +4,16 @@
   "version": "v0.10",
   "channel": "beta",
   "manifest_path": "beta/manifest.json",
-  "generated_at_utc": "2026-12-26T15:51:04.718178+00:00",
-  "generated_at_local": "2026-12-26T23:51:04.718178+08:00",
+  "generated_at_utc": "2026-12-27T21:50:45.060082+00:00",
+  "generated_at_local": "2026-12-28T05:50:45.060082+08:00",
   "core_ota_assets": [
     "boot_shell.js",
     "community_auth.js",
     "local_card_importer.js",
     "updater_core.js"
   ],
-  "asset_count": 53,
-  "total_bytes": 11737161,
+  "asset_count": 48,
+  "total_bytes": 11513635,
   "sources": [
     {
       "id": "primary_placeholder",
@@ -373,8 +373,8 @@
       "name": "[终端] 诺亚随身终端与讯息规范",
       "category": "世界观",
       "path": "世界书/世界观/[终端] 诺亚随身终端与讯息规范.txt",
-      "sha256": "2f41cd33d125949a54766b35194fb71648f8a3dace248ab596f082ec15197128",
-      "bytes": 10083
+      "sha256": "edd6cc74649e0288b0f28af044a789bd9bc0be55dc480e77c23cfc5097849d69",
+      "bytes": 10658
     },
     "945927": {
       "uid": 945927,
@@ -8059,8 +8059,8 @@
       "name": "[mvu_update]变量输出格式",
       "category": "MVU",
       "path": "世界书/变量/变量输出格式.txt",
-      "sha256": "c0dd25b776f1abe31aa9969acfc0d17e28e25353cff9d178790aa958cf1df1b3",
-      "bytes": 17789
+      "sha256": "b0116699939b1e77e7cf22fac3415af2de06b7bc61b66ad3eeffde9a9891c759",
+      "bytes": 18080
     },
     "454": {
       "uid": 454,
@@ -8517,8 +8517,8 @@
       "name": "状态栏界面",
       "source": "regex_file",
       "path": "cards/诺亚和弦25D/正则/状态栏界面.html",
-      "sha256": "f8dd483bff1b0a903b9ca563e4fa203c21b2aa1e44827863dc6b829dbe4674d0",
-      "bytes": 325297
+      "sha256": "80a5669b8f9b0fc1107b161cda256aee188da17e17663e99fc2909301a9e4d9d",
+      "bytes": 337743
     },
     "file:羁绊突破美化.html": {
       "id": "file:羁绊突破美化.html",
@@ -8551,10 +8551,10 @@
     "version": "v0.10",
     "filename": "诺亚和弦25D v0.10.png",
     "path": "cards/诺亚和弦25D/成品/诺亚和弦25D v0.10.png",
-    "size": 54575985,
-    "bytes": 54575985,
-    "sha256": "ca823de56df72bc16646f29530ddfd96204b7aa6df071a7b684b1315e5980fdc",
-    "mtime_utc": "2026-12-26T15:50:40.947115+00:00",
+    "size": 54715561,
+    "bytes": 54715561,
+    "sha256": "1e89ef8666d22bea85890394e3555b19dddfb309e5240ec34d484840dc5c66e4",
+    "mtime_utc": "2026-12-27T21:27:22.992546+00:00",
     "manual_only": true
   },
   "assets": {
@@ -8652,7 +8652,7 @@
       "path": "cards/诺亚和弦25D/脚本/和弦交互战斗25D · 活沙盒战盘.js",
       "category": "script",
       "bytes": 2427840,
-      "mtime_utc": "2026-12-26T15:50:28.646725+00:00"
+      "mtime_utc": "2026-12-27T21:27:03.895885+00:00"
     },
     "script:和弦运行时守护 · 机械账结算": {
       "version": "v0.10",
@@ -8812,15 +8812,15 @@
     },
     "script:诺亚终端 · 随身小手机": {
       "version": "v0.10",
-      "sha256": "13527bcd82c419714b34faef3c99ab71c77af0dc8edbe914c8eed8e9f9b3ef64",
-      "size": 490264,
+      "sha256": "1dc599071badba9b2edf9686c7432d9e211a397503481acf5bd22a964c4c0004",
+      "size": 540460,
       "url": "cards/诺亚和弦25D/脚本/诺亚终端 · 随身小手机.js",
       "critical": false,
       "deps": [],
       "path": "cards/诺亚和弦25D/脚本/诺亚终端 · 随身小手机.js",
       "category": "script",
-      "bytes": 490264,
-      "mtime_utc": "2026-12-24T16:00:35.165755+00:00"
+      "bytes": 540460,
+      "mtime_utc": "2026-12-27T21:24:17.355990+00:00"
     },
     "script:诺亚美术资产25D · 贴图立绘": {
       "version": "v0.10",
@@ -8992,15 +8992,15 @@
     },
     "regex_html:状态栏界面": {
       "version": "v0.10",
-      "sha256": "f8dd483bff1b0a903b9ca563e4fa203c21b2aa1e44827863dc6b829dbe4674d0",
-      "size": 325297,
+      "sha256": "80a5669b8f9b0fc1107b161cda256aee188da17e17663e99fc2909301a9e4d9d",
+      "size": 337743,
       "url": "cards/诺亚和弦25D/正则/状态栏界面.html",
       "critical": false,
       "deps": [],
       "path": "cards/诺亚和弦25D/正则/状态栏界面.html",
       "category": "regex_html",
-      "bytes": 325297,
-      "mtime_utc": "2026-12-21T18:09:03.749835+00:00"
+      "bytes": 337743,
+      "mtime_utc": "2026-12-27T20:51:58.671189+00:00"
     },
     "regex_html:羁绊突破美化": {
       "version": "v0.10",
@@ -9025,66 +9025,6 @@
       "category": "regex_html",
       "bytes": 749,
       "mtime_utc": "2026-12-17T06:23:57.084752+00:00"
-    },
-    "ota_base:_备份/community_auth.20261222_1735.js": {
-      "version": "v0.10",
-      "sha256": "81ef1d55cf381aa9024891bb5706a596e20c657b0b0f273d93def80978e677b9",
-      "size": 86393,
-      "url": "组件/诺亚在线更新底座/_备份/community_auth.20261222_1735.js",
-      "critical": false,
-      "deps": [],
-      "path": "组件/诺亚在线更新底座/_备份/community_auth.20261222_1735.js",
-      "category": "ota_base",
-      "bytes": 86393,
-      "mtime_utc": "2026-12-22T08:23:17.335643+00:00"
-    },
-    "ota_base:_备份/community_auth_20261222_121745_pre_hidx.js": {
-      "version": "v0.10",
-      "sha256": "5c9764145e2b6bd3f019d50b5b63cfed9f48aa7ffa0a041bbc18ad3102679306",
-      "size": 48647,
-      "url": "组件/诺亚在线更新底座/_备份/community_auth_20261222_121745_pre_hidx.js",
-      "critical": false,
-      "deps": [],
-      "path": "组件/诺亚在线更新底座/_备份/community_auth_20261222_121745_pre_hidx.js",
-      "category": "ota_base",
-      "bytes": 48647,
-      "mtime_utc": "2026-12-22T03:13:31.396425+00:00"
-    },
-    "ota_base:_备份/legacy/th_api_adapter_20261222_120117_pre_fix3a.js": {
-      "version": "v0.10",
-      "sha256": "53b0a6ceaf3faac6668c112626973e0b7b4816d2ad7be7c66c95e85da45488ea",
-      "size": 69984,
-      "url": "组件/诺亚在线更新底座/_备份/legacy/th_api_adapter_20261222_120117_pre_fix3a.js",
-      "critical": false,
-      "deps": [],
-      "path": "组件/诺亚在线更新底座/_备份/legacy/th_api_adapter_20261222_120117_pre_fix3a.js",
-      "category": "ota_base",
-      "bytes": 69984,
-      "mtime_utc": "2026-12-22T02:58:46.533760+00:00"
-    },
-    "ota_base:_备份/legacy/th_api_adapter_20261222_pre_p6_2.js": {
-      "version": "v0.10",
-      "sha256": "e4201cdc10ba1a0a38eddb0601e57f6efffb75eec97328add1fd64e11d84095d",
-      "size": 45051,
-      "url": "组件/诺亚在线更新底座/_备份/legacy/th_api_adapter_20261222_pre_p6_2.js",
-      "critical": false,
-      "deps": [],
-      "path": "组件/诺亚在线更新底座/_备份/legacy/th_api_adapter_20261222_pre_p6_2.js",
-      "category": "ota_base",
-      "bytes": 45051,
-      "mtime_utc": "2026-12-21T19:44:59.447543+00:00"
-    },
-    "ota_base:_备份/local_card_importer_20261222_115943_pre_crc32.js": {
-      "version": "v0.10",
-      "sha256": "07b6417842be7047ed3c157fdfa225d4c6589617f936168331af1718eee30e2d",
-      "size": 36093,
-      "url": "组件/诺亚在线更新底座/_备份/local_card_importer_20261222_115943_pre_crc32.js",
-      "critical": false,
-      "deps": [],
-      "path": "组件/诺亚在线更新底座/_备份/local_card_importer_20261222_115943_pre_crc32.js",
-      "category": "ota_base",
-      "bytes": 36093,
-      "mtime_utc": "2026-12-22T02:57:25.941388+00:00"
     },
     "ota_base:boot_shell.js": {
       "version": "v0.10",
@@ -9197,7 +9137,7 @@
   },
   "bundle": {
     "filename": "诺亚和弦25D_v0.10_beta_ota.zip",
-    "bytes": 3180953,
-    "sha256": "61204c90df038b9f50f8b233be4a6962433d5d61a6601f32434ff4bc296903bd"
+    "bytes": 3131587,
+    "sha256": "536a02640fa23a7eb3814e9b5b10260eb9c34a479ac7ce56107c72dbd6028902"
   }
 }
