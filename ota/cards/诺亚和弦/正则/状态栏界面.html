@@ -3788,12 +3788,238 @@ if(typeof module!==U&&module.exports)module.exports=api;
     var form = String(un(w0['终端形态'], '') || un(w0['通讯形态'], '') || un(w0['时代'], '') || un(w0['世界观'], '') || '').trim();
     return /无终端|古代|古风|仙侠|武侠|中世纪|西幻|奇幻|魔法|信鸽|飞剑|传书/.test(form);
   }
+  function hasReadKeysEntries(rk) {
+    if (!rk || typeof rk !== 'object') return false;
+    return Array.isArray(rk) ? rk.length > 0 : Object.keys(rk).length > 0;
+  }
+  function hasFlatReadKeys(rk) {
+    if (!rk || typeof rk !== 'object') return false;
+    if (Array.isArray(rk)) return rk.length > 0;
+    var ks = Object.keys(rk);
+    for (var i = 0; i < ks.length; i++) {
+      var v = rk[ks[i]];
+      if (v === true || (typeof v === 'number' && v > 0)) return true;
+    }
+    return false;
+  }
+  function isStoryItemReadByKey(msg, peer, readKeysRoot) {
+    if (!msg || !readKeysRoot || typeof readKeysRoot !== 'object') return false;
+    var cands = [];
+    var fl = Number.isFinite(Number(msg.floorIdx)) ? Number(msg.floorIdx) : -1;
+    var sw = (msg.swipeId !== undefined && msg.swipeId !== null && msg.swipeId !== '') ? String(msg.swipeId) : '0';
+    var sq = Number.isFinite(Number(msg.seq)) ? Number(msg.seq) : 0;
+    var hs = (msg.hash !== undefined && msg.hash !== null && msg.hash !== '') ? String(msg.hash) : '';
+    if (hs) {
+      cands.push(String(fl) + ':' + sw + ':' + String(sq) + ':' + hs);
+      cands.push(String(fl) + ':' + String(sq) + ':' + hs);
+      if (hs.indexOf(':') === -1) cands.push(hs);
+      if (peer) cands.push(String(peer) + '|' + hs);
+    }
+    if (msg.key) cands.push(String(msg.key));
+    if (msg.id) cands.push(String(msg.id));
+    if (!cands.length) return false;
+    var peerKeys = (!Array.isArray(readKeysRoot) && peer) ? readKeysRoot[peer] : null;
+    for (var i = 0; i < cands.length; i++) {
+      var k = cands[i];
+      if (Array.isArray(readKeysRoot) && readKeysRoot.indexOf(k) !== -1) return true;
+      if (!Array.isArray(readKeysRoot) && (readKeysRoot[k] === true || Number(readKeysRoot[k]) > 0)) return true;
+      if (Array.isArray(peerKeys) && peerKeys.indexOf(k) !== -1) return true;
+      if (peerKeys && typeof peerKeys === 'object' && !Array.isArray(peerKeys) && (peerKeys[k] === true || Number(peerKeys[k]) > 0)) return true;
+    }
+    return false;
+  }
+  function isWatermarkFresh(wm, nowMs) {
+    if (!wm || typeof wm !== 'object') return false;
+    var ts = Number(wm.ts || 0);
+    return Number.isFinite(ts) && ts > 0 && nowMs >= ts && (nowMs - ts) <= 300000;
+  }
+  function readLivePhoneUnread(sd) {
+    var total = 0, hasApiAuth = false;
+    var phoneApi = null;
+    try {
+      if (P.ChordPhone && typeof P.ChordPhone === 'object') phoneApi = P.ChordPhone;
+    } catch (eCp) {
+      if (typeof console !== 'undefined' && console.warn) console.warn('[StatusBar] read ChordPhone failed:', eCp);
+    }
+    if (!phoneApi) {
+      try {
+        if (P.ChordHost && P.ChordHost.phone && typeof P.ChordHost.phone === 'object') phoneApi = P.ChordHost.phone;
+      } catch (eCh) {
+        if (typeof console !== 'undefined' && console.warn) console.warn('[StatusBar] read ChordHost.phone failed:', eCh);
+      }
+    }
+    if (phoneApi && typeof phoneApi.getUnreadTotal === 'function') {
+      try {
+        var tCnt = Number(phoneApi.getUnreadTotal(sd));
+        if (Number.isFinite(tCnt) && tCnt >= 0) { hasApiAuth = true; total = Math.max(total, Math.floor(tCnt)); }
+      } catch (eUt) {
+        if (typeof console !== 'undefined' && console.warn) console.warn('[StatusBar] getUnreadTotal failed:', eUt);
+      }
+    }
+    if (phoneApi && typeof phoneApi.getDmUnread === 'function') {
+      try {
+        var dCnt = Number(phoneApi.getDmUnread(sd));
+        if (Number.isFinite(dCnt) && dCnt >= 0) { hasApiAuth = true; total = Math.max(total, Math.floor(dCnt)); }
+      } catch (eDm) {
+        if (typeof console !== 'undefined' && console.warn) console.warn('[StatusBar] getDmUnread failed:', eDm);
+      }
+    }
+    if (hasApiAuth) {
+      return { hasApiAuth: true, hasStory: false, total: total, extra: 0 };
+    }
+    if (phoneApi) {
+      try {
+        if (typeof phoneApi.unreadTotal === 'number' && Number.isFinite(phoneApi.unreadTotal) && phoneApi.unreadTotal >= 0) {
+          total = Math.max(total, Math.floor(phoneApi.unreadTotal));
+        }
+      } catch (eProp) {
+        if (typeof console !== 'undefined' && console.warn) console.warn('[StatusBar] read unreadTotal failed:', eProp);
+      }
+    }
+    try {
+      var gUnread = P.__njPhoneUnread;
+      if (typeof gUnread === 'number' && Number.isFinite(gUnread) && gUnread >= 0) {
+        total = Math.max(total, Math.floor(gUnread));
+      } else if (gUnread && typeof gUnread === 'object') {
+        var oTotal = Number(gUnread.total);
+        var oDm = Number(gUnread.dm);
+        if (Number.isFinite(oTotal) && oTotal >= 0) total = Math.max(total, Math.floor(oTotal));
+        if (Number.isFinite(oDm) && oDm >= 0) total = Math.max(total, Math.floor(oDm));
+      }
+    } catch (eGu) {
+      if (typeof console !== 'undefined' && console.warn) console.warn('[StatusBar] read __njPhoneUnread failed:', eGu);
+    }
+    if (total === 0 && phoneApi && typeof phoneApi.getStoryDmUnread === 'function') {
+      try {
+        var sCnt = Number(phoneApi.getStoryDmUnread(sd));
+        if (Number.isFinite(sCnt) && sCnt >= 0) return { hasApiAuth: false, hasStory: true, total: 0, extra: Math.floor(sCnt) };
+      } catch (eSt) {
+        if (typeof console !== 'undefined' && console.warn) console.warn('[StatusBar] getStoryDmUnread failed:', eSt);
+      }
+    }
+    return { hasApiAuth: false, hasStory: false, total: total, extra: 0 };
+  }
+  function readColdPhoneLoc() {
+    try {
+      if (!P.localStorage || typeof P.localStorage.getItem !== 'function') return null;
+      var stCtx = (P.SillyTavern && typeof P.SillyTavern.getContext === 'function') ? P.SillyTavern.getContext() : null;
+      var chatId = (stCtx && stCtx.chatId) || (typeof P.getCurrentChatId === 'function' ? P.getCurrentChatId() : '') || 'default';
+      var rawLoc = P.localStorage.getItem('nj_phone_v1::' + String(chatId));
+      if (!rawLoc || rawLoc.length >= 524288) return null;
+      var loc = JSON.parse(rawLoc);
+      return (loc && typeof loc === 'object') ? loc : null;
+    } catch (eLoc) {
+      if (typeof console !== 'undefined' && console.warn) console.warn('[StatusBar] read localStorage phone loc failed:', eLoc);
+      return null;
+    }
+  }
+  function countStoryMirrorUnread(sd, dm, loc) {
+    try {
+      var rawTg = P.localStorage.getItem('nj_phone_toggles_v1');
+      if (rawTg) {
+        var tgObj = JSON.parse(rawTg);
+        if (tgObj && typeof tgObj === 'object' && tgObj.syncStoryDmToPhone === false) return 0;
+      }
+    } catch (tgErr) {
+      if (typeof console !== 'undefined' && console.warn) console.warn('[StatusBar] read phone toggles failed:', tgErr);
+    }
+    var mirror = (loc.storyDmMirror && typeof loc.storyDmMirror === 'object' && !Array.isArray(loc.storyDmMirror)) ? loc.storyDmMirror : null;
+    if (!mirror) return 0;
+    var storyRead = (loc.storyReadCounts && typeof loc.storyReadCounts === 'object') ? loc.storyReadCounts : {};
+    var readKeysRoot = (loc.storyReadKeys && typeof loc.storyReadKeys === 'object') ? loc.storyReadKeys : null;
+    var hasFlatKeys = hasFlatReadKeys(readKeysRoot);
+    var wm = (loc.clearWatermark && typeof loc.clearWatermark === 'object') ? loc.clearWatermark : null;
+    var wmValid = isWatermarkFresh(wm, Date.now());
+    var wmStory = (wmValid && wm.storyDm && typeof wm.storyDm === 'object') ? wm.storyDm : {};
+    var wmTs = wmValid ? (Number(wm.ts || 0) || 0) : 0;
+    var heroName = String(un((sd && sd['主角'] && sd['主角']['姓名']) || '', '') || '').trim();
+    var extra = 0;
+    Object.keys(mirror).forEach(function (mp) {
+      if (mp === '$meta' || mp === '__meta') return;
+      var arr = Array.isArray(mirror[mp]) ? mirror[mp] : [];
+      if (!arr.length) return;
+      var peerKeys = (readKeysRoot && !Array.isArray(readKeysRoot)) ? readKeysRoot[mp] : null;
+      var useKeyDedup = hasReadKeysEntries(peerKeys) || hasFlatKeys;
+      var rawStoryWm = Number(wmStory[mp] || 0) || 0;
+      var effStoryWm = (rawStoryWm > 0 && rawStoryWm <= arr.length) ? Math.floor(rawStoryWm) : 0;
+      var rawSeen = Math.max(Number(storyRead[mp] || 0) || 0, effStoryWm);
+      var keyWinStart = (useKeyDedup && arr.length > 160) ? Math.min(rawSeen, arr.length - 160) : 0;
+      var startIdx = useKeyDedup ? keyWinStart : Math.min(rawSeen, arr.length);
+      if (!useKeyDedup && startIdx >= arr.length) return;
+      var mvuSet = Object.create(null);
+      var mList = (dm && Array.isArray(dm[mp])) ? dm[mp] : [];
+      for (var k = 0; k < mList.length; k++) {
+        var mm = mList[k];
+        if (mm && typeof mm === 'object' && mm['内容']) mvuSet[String(mm['内容']).replace(/[\s\u3000]+/g, '').trim()] = true;
+      }
+      for (var mi = startIdx; mi < arr.length; mi++) {
+        var sm = arr[mi];
+        if (!sm || typeof sm !== 'object' || sm['已读'] === true) continue;
+        if (wmTs > 0 && Number(sm.ts || 0) > 0 && Number(sm.ts) <= wmTs) continue;
+        if (useKeyDedup && isStoryItemReadByKey(sm, mp, readKeysRoot)) continue;
+        var snd = String(sm['发送者'] || '').trim();
+        if (snd === '主角' || snd === '我' || (heroName && snd === heroName)) continue;
+        var bodyKey = String(sm['内容'] || '').replace(/[\s\u3000]+/g, '').trim();
+        if (bodyKey && mvuSet[bodyKey]) continue;
+        extra++;
+      }
+    });
+    return extra;
+  }
+  function readSafePhoneUnread(sd, dm) {
+    var live = readLivePhoneUnread(sd);
+    if (live.hasApiAuth) {
+      return { total: live.total, extra: 0, hasApiAuth: true, coldLoc: null };
+    }
+    var loc = readColdPhoneLoc();
+    if (live.hasStory) {
+      return { total: live.total, extra: live.extra, hasApiAuth: false, coldLoc: loc };
+    }
+    var extra = 0;
+    if (loc) {
+      try {
+        var tips = Array.isArray(loc.wsTipoffs) ? loc.wsTipoffs : [];
+        var tipSeen = (loc.wsTipoffSeen && typeof loc.wsTipoffSeen === 'object' && !Array.isArray(loc.wsTipoffSeen)) ? loc.wsTipoffSeen : null;
+        for (var ti = 0; ti < tips.length; ti++) {
+          var tip = tips[ti];
+          if (!tip || typeof tip !== 'object' || tip.read === true || tip.dismissed === true) continue;
+          if (tipSeen) {
+            var tipKey = (tip.nodeId != null && tip.nodeId !== '')
+              ? ('calnode_' + String(tip.nodeId))
+              : String(tip.evKey || tip.eventKey || tip.key || '').trim();
+            var tipIdKey = (tip.id != null && tip.id !== '') ? String(tip.id) : '';
+            var sEntry = (tipKey && Object.prototype.hasOwnProperty.call(tipSeen, tipKey) && tipSeen[tipKey])
+              || (tipIdKey && Object.prototype.hasOwnProperty.call(tipSeen, tipIdKey) && tipSeen[tipIdKey])
+              || null;
+            if (sEntry === true) continue;
+            if (sEntry && typeof sEntry === 'object' && !Array.isArray(sEntry)
+              && (sEntry.read === true || sEntry.dismissed === true || sEntry.seen === true || sEntry.peer === '已读归档')) {
+              continue;
+            }
+          }
+          extra++;
+        }
+        extra += countStoryMirrorUnread(sd, dm, loc);
+      } catch (eCalc) {
+        if (typeof console !== 'undefined' && console.warn) console.warn('[StatusBar] calc cold phone unread failed:', eCalc);
+        extra = 0;
+      }
+    }
+    return { total: live.total, extra: extra, hasApiAuth: false, coldLoc: loc };
+  }
   function collectInviteSummary(sd, isoOn) {
     var term = (sd && sd['终端'] && typeof sd['终端'] === 'object') ? sd['终端'] : {};
     var invites = Array.isArray(term['待处理邀约']) ? term['待处理邀约'] : [];
     var dm = (term['私信'] && typeof term['私信'] === 'object') ? term['私信'] : {};
+    var phoneExt = readSafePhoneUnread(sd, dm);
+    var wm = (!phoneExt.hasApiAuth && phoneExt.coldLoc && phoneExt.coldLoc.clearWatermark && typeof phoneExt.coldLoc.clearWatermark === 'object')
+      ? phoneExt.coldLoc.clearWatermark : null;
+    var wmValid = isWatermarkFresh(wm, Date.now());
+    var wmDm = (wmValid && wm.dm && typeof wm.dm === 'object') ? wm.dm : null;
+    var rawInvWm = wmValid ? (Number(wm.inviteCount || 0) || 0) : 0;
+    var invSkip = (rawInvWm > 0 && rawInvWm <= invites.length) ? Math.floor(rawInvWm) : 0;
     var urgentCnt = 0, unreadCnt = 0, topSender = '', topKind = '';
-    for (var i = 0; i < invites.length; i++) {
+    for (var i = invSkip; i < invites.length; i++) {
       var iv = invites[i];
       if (!iv || typeof iv !== 'object') continue;
       var st = String(un(iv['状态'], '待处理') || '待处理').trim();
@@ -3809,8 +4035,11 @@ if(typeof module!==U&&module.exports)module.exports=api;
       }
     }
     Object.keys(dm).forEach(function (peer) {
+      if (peer === '$meta' || peer === '__meta') return;
       var list = Array.isArray(dm[peer]) ? dm[peer] : [];
-      for (var j = 0; j < list.length; j++) {
+      var rawDmWm = wmDm ? (Number(wmDm[peer] || 0) || 0) : 0;
+      var dmSkip = (rawDmWm > 0 && rawDmWm <= list.length) ? Math.floor(rawDmWm) : 0;
+      for (var j = dmSkip; j < list.length; j++) {
         var msg = list[j];
         if (!msg || typeof msg !== 'object') continue;
         if (msg['已读'] === false) {
@@ -3826,6 +4055,12 @@ if(typeof module!==U&&module.exports)module.exports=api;
         }
       }
     });
+    if (phoneExt.hasApiAuth) {
+      unreadCnt = (phoneExt.total === 0 && urgentCnt === 0) ? 0 : Math.max(phoneExt.total, urgentCnt);
+    } else {
+      if (phoneExt.extra > 0) unreadCnt += phoneExt.extra;
+      if (phoneExt.total > unreadCnt) unreadCnt = phoneExt.total;
+    }
     return { urgentCnt: urgentCnt, unreadCnt: unreadCnt, topSender: topSender, topKind: topKind };
   }
   function getDefaultZone() {
@@ -4311,7 +4546,8 @@ if(typeof module!==U&&module.exports)module.exports=api;
         var sp = Array.isArray(rec['日历置顶']) ? rec['日历置顶'].join(',') : '';
         var sh = Array.isArray(rec['日历已处理']) ? rec['日历已处理'].join(',') : '';
         var pkLen = (Array.isArray(P.ChordCalendarPublicPacks) ? P.ChordCalendarPublicPacks.length : 0) + (Array.isArray(P.ChordCalendarPacks) ? P.ChordCalendarPacks.length : 0);
-        return 'p:' + Object.keys(ml.pinned).sort().join(',') + ';a:' + Object.keys(ml.archived).sort().join(',') + ';sp:' + sp + ';sh:' + sh + ';pk:' + pkLen;
+        var invS = collectInviteSummary(sd, Boolean(un(w['世界观隔离'], false)));
+        return 'p:' + Object.keys(ml.pinned).sort().join(',') + ';a:' + Object.keys(ml.archived).sort().join(',') + ';sp:' + sp + ';sh:' + sh + ';pk:' + pkLen + ';inv:' + invS.urgentCnt + '/' + invS.unreadCnt;
       })(),
       stale ? 1 : 0, ui.staleExpanded ? 1 : 0, ui.collapsed ? 1 : 0, ui.mobileExpanded ? 1 : 0, ui.focusExpanded ? 1 : 0, ui.pacePopOpen ? 1 : 0, (ui.guideOpen === null ? -1 : (ui.guideOpen ? 1 : 0)), ui.tab, ui.selectedNpc, ui.selectedTrait, ui.openMoveKey, ui.toast, lastRoll ? lastRoll.ts : ''
     ].join('|');
@@ -5372,22 +5608,28 @@ if(typeof module!==U&&module.exports)module.exports=api;
   function onCalUpdated() {
     scheduleRender(false);
   }
+  function onPhoneUnread() {
+    scheduleRender(false);
+  }
   function onCalStorage(ev) {
     if (ev && ev.key && String(ev.key).indexOf('nj_camp_mem_lens_v1::') === 0) scheduleRender(false);
   }
-  var _unsubHostBattleState = null, _unsubHostBattleActive = null, _floorHostPendingCb = null;
+  var _unsubHostBattleState = null, _unsubHostBattleActive = null, _unsubHostPhoneUnread = null, _floorHostPendingCb = null;
   function onHostBattleEvent() { scheduleRender(true); }
   function bindHostBattleEvents(h) {
     try {
       if (!h || !h.events || typeof h.events.on !== 'function') return;
       if (!_unsubHostBattleState) _unsubHostBattleState = h.events.on('battle:state-changed', onHostBattleEvent);
       if (!_unsubHostBattleActive) _unsubHostBattleActive = h.events.on('battle:active', onBattleOverlayChanged);
-    } catch (e) {}
+      if (!_unsubHostPhoneUnread) _unsubHostPhoneUnread = h.events.on('phone:unread', onPhoneUnread);
+    } catch (e) { void e; }
   }
   try {
     P.addEventListener('nj:stat-updated', onStatUpdated);
     P.addEventListener('tc:stat-updated', onStatUpdated);
     P.addEventListener('nj:refresh', onStatUpdated);
+    P.addEventListener('nj:phone-unread', onPhoneUnread);
+    if (window !== P) window.addEventListener('nj:phone-unread', onPhoneUnread);
     P.addEventListener('nj:camp-cal-updated', onCalUpdated);
     if (window !== P) window.addEventListener('nj:camp-cal-updated', onCalUpdated);
     P.addEventListener('storage', onCalStorage);
@@ -5428,6 +5670,8 @@ if(typeof module!==U&&module.exports)module.exports=api;
     try { P.removeEventListener('nj:stat-updated', onStatUpdated); } catch (e) {}
     try { P.removeEventListener('tc:stat-updated', onStatUpdated); } catch (e) {}
     try { P.removeEventListener('nj:refresh', onStatUpdated); } catch (e) {}
+    try { P.removeEventListener('nj:phone-unread', onPhoneUnread); } catch (e) { void e; }
+    try { if (window !== P) window.removeEventListener('nj:phone-unread', onPhoneUnread); } catch (e) { void e; }
     try { P.removeEventListener('nj:camp-cal-updated', onCalUpdated); } catch (e) {}
     try { if (window !== P) window.removeEventListener('nj:camp-cal-updated', onCalUpdated); } catch (e) {}
     try { P.removeEventListener('storage', onCalStorage); } catch (e) {}
@@ -5438,6 +5682,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
     try { if (window.parent && window.parent !== P) window.parent.removeEventListener('nj:battle-overlay-changed', onBattleOverlayChanged); } catch (e) {}
     try { if (typeof _unsubHostBattleState === 'function') _unsubHostBattleState(); _unsubHostBattleState = null; } catch (e) {}
     try { if (typeof _unsubHostBattleActive === 'function') _unsubHostBattleActive(); _unsubHostBattleActive = null; } catch (e) {}
+    try { if (typeof _unsubHostPhoneUnread === 'function') _unsubHostPhoneUnread(); _unsubHostPhoneUnread = null; } catch (e) { void e; }
     try {
       if (_floorHostPendingCb && Array.isArray(P.__njHostPending)) {
         var _pIdx = P.__njHostPending.indexOf(_floorHostPendingCb);
