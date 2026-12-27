@@ -516,6 +516,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
 #${SHELL_ID} .njp-dock {
   display: flex; flex-wrap: nowrap; background: var(--nj-paper);
   overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-right: 14px;
+  touch-action: pan-x pan-y;
   cursor: grab; user-select: none; -webkit-user-select: none;
 }
 #${SHELL_ID} .njp-dock.dragging,
@@ -1294,7 +1295,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
       sd['任务'] = (sd['任务'] && typeof sd['任务'] === 'object') ? sd['任务'] : {};
       const w0 = (sd['世界'] && typeof sd['世界'] === 'object') ? sd['世界'] : {};
       const dateStr = String(w0['纪年日期'] || '').trim();
-      const distStr = String((opts && opts.dist) || w0['当前大区'] || '诺亚箱庭').trim();
+      const distStr = String((opts && opts.dist) || w0['当前大区'] || getSafeRegionName(sd)).trim();
       const prev = (sd['任务'][t] && typeof sd['任务'][t] === 'object') ? sd['任务'][t] : {};
       sd['任务'][t] = Object.assign({}, prev, {
         状态: '进行中',
@@ -1339,11 +1340,11 @@ if(typeof module!==U&&module.exports)module.exports=api;
     const map = loadWaStars();
     if (map[k]) {
       delete map[k];
-      try { if (P.localStorage) P.localStorage.setItem(getWaStarKey(), JSON.stringify(map)); } catch (e) {}
+      safeSetStorage(getWaStarKey(), map);
       return false;
     }
     map[k] = Object.assign({ title: k, dist: '', kind: '世界活化', ts: Date.now() }, info || {});
-    try { if (P.localStorage) P.localStorage.setItem(getWaStarKey(), JSON.stringify(map)); } catch (e) {}
+    safeSetStorage(getWaStarKey(), map);
     return true;
   }
 
@@ -1356,11 +1357,12 @@ if(typeof module!==U&&module.exports)module.exports=api;
     const ck = getChatKey();
     if (_localCacheObj && _localCacheKey === ck) return _localCacheObj;
     const def = {
-      readCounts: {}, likes: {}, memos: [], autoSend: true, localEcho: {}, subThreads: {},
+      readCounts: {}, storyReadCounts: {}, storyReadKeys: {}, likes: {}, memos: [], autoSend: true, localEcho: {}, subThreads: {},
       storyDmMirror: {}, storyDmFloorSig: {},
       newsCache: [], bottles: [], seenNewsAlerts: {}, wsTipoffs: [], wsTipoffSeen: {},
       clearWatermark: { dm: {}, inviteCount: 0, ts: 0 },
       momentsCache: [], forumCache: [], nearbyPulse: [],
+      seenFeedHashes: [], lastFeedDigest: { moments: '', forum: '', news: '' },
       customBoards: [], hotTopics: [], postOverrides: {}, crowdExtras: {},
       lastFeedAt: { moments: 0, forum: 0, news: 0, nearby: 0, bottle: 0 },
       lastFeedMode: {}, lastFloorSig: '', lastFeedFloorCount: 0, lastKnownRegion: ''
@@ -1372,12 +1374,21 @@ if(typeof module!==U&&module.exports)module.exports=api;
       if (!Array.isArray(out.momentsCache)) out.momentsCache = [];
       if (!Array.isArray(out.forumCache)) out.forumCache = [];
       if (!Array.isArray(out.nearbyPulse)) out.nearbyPulse = [];
+      if (!Array.isArray(out.seenFeedHashes)) out.seenFeedHashes = [];
+      else if (out.seenFeedHashes.length > 150) out.seenFeedHashes = out.seenFeedHashes.slice(-150);
+      if (!out.lastFeedDigest || typeof out.lastFeedDigest !== 'object') {
+        out.lastFeedDigest = { moments: '', forum: '', news: '' };
+      } else {
+        out.lastFeedDigest = Object.assign({ moments: '', forum: '', news: '' }, out.lastFeedDigest);
+      }
       if (!Array.isArray(out.customBoards)) out.customBoards = [];
       if (!Array.isArray(out.hotTopics)) out.hotTopics = [];
       if (!out.postOverrides || typeof out.postOverrides !== 'object') out.postOverrides = {};
       if (!out.crowdExtras || typeof out.crowdExtras !== 'object') out.crowdExtras = {};
       if (!out.storyDmMirror || typeof out.storyDmMirror !== 'object') out.storyDmMirror = {};
       if (!out.storyDmFloorSig || typeof out.storyDmFloorSig !== 'object') out.storyDmFloorSig = {};
+      if (!out.storyReadCounts || typeof out.storyReadCounts !== 'object') out.storyReadCounts = {};
+      if (!out.storyReadKeys || typeof out.storyReadKeys !== 'object') out.storyReadKeys = {};
       out.lastKnownRegion = String(out.lastKnownRegion || '');
       if (!out.lastFeedAt || typeof out.lastFeedAt !== 'object') {
         out.lastFeedAt = { moments: 0, forum: 0, news: 0, nearby: 0, bottle: 0 };
@@ -1421,9 +1432,32 @@ if(typeof module!==U&&module.exports)module.exports=api;
     }
   }
 
+  let _lastStorageWarnAt = 0;
+  function safeSetStorage(key, val) {
+    try {
+      const str = (typeof val === 'string') ? val : JSON.stringify(val);
+      P.localStorage.setItem(key, str);
+      return true;
+    } catch (e) {
+      console.warn('[ChordPhone] safeSetStorage failed (' + String(key) + '):', e);
+      const now = Date.now();
+      if (now - _lastStorageWarnAt >= 15000) {
+        _lastStorageWarnAt = now;
+        try {
+          if (P.toastr && typeof P.toastr.warning === 'function') {
+            P.toastr.warning('小手机本地存储空间不足，当前改动仅暂存在内存中');
+          }
+        } catch (te) {
+          console.warn('[ChordPhone] safeSetStorage toastr warning failed:', te);
+        }
+      }
+      return false;
+    }
+  }
+
   function saveApiCfg(cfg) {
     _apiCfgCache = cfg;
-    try { P.localStorage.setItem(API_CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
+    safeSetStorage(API_CFG_KEY, cfg);
   }
 
   // 默认 4+1 精简底栏：私信(消息) / 通讯录(联系人) / 附近(地图地标) / 网购(钱包消费) + 「更多」抽屉
@@ -1440,7 +1474,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
     try { return P.localStorage.getItem(WELCOME_TIP_KEY) === '1'; } catch (e) { return false; }
   }
   function dismissWelcomeTip() {
-    try { P.localStorage.setItem(WELCOME_TIP_KEY, '1'); } catch (e) {}
+    safeSetStorage(WELCOME_TIP_KEY, '1');
   }
 
   const BUILTIN_APP_DESC = {
@@ -1503,7 +1537,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
       const hasStored = raw !== null && raw !== '';
       const obj = hasStored ? JSON.parse(raw) : {};
       const baseDisabled = hasStored ? {} : Object.assign({}, DEF_DISABLED_APPS);
-      const out = Object.assign({ disabledApps: baseDisabled, skinStyle: 'classic', storyContextFloors: 3, storyContextMaxChars: 1800, syncDmToMain: true, syncStoryDmToPhone: true }, obj);
+      const out = Object.assign({ disabledApps: baseDisabled, skinStyle: 'classic', storyContextFloors: 3, storyContextMaxChars: 1800, syncDmToMain: true, syncStoryDmToPhone: true, useMainPresetForDm: false }, obj);
       if (!out.disabledApps || typeof out.disabledApps !== 'object') out.disabledApps = baseDisabled;
       out.skinStyle = (out.skinStyle === 'elysium') ? 'elysium' : 'classic';
       const rawFloors = Number(out.storyContextFloors);
@@ -1512,6 +1546,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
       out.storyContextMaxChars = (Number.isFinite(rawChars) && rawChars >= 0) ? Math.floor(rawChars) : 1800;
       out.syncDmToMain = out.syncDmToMain !== false;
       out.syncStoryDmToPhone = out.syncStoryDmToPhone !== false;
+      out.useMainPresetForDm = out.useMainPresetForDm === true;
       const fa = Object.assign({}, DEF_FEED_AUTO, (obj && obj.feedAuto && typeof obj.feedAuto === 'object') ? obj.feedAuto : {});
       fa.floorStep = [1, 2, 3, 5, 10].includes(Number(fa.floorStep)) ? Number(fa.floorStep) : 2;
       fa.cooldownSec = [30, 60, 90, 180].includes(Number(fa.cooldownSec)) ? Number(fa.cooldownSec) : 90;
@@ -1531,7 +1566,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
       out.customPromptModes = cpm;
       _togglesCache = out;
       if (!hasStored) {
-        try { P.localStorage.setItem(TOGGLES_KEY, JSON.stringify(out)); } catch (e) {}
+        safeSetStorage(TOGGLES_KEY, out);
       }
       return out;
     } catch (e) {
@@ -1542,6 +1577,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
         storyContextMaxChars: 1800,
         syncDmToMain: true,
         syncStoryDmToPhone: true,
+        useMainPresetForDm: false,
         feedAuto: Object.assign({}, DEF_FEED_AUTO),
         customPrompts: Object.assign({}, DEF_CUSTOM_PROMPTS),
         customPromptModes: Object.assign({}, DEF_CUSTOM_PROMPT_MODES),
@@ -1588,6 +1624,20 @@ if(typeof module!==U&&module.exports)module.exports=api;
   }
   function getMediaBrand(sd) {
     return isWorldIsolated(sd) ? '本地快讯' : '天穹热搜';
+  }
+  function getSafeRegionName(sd) {
+    const cur = sd || readStatData() || {};
+    const reg = String((cur && cur.世界 && cur.世界.当前大区) || '').trim();
+    if (reg) return reg;
+    return isWorldIsolated(cur) ? '当前区域' : '诺亚箱庭';
+  }
+  function getFallbackNpcName(sd, idx) {
+    const cur = sd || readStatData() || {};
+    const i = Math.max(0, Number(idx) || 0) % 3;
+    if (isWorldIsolated(cur)) {
+      return ['本地联络人', '路过熟人', '街区见闻者'][i];
+    }
+    return ['值班调律员', '箱庭路人', '频段观察员'][i];
   }
   function normalizeKnownLevel(raw) {
     const s = String(raw == null ? '' : raw).trim();
@@ -1737,17 +1787,22 @@ if(typeof module!==U&&module.exports)module.exports=api;
     if (kind === 'crowd') {
       return `你是《${title}》小手机「朋友圈/论坛围观」群像互动生成器。当前大区：{{大区}}，时刻：{{时间}}。请根据正文与角色好感度生成 2~4 条鲜活的点赞与评论（被@点名角色必须回复；高好感可护短/吃醋/嘴硬，同伴间可互相拌嘴拆台）。只输出纯 JSON 对象：{"likes":["角色A","角色B"],"comments":[{"from":"角色A","replyTo":"","text":"15~45字口语评论"},{"from":"角色B","replyTo":"角色A","text":"15~45字互怼或接梗"}]}。不要输出多余文字。`;
     }
-    return `你是《${title}》箱庭「天穹早报」本地快讯编辑。当前大区：{{大区}}，时刻：{{时间}}，热搜：{{热搜}}。请结合当前大区与最新事件/余波，虚构 3 条鲜活接地气的市井快报/热搜。只输出 JSON 数组，格式：[{"tag":"本区速报","title":"不超过22字标题","body":"40~80字快报正文","spot":"具体地点"}]。不要输出任何多余文字。`;
+    const newsBrand = getMediaBrand(readStatData() || {});
+    return `你是《${title}》「${newsBrand}」本地快讯编辑。当前大区：{{大区}}，时刻：{{时间}}，热搜：{{热搜}}。请结合当前大区与最新事件/余波，虚构 3 条鲜活接地气的市井快报/热搜。只输出 JSON 数组，格式：[{"tag":"本区速报","title":"不超过22字标题","body":"40~80字快报正文","spot":"具体地点"}]。不要输出任何多余文字。`;
   }
+
+  const PUBLIC_PROMPT_KINDS = new Set(['moments', 'forum', 'news', 'crowd']);
+  const PUBLIC_STORY_FENCE = '【公开表象线索｜仅可取材路人可见的动静与传闻，严禁引用内心独白、密室私聊与未公开身份】';
 
   function resolvePromptPlaceholders(raw, sdObj, locObj, extraCtx) {
     const sd = sdObj || readStatData() || {};
     const isolated = isWorldIsolated(sd);
     const loc = locObj || loadLocal();
     const w = (sd.世界 && typeof sd.世界 === 'object') ? sd.世界 : {};
-    const curReg = String(w.当前大区 || (isolated ? '自定义大区' : '诺亚箱庭')).trim() || (isolated ? '自定义大区' : '诺亚箱庭');
+    const curReg = getSafeRegionName(sd);
     const heroName = String((sd.主角 && sd.主角.姓名) || '主角').trim() || '主角';
     const peerName = String((extraCtx && extraCtx.peer) || '').trim();
+    const kind = String((extraCtx && extraCtx.kind) || '').trim();
     const gameDate = String(w.纪年日期 || '').trim();
     const timeSlot = String(w.时间段 || '').trim();
     const timeMeta = [gameDate, timeSlot].filter(Boolean).join(' ') || nowTimeLabel();
@@ -1773,8 +1828,16 @@ if(typeof module!==U&&module.exports)module.exports=api;
       .replace(/\{\{\s*档案\s*\}\}/g, rosterText)
       .replace(/\{\{\s*卡名\s*\}\}/g, getCardTitle());
     if (/\{\{\s*正文\s*\}\}/.test(out)) {
-      const storyCtx = (extraCtx && typeof extraCtx.storyCtx === 'string') ? extraCtx.storyCtx : buildRecentStoryContext(sd);
-      out = out.replace(/\{\{\s*正文\s*\}\}/g, storyCtx || '（当前未读取主线正文）');
+      if (PUBLIC_PROMPT_KINDS.has(kind)) {
+        const pubDigest = buildPublicStoryDigest(sd, { floors: 2, maxChars: 420 });
+        const wrapped = pubDigest
+          ? `${PUBLIC_STORY_FENCE}\n${pubDigest}`
+          : `${PUBLIC_STORY_FENCE}\n（当前无公开表象线索，请仅结合大区、时段与公开事件创作）`;
+        out = out.replace(/\{\{\s*正文\s*\}\}/g, wrapped);
+      } else {
+        const storyCtx = (extraCtx && typeof extraCtx.storyCtx === 'string') ? extraCtx.storyCtx : buildRecentStoryContext(sd);
+        out = out.replace(/\{\{\s*正文\s*\}\}/g, storyCtx || '（当前未读取主线正文）');
+      }
     }
     if (/\{\{\s*往日备忘\s*\}\}/.test(out)) {
       out = out.replace(/\{\{\s*往日备忘\s*\}\}/g, String((extraCtx && extraCtx.archiveBlock) || '').trim() || '（无往日私信备忘）');
@@ -1796,10 +1859,12 @@ if(typeof module!==U&&module.exports)module.exports=api;
     const sd = sdObj || readStatData();
     const isolated = isWorldIsolated(sd);
     const loc = locObj || loadLocal();
-    const curReg = String((sd && sd.世界 && sd.世界.当前大区) || (isolated ? '自定义大区' : '诺亚箱庭')).trim() || (isolated ? '自定义大区' : '诺亚箱庭');
+    const curReg = getSafeRegionName(sd);
     const isoNote = isolated ? `\n\n【世界观隔离生效中】：当前处于独立自定义世界观「${curReg}」，严禁在论坛、热搜、动态或私信中引入诺亚箱庭、十大区、千夏学园都、极乐霓虹界等外部设定。` : '';
-    if (!raw) return String(defaultSys || '') + isoNote;
-    const resolved = resolvePromptPlaceholders(raw, sd, loc, extraCtx);
+    const pubGuardNote = PUBLIC_PROMPT_KINDS.has(effKind) ? `\n${PUBLIC_STORY_FENCE}` : '';
+    if (!raw) return String(defaultSys || '') + pubGuardNote + isoNote;
+    const ctxWithKind = Object.assign({}, (extraCtx && typeof extraCtx === 'object') ? extraCtx : {}, { kind: effKind });
+    const resolved = resolvePromptPlaceholders(raw, sd, loc, ctxWithKind);
     if (mode === 'override') {
       let finalPrompt = resolved;
       const arch = String((extraCtx && extraCtx.archiveBlock) || '');
@@ -1819,12 +1884,14 @@ if(typeof module!==U&&module.exports)module.exports=api;
           try {
             const res = _promptMiddlewares[i].fn(finalPrompt, { peer, sd, isCall: kind === 'call', host: P.ChordHost });
             if (typeof res === 'string' && res.trim()) finalPrompt = res;
-          } catch (e) {}
+          } catch (e) {
+            console.warn('[ChordPhone] prompt middleware failed:', e);
+          }
         }
       }
-      return finalPrompt + isoNote;
+      return finalPrompt + (finalPrompt.indexOf(PUBLIC_STORY_FENCE) < 0 ? pubGuardNote : '') + isoNote;
     }
-    return `${String(defaultSys || '')}\n\n【玩家自定义生成指令（最高优先级，必须严格遵守）】：\n${resolved}${isoNote}`;
+    return `${String(defaultSys || '')}${pubGuardNote}\n\n【玩家自定义生成指令（最高优先级，必须严格遵守）】：\n${resolved}${isoNote}`;
   }
 
   function buildCustomPromptBlock(kind, sdObj, locObj, extraCtx) {
@@ -1835,16 +1902,17 @@ if(typeof module!==U&&module.exports)module.exports=api;
     const sd = sdObj || readStatData();
     const isolated = isWorldIsolated(sd);
     const loc = locObj || loadLocal();
-    const curReg = String((sd && sd.世界 && sd.世界.当前大区) || (isolated ? '自定义大区' : '诺亚箱庭')).trim() || (isolated ? '自定义大区' : '诺亚箱庭');
+    const curReg = getSafeRegionName(sd);
     const isoNote = isolated ? `\n\n【世界观隔离生效中】：当前处于独立自定义世界观「${curReg}」，严禁在论坛、热搜、动态或私信中引入诺亚箱庭、十大区、千夏学园都、极乐霓虹界等外部设定。` : '';
     if (!raw) return isoNote;
-    const resolved = resolvePromptPlaceholders(raw, sd, loc, extraCtx);
+    const ctxWithKind = Object.assign({}, (extraCtx && typeof extraCtx === 'object') ? extraCtx : {}, { kind });
+    const resolved = resolvePromptPlaceholders(raw, sd, loc, ctxWithKind);
     return `\n\n【玩家自定义生成指令（最高优先级，必须严格遵守）】：\n${resolved}${isoNote}`;
   }
 
   function saveToggles(tg) {
     _togglesCache = tg;
-    try { P.localStorage.setItem(TOGGLES_KEY, JSON.stringify(tg)); } catch (e) {}
+    safeSetStorage(TOGGLES_KEY, tg);
   }
 
   const ANCIENT_HIDDEN_APPS = new Set(['market', 'forum', 'moments', 'gallery', 'nearby', 'bottle']);
@@ -1863,6 +1931,188 @@ if(typeof module!==U&&module.exports)module.exports=api;
   function isSubApiReady(cfg) {
     const c = cfg || loadApiCfg();
     return c.channel === 'sub' && !!String(c.baseUrl || '').trim() && !!String(c.apiKey || '').trim() && !!String(c.model || '').trim();
+  }
+
+  let _presetGenSeq = 0;
+  const _activePresetGenIds = new Set();
+  const _abortedPresetGenIds = new Set();
+  let _dmReqSeq = 0;
+  let _activeDmReqId = 0;
+  let _activeDmKind = '';
+  const PRESET_DM_TIMEOUT_MS = 75000;
+  const PRESET_DM_ABORTED = Symbol('PRESET_DM_ABORTED');
+
+  function getTavernGenerateApi() {
+    const th = (typeof TavernHelper !== 'undefined' && TavernHelper)
+      ? TavernHelper
+      : (P && P.TavernHelper ? P.TavernHelper : null);
+    const genFn = (th && typeof th.generate === 'function')
+      ? th.generate.bind(th)
+      : (typeof generate === 'function' ? generate : (P && typeof P.generate === 'function' ? P.generate.bind(P) : null));
+    const stopFn = (th && typeof th.stopGenerationById === 'function')
+      ? th.stopGenerationById.bind(th)
+      : (typeof stopGenerationById === 'function' ? stopGenerationById : (P && typeof P.stopGenerationById === 'function' ? P.stopGenerationById.bind(P) : null));
+    return { generate: genFn, stopGenerationById: stopFn };
+  }
+
+  function abortActivePresetGens(reason, prefix) {
+    if (!_activePresetGenIds.size) return;
+    const pfx = String(prefix || '');
+    const ids = [];
+    _activePresetGenIds.forEach(id => {
+      if (!pfx || String(id).startsWith(pfx)) ids.push(id);
+    });
+    if (!ids.length) return;
+    ids.forEach(id => {
+      _activePresetGenIds.delete(id);
+      _abortedPresetGenIds.add(id);
+      if (_abortedPresetGenIds.size > 64) {
+        const oldest = _abortedPresetGenIds.values().next().value;
+        if (oldest !== undefined) _abortedPresetGenIds.delete(oldest);
+      }
+    });
+    const gApi = getTavernGenerateApi();
+    if (!gApi.stopGenerationById) return;
+    ids.forEach(id => {
+      try {
+        Promise.resolve(gApi.stopGenerationById(id)).catch(err => {
+          console.warn(`[ChordPhone] abortActivePresetGens(${reason || 'unknown'}) stopGenerationById failed:`, err);
+        });
+      } catch (stopErr) {
+        console.warn(`[ChordPhone] abortActivePresetGens(${reason || 'unknown'}) stopGenerationById threw:`, stopErr);
+      }
+    });
+  }
+
+  function isDmPresetMode(tg) {
+    const t = tg || loadToggles();
+    return Boolean(t && t.useMainPresetForDm === true);
+  }
+
+  function isDmInstantReplyReady(cfg, tg) {
+    return isDmPresetMode(tg) || isSubApiReady(cfg);
+  }
+
+  /**
+   * 判忙守卫：返回 true 表示当前正有私信/通话即时回复在途（已弹窗拦截），调用方应立即 return；
+   * 返回 false 表示空闲，可继续发送。
+   */
+  function guardDmNotBusy() {
+    if (isDmInstantReplyReady() && ui.subThinking) {
+      try {
+        if (P.toastr && typeof P.toastr.info === 'function') {
+          P.toastr.info('对方正在回复中，请稍候或先点「取消」再发送');
+        }
+      } catch (e) {
+        console.warn('[ChordPhone] guardDmNotBusy toastr failed:', e);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  async function callMainPresetForDm(sysPrompt, recentMsgs, userMsgContent, kind) {
+    const api = getTavernGenerateApi();
+    if (!api.generate) {
+      throw new Error('当前环境未检测到 TavernHelper.generate()（请确认已启用酒馆助手 JS-Slash-Runner，或关闭「私信/通话走酒馆预设」改用独立副 API / 主聊天）');
+    }
+    const genPrefix = kind === 'call' ? 'noah_phone_call_' : 'noah_phone_dm_';
+    const genId = `${genPrefix}${Date.now()}_${++_presetGenSeq}`;
+    _activePresetGenIds.add(genId);
+    const historyPrompts = [];
+    (Array.isArray(recentMsgs) ? recentMsgs : []).slice(-8).forEach(m => {
+      if (!m || !m.content) return;
+      historyPrompts.push({
+        role: m.role === 'assistant' ? 'assistant' : 'user',
+        content: String(m.content),
+      });
+    });
+    if (!historyPrompts.length) {
+      historyPrompts.push({
+        role: 'system',
+        content: '（以下为私信/通话即时对话，按上方设定直接回复）',
+      });
+    }
+    const genCfg = {
+      user_input: String(userMsgContent || ''),
+      should_stream: true,
+      should_silence: true,
+      generation_id: genId,
+      injects: [
+        {
+          role: 'system',
+          content: String(sysPrompt || ''),
+          position: 'in_chat',
+          depth: 0,
+          should_scan: false,
+        },
+      ],
+      overrides: {
+        world_info_before: '',
+        world_info_after: '',
+        char_description: '',
+        char_personality: '',
+        scenario: '',
+        dialogue_examples: '',
+        chat_history: {
+          with_depth_entries: false,
+          author_note: '',
+          prompts: historyPrompts,
+        },
+      },
+    };
+    let timeoutId = null;
+    let isTimeout = false;
+    const timeoutPromise = new Promise((_, reject) => {
+      timeoutId = setTimeout(() => {
+        isTimeout = true;
+        try {
+          if (api.stopGenerationById) {
+            Promise.resolve(api.stopGenerationById(genId)).catch(err => {
+              console.warn('[ChordPhone] timeout stopGenerationById failed:', err);
+            });
+          }
+        } catch (stopErr) {
+          console.warn('[ChordPhone] timeout stopGenerationById threw:', stopErr);
+        }
+        reject(new Error('酒馆预设无痕生成超时（75s），已自动中止请求，请重试或切换通道。'));
+      }, PRESET_DM_TIMEOUT_MS);
+    });
+    try {
+      const rawGenPromise = Promise.resolve(api.generate(genCfg));
+      rawGenPromise.catch(err => {
+        console.warn('[ChordPhone] callMainPresetForDm raw generate rejected:', err);
+      });
+      const res = await Promise.race([rawGenPromise, timeoutPromise]);
+      if (isTimeout) throw new Error('酒馆预设无痕生成超时（75s），已自动中止请求，请重试或切换通道。');
+      if (_abortedPresetGenIds.has(genId)) return PRESET_DM_ABORTED;
+      if (res === undefined) return PRESET_DM_ABORTED;
+      let rawText = '';
+      if (typeof res === 'string') {
+        rawText = res;
+      } else if (res && typeof res === 'object') {
+        if (typeof res.content === 'string') rawText = res.content;
+        else if (typeof res.text === 'string') rawText = res.text;
+        else if (typeof res.message === 'string') rawText = res.message;
+        else if (typeof res.result === 'string') rawText = res.result;
+      }
+      const cleaned = rawText
+        .replace(/<(think|thinking|thought|cot|reasoning)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
+        .replace(/<(think|thinking|thought|cot|reasoning)\b[^>]*>[\s\S]*$/gi, '')
+        .trim();
+      if (!cleaned) {
+        if (_abortedPresetGenIds.has(genId)) return PRESET_DM_ABORTED;
+        throw new Error('酒馆预设无痕生成返回为空，请检查当前激活预设或 API 状态。');
+      }
+      return cleaned;
+    } catch (err) {
+      if (!isTimeout && _abortedPresetGenIds.has(genId)) return PRESET_DM_ABORTED;
+      throw err;
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+      _activePresetGenIds.delete(genId);
+      _abortedPresetGenIds.delete(genId);
+    }
   }
 
   function resolveApiFormat(cfg) {
@@ -1986,6 +2236,19 @@ if(typeof module!==U&&module.exports)module.exports=api;
     return (typeof P.fetch === 'function') ? P.fetch.bind(P) : (typeof fetch === 'function' ? fetch : null);
   }
 
+  const _inFlightSubAborts = new Set();
+
+  function abortAllInFlightSubApi() {
+    Array.from(_inFlightSubAborts).forEach(ac => {
+      try {
+        if (ac && typeof ac.abort === 'function') ac.abort();
+      } catch (e) {
+        console.warn('[ChordPhone] abortAllInFlightSubApi failed:', e);
+      }
+    });
+    _inFlightSubAborts.clear();
+  }
+
   async function callSubApi(messages, opts) {
     const cfg = loadApiCfg();
     const fmt = resolveApiFormat(cfg);
@@ -2009,21 +2272,78 @@ if(typeof module!==U&&module.exports)module.exports=api;
         max_tokens: Math.max(Number(cfg.maxTokens) || 0, (opts && Number(opts.maxTokens)) || 320),
       };
     }
-    let res;
+    const rawTimeout = opts && Number(opts.timeoutMs);
+    const timeoutMs = (Number.isFinite(rawTimeout) && rawTimeout >= 5000) ? Math.floor(rawTimeout) : 90000;
+    const ac = (typeof AbortController === 'function') ? new AbortController() : null;
+    const extSignal = (opts && opts.signal && typeof opts.signal.addEventListener === 'function') ? opts.signal : null;
+    let onExtAbort = null;
+    let timedOut = false;
+    let timer = 0;
+    if (ac) {
+      _inFlightSubAborts.add(ac);
+      if (extSignal) {
+        if (extSignal.aborted) {
+          try { ac.abort(); } catch (e) { console.warn('[ChordPhone] extSignal immediate abort failed:', e); }
+        } else {
+          onExtAbort = () => {
+            try { ac.abort(); } catch (e) { console.warn('[ChordPhone] extSignal abort failed:', e); }
+          };
+          extSignal.addEventListener('abort', onExtAbort, { once: true });
+        }
+      }
+      timer = setTimeout(() => {
+        timedOut = true;
+        try { ac.abort(); } catch (e) { console.warn('[ChordPhone] callSubApi timeout abort failed:', e); }
+      }, timeoutMs);
+    }
+    let data;
     try {
-      res = await fetchFn(url, { method: 'POST', headers, body: JSON.stringify(body) });
-    } catch (err) {
-      throw new Error(formatSubApiFetchError(err, url, fmt));
-    }
-    if (!res.ok) {
-      let errTxt = `HTTP ${res.status}`;
+      let res;
       try {
-        const j = await res.json();
-        if (j && j.error && j.error.message) errTxt += '：' + j.error.message;
-      } catch (e) {}
-      throw new Error(errTxt);
+        const reqInit = { method: 'POST', headers, body: JSON.stringify(body) };
+        if (ac) reqInit.signal = ac.signal;
+        res = await fetchFn(url, reqInit);
+      } catch (err) {
+        if (timedOut) {
+          throw new Error(`副 API 响应超时（${Math.round(timeoutMs / 1000)}s），请检查反代/网络或换用更快模型`);
+        }
+        if ((ac && ac.signal && ac.signal.aborted) || (err && err.name === 'AbortError')) {
+          const abErr = new Error('副 API 请求已取消');
+          abErr._isAborted = true;
+          throw abErr;
+        }
+        throw new Error(formatSubApiFetchError(err, url, fmt));
+      }
+      if (!res.ok) {
+        let errTxt = `HTTP ${res.status}`;
+        try {
+          const j = await res.json();
+          if (j && j.error && j.error.message) errTxt += '：' + j.error.message;
+        } catch (e) {
+          console.warn('[ChordPhone] callSubApi error json parse failed:', e);
+        }
+        throw new Error(errTxt);
+      }
+      try {
+        data = await res.json();
+      } catch (err) {
+        if (timedOut) {
+          throw new Error(`副 API 响应超时（${Math.round(timeoutMs / 1000)}s），请检查反代/网络或换用更快模型`);
+        }
+        if ((ac && ac.signal && ac.signal.aborted) || (err && err.name === 'AbortError')) {
+          const abErr = new Error('副 API 请求已取消');
+          abErr._isAborted = true;
+          throw abErr;
+        }
+        throw err;
+      }
+    } finally {
+      if (timer) clearTimeout(timer);
+      if (ac) _inFlightSubAborts.delete(ac);
+      if (extSignal && onExtAbort) {
+        try { extSignal.removeEventListener('abort', onExtAbort); } catch (e) { console.warn('[ChordPhone] removeEventListener abort failed:', e); }
+      }
     }
-    const data = await res.json();
     if (fmt === 'gemini') {
       const content = extractGeminiText(data);
       if (!content) {
@@ -2047,11 +2367,23 @@ if(typeof module!==U&&module.exports)module.exports=api;
     if (!url) { ui.apiStatus = { ok: false, msg: '请先填写 API 地址' }; render(); return; }
     const fetchFn = getFetchFn();
     if (!fetchFn) { ui.apiStatus = { ok: false, msg: '当前环境不支持 fetch' }; render(); return; }
+    const originChatKey = getChatKey();
     ui.apiBusy = true;
     ui.apiStatus = { ok: true, msg: fmt === 'gemini' ? '正在拉取 Gemini 模型列表…' : '正在拉取模型列表…' };
     render();
+    const ac = (typeof AbortController === 'function') ? new AbortController() : null;
+    let timedOut = false;
+    let timer = 0;
+    if (ac) {
+      _inFlightSubAborts.add(ac);
+      timer = setTimeout(() => {
+        timedOut = true;
+        try { ac.abort(); } catch (e) { console.warn('[ChordPhone] fetchSubModels timeout abort failed:', e); }
+      }, 20000);
+    }
     try {
       const reqInit = { method: 'GET' };
+      if (ac) reqInit.signal = ac.signal;
       if (fmt !== 'gemini') {
         const headers = {};
         if (cfg.apiKey) headers['Authorization'] = 'Bearer ' + String(cfg.apiKey).trim();
@@ -2060,6 +2392,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
       const res = await fetchFn(url, reqInit);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
+      if (_phoneCleaned || getChatKey() !== originChatKey) return;
       let ids = [];
       if (fmt === 'gemini') {
         const arr = Array.isArray(data && data.models) ? data.models : (Array.isArray(data && data.data) ? data.data : (Array.isArray(data) ? data : []));
@@ -2074,10 +2407,20 @@ if(typeof module!==U&&module.exports)module.exports=api;
       saveApiCfg(cfg);
       ui.apiStatus = { ok: true, msg: `已拉取 ${ids.length} 个模型（${fmt === 'gemini' ? 'Gemini 原生' : 'OpenAI 兼容'}）` };
     } catch (err) {
-      ui.apiStatus = { ok: false, msg: '拉取失败：' + formatSubApiFetchError(err, url, fmt) };
+      if (_phoneCleaned || getChatKey() !== originChatKey) return;
+      if (timedOut) {
+        ui.apiStatus = { ok: false, msg: '拉取失败：模型列表请求超时（20s），请检查 API 地址或网络' };
+      } else if ((ac && ac.signal && ac.signal.aborted) || (err && (err._isAborted || err.name === 'AbortError'))) {
+        return;
+      } else {
+        ui.apiStatus = { ok: false, msg: '拉取失败：' + formatSubApiFetchError(err, url, fmt) };
+      }
     } finally {
+      if (timer) clearTimeout(timer);
+      if (ac) _inFlightSubAborts.delete(ac);
+      if (_phoneCleaned || getChatKey() !== originChatKey) return;
       ui.apiBusy = false;
-      if (!_phoneCleaned) render();
+      render();
     }
   }
 
@@ -2125,24 +2468,103 @@ if(typeof module!==U&&module.exports)module.exports=api;
     return Array.isArray(raw) ? raw.filter(m => m && !m.is_system && !m.is_hidden) : [];
   }
 
+  function getMainChatRawUnfiltered() {
+    let raw = null;
+    try {
+      const ctx = P && P.SillyTavern && typeof P.SillyTavern.getContext === 'function' ? P.SillyTavern.getContext() : null;
+      if (ctx && Array.isArray(ctx.chat)) raw = ctx.chat;
+    } catch (e) {
+      console.warn('[ChordPhone] getMainChatRawUnfiltered ctx failed:', e);
+    }
+    if (!raw) {
+      try {
+        const gcm = (typeof getChatMessages === 'function') ? getChatMessages : (P && (P.getChatMessages || (P.TavernHelper && P.TavernHelper.getChatMessages)));
+        if (typeof gcm === 'function') {
+          const res = gcm('0-{{lastMessageId}}');
+          if (Array.isArray(res)) raw = res;
+        }
+      } catch (e) {
+        console.warn('[ChordPhone] getMainChatRawUnfiltered gcm failed:', e);
+      }
+    }
+    return Array.isArray(raw) ? raw : [];
+  }
+
   function getMainChatFloorCount() {
-    const arr = getMainChatMessagesRaw();
+    const arr = getMainChatRawUnfiltered();
     return Array.isArray(arr) ? arr.length : 0;
   }
 
+  const _SCRIPT_TAG_RE = new RegExp('<script\\b[^>]*>[\\s\\S]*?(?:<' + '/script>|$)', 'gi');
+  const _STYLE_TAG_RE = new RegExp('<style\\b[^>]*>[\\s\\S]*?(?:<' + '/style>|$)', 'gi');
+
   function stripStoryTags(rawText) {
     return String(rawText || '')
-      .replace(/<(think|thinking|thought|cot|reasoning)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
-      .replace(/<(think|thinking|thought|cot|reasoning)\b[^>]*>[\s\S]*$/gi, ' ')
-      .replace(/<UpdateVariable\b[^>]*>[\s\S]*?<\/UpdateVariable>/gi, ' ')
-      .replace(/<(chord_[a-z0-9_]+)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
-      .replace(/<recent_phone_dm\b[^>]*>[\s\S]*?<\/recent_phone_dm>/gi, ' ')
-      .replace(/<details\b[^>]*>[\s\S]*?<\/details>/gi, ' ')
-      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
-      .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<!--[\s\S]*?(?:-->|$)/g, ' ')
+      .replace(/```[\s\S]*?(?:```|$)/g, ' ')
+      .replace(/<(think|thinking|thought|cot|reasoning)\b[^>]*>[\s\S]*?(?:<\/\1>|$)/gi, ' ')
+      .replace(/<UpdateVariable\b[^>]*>[\s\S]*?(?:<\/UpdateVariable>|$)/gi, ' ')
+      .replace(/<(chord_[a-z0-9_]+)\b[^>]*>[\s\S]*?(?:<\/\1>|$)/gi, ' ')
+      .replace(/<recent_phone_dm\b[^>]*>[\s\S]*?(?:<\/recent_phone_dm>|$)/gi, ' ')
+      .replace(/<(dm|phone_dm|terminal_dm|chord_dm)\b[^>]*>[\s\S]*?(?:<\/\1>|$)/gi, ' ')
+      .replace(/<(summary|memory|status_bar|ooc|status|options|choices|hud|system_note|meta|battle_report|combat_log)\b[^>]*>[\s\S]*?(?:<\/\1>|$)/gi, ' ')
+      .replace(/<details\b[^>]*>[\s\S]*?(?:<\/details>|$)/gi, ' ')
+      .replace(_SCRIPT_TAG_RE, ' ')
+      .replace(_STYLE_TAG_RE, ' ')
+      .replace(/[\[(]\s*OOC\s*[:：][^\])]*[\])]/gi, ' ')
+      .replace(/^[ \t]*(?:【(?:战报|系统提示|系统|结算|OOC|状态栏|属性变更)】|\[(?:OOC|SYSTEM|战报)\])[^\r\n]*$/gmi, ' ')
       .replace(/<[^>]+>/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
+  }
+
+  const _PRIVATE_SENTENCE_RE = /(内心|暗自|心想|心里想|心里暗|心底|悄悄在心里|密室|私下低语|压低声音|附耳|耳语|私密|不可告人|真实身份|隐藏身份|只有你我|无人知晓|脑海中|思忖|忖道)/;
+
+  function buildPublicStoryDigest(sd, opts) {
+    const o = (opts && typeof opts === 'object') ? opts : {};
+    const floors = Math.max(1, Math.min(2, Math.floor(Number(o.floors) || 2)));
+    const maxChars = Math.max(80, Math.min(420, Math.floor(Number(o.maxChars) || 320)));
+    const curSd = sd || readStatData() || {};
+    const curReg = getSafeRegionName(curSd);
+    const locStr = String((curSd.世界 && curSd.世界.当前地点) || '').trim();
+    const rawChat = getMainChatMessagesRaw();
+    if (!Array.isArray(rawChat) || !rawChat.length) return '';
+    const publicSents = [];
+    let pickedFloors = 0;
+    for (let i = rawChat.length - 1; i >= 0 && pickedFloors < floors; i--) {
+      const m = rawChat[i];
+      if (isOpeningFormMsg(m, i)) continue;
+      const cleaned = stripStoryTags(m.mes != null ? m.mes : (m.message != null ? m.message : (m.content || '')));
+      if (!cleaned) continue;
+      pickedFloors++;
+      const sents = cleaned
+        .split(/[。！？!?\n]+/)
+        .map(s => s.trim())
+        .filter(s => s.length >= 6 && !_PRIVATE_SENTENCE_RE.test(s));
+      if (!sents.length) continue;
+      const ranked = sents.slice().sort((a, b) => {
+        const score = s => {
+          let sc = 0;
+          if (curReg && s.includes(curReg)) sc += 3;
+          if (locStr && s.includes(locStr)) sc += 3;
+          if (/(街|广场|人群|路人|热闹|商|店|馆|风声|传闻|公告|夜|午|晨|雨|雾|灯)/.test(s)) sc += 2;
+          return sc;
+        };
+        return score(b) - score(a);
+      });
+      ranked.slice(0, 3).forEach(s => publicSents.push(s));
+    }
+    if (!publicSents.length) return '';
+    let out = '';
+    for (let i = 0; i < publicSents.length; i++) {
+      const piece = publicSents[i] + '。';
+      if (out.length + piece.length > maxChars) {
+        if (!out) out = piece.slice(0, maxChars - 1) + '…';
+        break;
+      }
+      out += piece;
+    }
+    return out.trim();
   }
 
   function isOpeningFormMsg(m, idx) {
@@ -2175,11 +2597,11 @@ if(typeof module!==U&&module.exports)module.exports=api;
       ? Number(tg.storyContextMaxChars)
       : Math.max(1800, floors * 600);
     const rawCap = (typeof maxChars === 'number' && Number.isFinite(maxChars)) ? maxChars : cfgChars;
-    const cap = Math.max(0, Math.floor(rawCap));
+    const cap = rawCap <= 0 ? 4000 : Math.min(4000, Math.floor(rawCap));
     const curSd = sd || readStatData() || {};
     const isolated = isWorldIsolated(curSd);
     const w = (curSd.世界 && typeof curSd.世界 === 'object') ? curSd.世界 : {};
-    const reg = String(w.当前大区 || (isolated ? '当前世界' : '诺亚箱庭')).trim();
+    const reg = getSafeRegionName(curSd);
     const locStr = String(w.当前地点 || '').trim();
     const dateStr = String(w.纪年日期 || '').trim();
     const slotStr = String(w.时间段 || '').trim();
@@ -2204,9 +2626,6 @@ if(typeof module!==U&&module.exports)module.exports=api;
       picked.unshift((isUser ? '主角：' : '正文：') + cleaned);
     }
     if (!picked.length && !snapLine) return '';
-    if (cap === 0) {
-      return (snapLine ? snapLine + '\n' : '') + picked.join('\n');
-    }
     const budget = Math.max(120, cap - (snapLine ? snapLine.length + 1 : 0));
     const perFloor = Math.max(80, Math.floor(budget / Math.max(1, picked.length)));
     const bodyLines = picked.map(line => clipHeadTail(line, perFloor));
@@ -2492,15 +2911,16 @@ if(typeof module!==U&&module.exports)module.exports=api;
 
   function parseStoryDmAttrs(attrStr) {
     const out = {};
-    const re = /([a-zA-Z_-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+    const re = /([a-zA-Z_-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/g;
     let m;
     while ((m = re.exec(String(attrStr || ''))) !== null) {
-      out[String(m[1] || '').toLowerCase()] = (m[2] != null ? m[2] : (m[3] != null ? m[3] : '')).trim();
+      const val = m[2] != null ? m[2] : (m[3] != null ? m[3] : (m[4] != null ? m[4] : ''));
+      out[String(m[1] || '').toLowerCase()] = val.trim();
     }
     return out;
   }
 
-  function extractExplicitStoryDms(rawText, heroName, sd, loc) {
+  function extractExplicitStoryDms(rawText, heroName, sd, loc, isUserFloor) {
     const stripped = String(rawText || '')
       .replace(/<(think|thinking|thought|cot|reasoning)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
       .replace(/<(think|thinking|thought|cot|reasoning)\b[^>]*>[\s\S]*$/gi, ' ')
@@ -2508,18 +2928,24 @@ if(typeof module!==U&&module.exports)module.exports=api;
       .replace(/<recent_phone_dm\b[^>]*>[\s\S]*?<\/recent_phone_dm>/gi, ' ');
     const results = [];
     let seq = 0;
+    const heroStr = String(heroName || '').trim();
     const isHero = nm => {
       const s = String(nm || '').trim();
-      return s === '主角' || s === '我' || (heroName && s === heroName);
+      return s === '主角' || s === '我' || (heroStr && s === heroStr);
     };
+    const heroEsc = heroStr ? heroStr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : '';
+    const heroPrefixRe = new RegExp(`^(?:主角|我${heroEsc ? '|' + heroEsc : ''})[：:]\\s*`);
     const pushItem = (rawPeer, rawSender, rawBody, rawTime) => {
       const content = sanitizeStoryDmText(rawBody, 600);
       if (!content) return;
       const cleanSenderRaw = sanitizeStoryDmText(rawSender, 36);
       const heroSent = isHero(cleanSenderRaw);
-      const peer = normalizeStoryDmPeer(heroSent ? rawPeer : (rawPeer || cleanSenderRaw), sd, loc);
+      const candidatePeer = (!heroSent && (!rawPeer || isHero(rawPeer)))
+        ? cleanSenderRaw
+        : (heroSent ? rawPeer : (rawPeer || cleanSenderRaw));
+      const peer = normalizeStoryDmPeer(candidatePeer, sd, loc);
       if (!peer || isHero(peer)) return;
-      const sender = heroSent ? (heroName || '主角') : normalizeStoryDmPeer(cleanSenderRaw || peer, sd, loc);
+      const sender = heroSent ? (heroStr || '主角') : normalizeStoryDmPeer(cleanSenderRaw || peer, sd, loc);
       const timeLbl = sanitizeStoryDmText(rawTime || '', 24);
       const hash = hashStoryDmStr(peer + '|' + sender + '|' + content.replace(/\s+/g, ''));
       results.push({ peer, 发送者: sender, 内容: content, 时间: timeLbl, seq: seq++, hash });
@@ -2534,16 +2960,32 @@ if(typeof module!==U&&module.exports)module.exports=api;
         pushItem(toAttr || fromAttr, fromAttr, body, timeAttr);
       } else if (toAttr) {
         String(body || '').split(/\r?\n/).forEach(line => {
-          const lm = line.trim().match(/^([^：:\s]{1,24})[：:]\s*(.+)$/);
-          if (lm) pushItem(toAttr, lm[1], lm[2], timeAttr);
+          const cleanedLine = line.trim().replace(/^(?:>[ \t]*|[-*•][ \t]+)+/, '').trim();
+          const lm = cleanedLine.match(/^(\*{1,2})?([^：:*\s]{1,24})(?:\1[ \t]*[：:]|[ \t]*[：:]\1)[ \t]*(.+)$/);
+          if (lm) {
+            const msgBody = String(lm[3] || '').trim();
+            pushItem(toAttr, lm[2], msgBody, timeAttr);
+          }
         });
       }
       return '\n';
     });
-    const lineRe = /^[ \t]*【(?:诺亚终端|随身终端|终端私信|私信)[·・:\s]+([^】\r\n]{1,28})】[ \t]*[:：]?[ \t]*([^\r\n]{1,360})$/gm;
+    const lineRe = /^[ \t]*(?:>[ \t]*|[-*•][ \t]+)?(\*{1,2})?【(?:诺亚终端|随身终端|终端私信|私信)[·・:：\s]+([^】\r\n]{1,28})】(\*{1,2})?[ \t]*[:：]?[ \t]*([^\r\n]{1,360})$/gm;
     let lm;
     while ((lm = lineRe.exec(remainder)) !== null) {
-      pushItem(lm[1], lm[1], lm[2], '');
+      const openStars = lm[1] || '';
+      const peerRaw = lm[2] || '';
+      const closeStars = lm[3] || '';
+      let body = String(lm[4] || '').trim();
+      if (openStars && !closeStars && body.endsWith(openStars)) {
+        body = body.slice(0, -openStars.length).trim();
+      }
+      let senderRaw = isUserFloor ? (heroStr || '主角') : peerRaw;
+      if (heroPrefixRe.test(body)) {
+        body = body.replace(heroPrefixRe, '').trim();
+        senderRaw = heroStr || '主角';
+      }
+      pushItem(peerRaw, senderRaw, body, '');
     }
     return results;
   }
@@ -2556,18 +2998,47 @@ if(typeof module!==U&&module.exports)module.exports=api;
       const loc = loadLocal();
       if (!loc.storyDmMirror || typeof loc.storyDmMirror !== 'object') loc.storyDmMirror = {};
       if (!loc.storyDmFloorSig || typeof loc.storyDmFloorSig !== 'object') loc.storyDmFloorSig = {};
-      const rawMsgs = getMainChatMessagesRaw();
+      const rawUnf = (typeof getMainChatRawUnfiltered === 'function') ? getMainChatRawUnfiltered() : [];
+      const rawMsgs = rawUnf.length ? rawUnf : getMainChatMessagesRaw();
       const curFloor = rawMsgs.length;
       const sd = readStatData() || {};
       const heroName = String((sd.主角 && sd.主角.姓名) || '主角').trim() || '主角';
       const curW = (sd.世界 && typeof sd.世界 === 'object') ? sd.世界 : {};
       let mutated = false;
+      const touchedPeers = new Set();
+      const prunePeerReadState = p => {
+        if (!p) return;
+        const arr = Array.isArray(loc.storyDmMirror[p]) ? loc.storyDmMirror[p] : [];
+        if (!arr.length) {
+          if (loc.storyDmMirror[p] !== undefined) { delete loc.storyDmMirror[p]; mutated = true; }
+          if (loc.storyReadCounts && loc.storyReadCounts[p] !== undefined) { delete loc.storyReadCounts[p]; mutated = true; }
+          if (loc.storyReadKeys && loc.storyReadKeys[p] !== undefined) { delete loc.storyReadKeys[p]; mutated = true; }
+          return;
+        }
+        const aliveKeys = new Set(arr.map(it => getStoryMsgReadKey(it)).filter(Boolean));
+        if (loc.storyReadKeys && Array.isArray(loc.storyReadKeys[p])) {
+          const kept = loc.storyReadKeys[p].filter(k => aliveKeys.has(k));
+          if (kept.length !== loc.storyReadKeys[p].length) {
+            mutated = true;
+            if (kept.length) loc.storyReadKeys[p] = kept;
+            else delete loc.storyReadKeys[p];
+          }
+        }
+        if (loc.storyReadCounts && loc.storyReadCounts[p] != null) {
+          const clamped = Math.min(Number(loc.storyReadCounts[p] || 0), arr.length);
+          if (clamped !== Number(loc.storyReadCounts[p] || 0)) {
+            loc.storyReadCounts[p] = clamped;
+            mutated = true;
+          }
+        }
+      };
       const purgeFloor = floorIdx => {
         Object.keys(loc.storyDmMirror).forEach(p => {
           const arr = Array.isArray(loc.storyDmMirror[p]) ? loc.storyDmMirror[p] : [];
           const next = arr.filter(it => !it || Number(it.floorIdx) !== floorIdx);
           if (next.length !== arr.length) {
             mutated = true;
+            touchedPeers.add(p);
             if (next.length) loc.storyDmMirror[p] = next;
             else delete loc.storyDmMirror[p];
           }
@@ -2580,30 +3051,65 @@ if(typeof module!==U&&module.exports)module.exports=api;
           mutated = true;
         }
       });
+      if (loc.storyReadKeys && typeof loc.storyReadKeys === 'object') {
+        Object.keys(loc.storyReadKeys).forEach(p => {
+          const keys = Array.isArray(loc.storyReadKeys[p]) ? loc.storyReadKeys[p] : null;
+          if (!keys) return;
+          const pruned = keys.filter(k => {
+            const mFl = String(k || '').match(/^(-?\d+):/);
+            if (!mFl) return false;
+            const fl = Number(mFl[1]);
+            return Number.isFinite(fl) && fl >= 0 && fl < curFloor;
+          });
+          if (pruned.length !== keys.length) {
+            mutated = true;
+            if (pruned.length) loc.storyReadKeys[p] = pruned;
+            else delete loc.storyReadKeys[p];
+          }
+        });
+      }
       Object.keys(loc.storyDmMirror).forEach(p => {
         const arr = Array.isArray(loc.storyDmMirror[p]) ? loc.storyDmMirror[p] : [];
         const next = arr.filter(it => it && Number.isFinite(Number(it.floorIdx)) && Number(it.floorIdx) >= 0 && Number(it.floorIdx) < curFloor);
         if (next.length !== arr.length) {
           mutated = true;
-          if (next.length) loc.storyDmMirror[p] = next;
-          else delete loc.storyDmMirror[p];
+          if (next.length) {
+            loc.storyDmMirror[p] = next;
+            if (loc.storyReadCounts && loc.storyReadCounts[p] != null) {
+              loc.storyReadCounts[p] = Math.min(Number(loc.storyReadCounts[p] || 0), next.length);
+            }
+          } else {
+            delete loc.storyDmMirror[p];
+            if (loc.storyReadCounts) delete loc.storyReadCounts[p];
+            if (loc.storyReadKeys) delete loc.storyReadKeys[p];
+          }
         }
       });
       const startIdx = Math.max(0, curFloor - 60);
       for (let i = startIdx; i < curFloor; i++) {
         const m = rawMsgs[i];
-        if (!m) continue;
+        if (!m || m.is_system || m.is_hidden) {
+          if (loc.storyDmFloorSig[String(i)]) {
+            delete loc.storyDmFloorSig[String(i)];
+            purgeFloor(i);
+            mutated = true;
+          }
+          continue;
+        }
         const swipeId = (m.swipe_id != null && m.swipe_id !== '') ? String(m.swipe_id) : '0';
         const rawText = String(m.mes != null ? m.mes : (m.message || ''));
         const sig = `${swipeId}:${rawText.length}:${hashStoryDmStr(rawText)}`;
         if (!force && loc.storyDmFloorSig[String(i)] === sig) continue;
         purgeFloor(i);
-        const extracted = extractExplicitStoryDms(rawText, heroName, sd, loc);
+        const isUserFloor = Boolean(m.is_user || m.role === 'user');
+        const extracted = extractExplicitStoryDms(rawText, heroName, sd, loc, isUserFloor);
         if (extracted.length) {
           const baseTs = Number(m.send_date && Date.parse(m.send_date)) || (Date.now() - (curFloor - i) * 1000);
           extracted.forEach(item => {
+            touchedPeers.add(item.peer);
             if (!Array.isArray(loc.storyDmMirror[item.peer])) loc.storyDmMirror[item.peer] = [];
             loc.storyDmMirror[item.peer].push({
+              peer: item.peer,
               发送者: item.发送者,
               内容: item.内容,
               时间: item.时间 || String(curW.时间段 || '').trim() || '',
@@ -2625,6 +3131,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
         loc.storyDmFloorSig[String(i)] = sig;
         mutated = true;
       }
+      touchedPeers.forEach(p => prunePeerReadState(p));
       if (mutated) saveLocal(loc);
       return mutated;
     } catch (e) {
@@ -2651,28 +3158,127 @@ if(typeof module!==U&&module.exports)module.exports=api;
       if (v === '主角' || v === '我' || (heroName && v === heroName)) return '__HERO__';
       return v || String(peer || '');
     };
-    const normBody = c => String(c || '').replace(/\s+/g, '');
+    const normBody = c => String(c || '').replace(/[\s\u3000]+/g, '').trim();
+    const readMsgFloor = m => {
+      if (!m || typeof m !== 'object') return null;
+      if (m.floorIdx != null && Number.isFinite(Number(m.floorIdx))) return Number(m.floorIdx);
+      if (m.floorAt != null && Number.isFinite(Number(m.floorAt))) return Number(m.floorAt);
+      return null;
+    };
+    const readMsgTs = m => {
+      if (!m || typeof m !== 'object') return 0;
+      const v = Number(m._ts || m.ts || 0);
+      return Number.isFinite(v) && v > 0 ? v : 0;
+    };
     const combined = mvuMsgs.concat(storyMsgs, subMsgs, echoes);
+    const seenByFp = new Map();
     const out = [];
     for (let i = 0; i < combined.length; i++) {
       const item = combined[i];
       if (!item || typeof item !== 'object') continue;
       const bodyKey = normBody(item.内容);
       const senderKey = normSender(item.发送者);
+      const itemFloor = readMsgFloor(item);
+      const itemTs = readMsgTs(item);
       if (bodyKey) {
-        let dup = false;
-        const winStart = Math.max(0, out.length - 10);
-        for (let j = out.length - 1; j >= winStart; j--) {
-          const prev = out[j];
-          if (normSender(prev.发送者) === senderKey && normBody(prev.内容) === bodyKey) {
-            dup = true;
-            break;
+        const fpKey = `${senderKey}|${bodyKey}`;
+        const prevList = seenByFp.get(fpKey);
+        if (prevList && prevList.length) {
+          let dup = false;
+          for (let j = prevList.length - 1; j >= 0; j--) {
+            const prev = prevList[j];
+            if (prev._prio === item._prio) continue;
+            const prevFloor = prev._fl;
+            const prevTs = prev._tsVal;
+            if (prevFloor != null && itemFloor != null) {
+              if (Math.abs(prevFloor - itemFloor) <= 2) { dup = true; break; }
+            } else if (prevTs > 0 && itemTs > 0) {
+              if (Math.abs(prevTs - itemTs) <= 180000) {
+                dup = true;
+                if (prev._fromMvu && prevFloor == null && item._fromStory && itemFloor != null && out[prev._outIdx]) {
+                  prev._fl = itemFloor;
+                  out[prev._outIdx] = Object.assign({}, out[prev._outIdx], {
+                    floorIdx: itemFloor,
+                    ts: out[prev._outIdx].ts || itemTs,
+                    _sortFloor: itemFloor,
+                  });
+                }
+                break;
+              }
+            } else if (prev._fromMvu && prevFloor == null && !prev._inheritedFloor && item._fromStory && itemFloor != null) {
+              dup = true;
+              prev._inheritedFloor = true;
+              prev._fl = itemFloor;
+              if (itemTs > 0 && prev._tsVal === 0) prev._tsVal = itemTs;
+              if (out[prev._outIdx]) {
+                out[prev._outIdx] = Object.assign({}, out[prev._outIdx], {
+                  floorIdx: itemFloor,
+                  ts: out[prev._outIdx].ts || itemTs,
+                  _sortFloor: itemFloor,
+                  _sortTs: out[prev._outIdx]._sortTs || itemTs,
+                });
+              }
+              break;
+            }
           }
+          if (dup) continue;
         }
-        if (dup) continue;
+        const metaRec = { _prio: item._prio, _fromMvu: Boolean(item._fromMvu), _inheritedFloor: false, _fl: itemFloor, _tsVal: itemTs, _outIdx: out.length };
+        if (prevList) prevList.push(metaRec);
+        else seenByFp.set(fpKey, [metaRec]);
       }
-      out.push(item);
+      out.push(Object.assign({}, item, { _sortSeq: out.length, _sortFloor: itemFloor, _sortTs: itemTs }));
     }
+    let maxKnownFloor = -1;
+    const flooredWithTs = [];
+    for (let i = 0; i < out.length; i++) {
+      const it = out[i];
+      if (it._sortFloor != null) {
+        if (it._sortFloor > maxKnownFloor) maxKnownFloor = it._sortFloor;
+        if (it._sortTs > 0) flooredWithTs.push({ fl: it._sortFloor, ts: it._sortTs });
+      }
+    }
+    flooredWithTs.sort((a, b) => a.ts - b.ts || a.fl - b.fl);
+    const trackOrderOf = it => {
+      if (it._fromStory) return 0;
+      if (it._fromMvu) return 1;
+      if (it.source === 'echo') return 3;
+      return 2;
+    };
+    const fallbackFloor = maxKnownFloor >= 0 ? (maxKnownFloor + 1) : 0;
+    for (let i = 0; i < out.length; i++) {
+      const it = out[i];
+      let skFloor = it._sortFloor;
+      if (skFloor == null) {
+        if (it._sortTs > 0 && flooredWithTs.length) {
+          let anchored = fallbackFloor;
+          if (it._sortTs < flooredWithTs[0].ts) {
+            anchored = flooredWithTs[0].fl - 0.5;
+          } else {
+            anchored = flooredWithTs[flooredWithTs.length - 1].fl + 0.5;
+            for (let k = flooredWithTs.length - 1; k >= 0; k--) {
+              if (it._sortTs >= flooredWithTs[k].ts) {
+                anchored = flooredWithTs[k].fl + 0.5;
+                break;
+              }
+            }
+          }
+          skFloor = anchored;
+        } else {
+          skFloor = fallbackFloor;
+        }
+      }
+      it._skFloor = Number.isFinite(skFloor) ? skFloor : fallbackFloor;
+      it._skTs = it._sortTs > 0 ? it._sortTs : 0;
+      it._skTrack = trackOrderOf(it);
+      it._skSeq = it._sortSeq;
+    }
+    out.sort((a, b) =>
+      (a._skFloor - b._skFloor)
+      || (a._skTs - b._skTs)
+      || (a._skTrack - b._skTrack)
+      || (a._skSeq - b._skSeq)
+    );
     return out;
   }
 
@@ -2724,7 +3330,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
     const isolated = isWorldIsolated(sd);
     const roster = (!isolated && P.__njRoster && P.__njRoster[peer]) ? P.__njRoster[peer] : null;
     const bond = (sd && sd.羁绊 && sd.羁绊[peer]) ? sd.羁绊[peer] : null;
-    const region = String((sd && sd.世界 && sd.世界.当前大区) || (isolated ? '自定义大区' : '诺亚箱庭'));
+    const region = getSafeRegionName(sd);
     const gameDate = String((sd && sd.世界 && sd.世界.纪年日期) || '').trim();
     const timeSlot = String((sd && sd.世界 && sd.世界.时间段) || '').trim();
     const curFloor = getMainChatFloorCount();
@@ -2772,7 +3378,13 @@ if(typeof module!==U&&module.exports)module.exports=api;
   }
 
   async function triggerSubApiReply(peer, userDisplayContent, mainFallbackText, opts) {
+    if (ui.subThinking) return;
     const isCall = !!(opts && opts.isCall);
+    const originChatKey = getChatKey();
+    const reqId = ++_dmReqSeq;
+    _activeDmReqId = reqId;
+    _activeDmKind = isCall ? 'call' : 'dm';
+    const isStaleReq = () => _phoneCleaned || getChatKey() !== originChatKey || reqId !== _activeDmReqId;
     const sd = readStatData();
     const loc = loadLocal();
     const curFloor = getMainChatFloorCount();
@@ -2832,18 +3444,22 @@ if(typeof module!==U&&module.exports)module.exports=api;
     const msgs = [{ role: 'system', content: sysPrompt }].concat(recentMsgs.slice(-8));
     const nowTag = `[此刻·${[curDate, curSlot].filter(Boolean).join(' ') || '当前'}·第${curFloor}楼]`;
     msgs.push({ role: 'user', content: `${nowTag} ${userDisplayContent}` });
+    const usePreset = isDmPresetMode();
     ui.subThinking = true;
     ui.subError = null;
     render();
     let deferredBurst = false;
     try {
-      const reply = await callSubApi(msgs);
-      if (_phoneCleaned) return;
+      const reply = usePreset
+        ? await callMainPresetForDm(sysPrompt, recentMsgs.slice(-8), `${nowTag} ${userDisplayContent}`, isCall ? 'call' : 'dm')
+        : await callSubApi(msgs);
+      if (isStaleReq() || reply === PRESET_DM_ABORTED) return;
       const cleanReply = String(reply || '')
         .replace(/^\s*[\[\【](?:(?:此刻|刚刚|较早前|往日|早期往日私信|\d+天前)[^\]\】]*|[^\]\】]{1,24}·第\d+楼)[\]\】]\s*/gm, '')
         .trim();
       const parsed = parseStickerFromMsg({ 内容: cleanReply }, peer);
       if (isCall) {
+        if (isStaleReq()) return;
         const replyObj = {
           发送者: peer,
           内容: cleanReply,
@@ -2868,6 +3484,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
           chunks = [parts[0], parts[1], parts.slice(2).join('\n')];
         }
         const pushBubble = (textChunk, isLast) => {
+          if (isStaleReq()) return;
           const obj = {
             发送者: peer,
             内容: textChunk,
@@ -2883,7 +3500,6 @@ if(typeof module!==U&&module.exports)module.exports=api;
         if (chunks.length <= 1) {
           pushBubble(chunks[0], true);
         } else {
-          const originChatKey = getChatKey();
           deferredBurst = true;
           pushBubble(chunks[0], false);
           if (ui.open && !isPhoneInputFocused()) render();
@@ -2891,26 +3507,33 @@ if(typeof module!==U&&module.exports)module.exports=api;
           chunks.slice(1).forEach((seg, idx) => {
             const isLast = (idx === chunks.length - 2);
             scheduleManagedTimeout(() => {
-              if (getChatKey() !== originChatKey) {
-                if (isLast) ui.subThinking = false;
+              if (isStaleReq()) {
+                if (isLast && reqId === _activeDmReqId) {
+                  ui.subThinking = false;
+                  _activeDmKind = '';
+                }
                 return;
               }
               pushBubble(seg, isLast);
-              if (isLast) ui.subThinking = false;
+              if (isLast) {
+                ui.subThinking = false;
+                _activeDmKind = '';
+              }
               finishFeedRender('chat');
             }, (idx + 1) * 900);
           });
         }
       }
     } catch (err) {
-      if (_phoneCleaned) return;
+      if (isStaleReq()) return;
       ui.subError = {
-        msg: '副 API 调用失败：' + (err && err.message ? err.message : String(err)),
+        msg: (usePreset ? '酒馆预设无痕生成失败：' : '副 API 调用失败：') + (err && err.message ? err.message : String(err)),
         fallbackText: mainFallbackText,
       };
     } finally {
-      if (!deferredBurst) {
+      if (!deferredBurst && reqId === _activeDmReqId && getChatKey() === originChatKey) {
         ui.subThinking = false;
+        _activeDmKind = '';
         if (!_phoneCleaned) render();
       }
     }
@@ -3008,14 +3631,25 @@ if(typeof module!==U&&module.exports)module.exports=api;
     render();
   }
 
-  function endCall() {
+  function endCall(opts) {
+    const silent = Boolean(opts && opts.silent);
     if (callTimerId) { clearInterval(callTimerId); callTimerId = null; }
     if (!ui.call || !ui.call.active) return;
+    if (_activeDmKind === 'call') {
+      abortActivePresetGens('end_call', 'noah_phone_call_');
+      _activeDmReqId = ++_dmReqSeq;
+      _activeDmKind = '';
+      ui.subThinking = false;
+    }
     const peer = ui.call.peer;
     const dur = formatCallDur((Date.now() - ui.call.startMs) / 1000);
     ui.call = null;
-    appendSubMsg(peer, { 发送者: '主角', 内容: `[语音/视频通话 时长 ${dur}]`, 时间: nowTimeLabel() });
-    render();
+    if (!silent) {
+      const curSd = readStatData() || {};
+      const heroName = String((curSd.主角 && curSd.主角.姓名) || '主角').trim() || '主角';
+      appendSubMsg(peer, { 发送者: heroName, 内容: `[语音/视频通话 时长 ${dur}]`, 时间: nowTimeLabel() });
+      render();
+    }
   }
 
   function parseLooseJson(raw) {
@@ -3047,8 +3681,8 @@ if(typeof module!==U&&module.exports)module.exports=api;
     return '';
   }
 
-  function zoneKeyToLabel(zk) {
-    return (zk && ZONE_LABELS[zk]) ? ZONE_LABELS[zk] : (zk || '诺亚箱庭');
+  function zoneKeyToLabel(zk, sd) {
+    return (zk && ZONE_LABELS[zk]) ? ZONE_LABELS[zk] : (zk || getSafeRegionName(sd));
   }
 
   function getTeamNames(sd) {
@@ -3129,7 +3763,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
     const ck = getChatKey();
     _localCacheKey = ck;
     _localCacheObj = obj;
-    try { P.localStorage.setItem(ck, JSON.stringify(obj)); } catch (e) {}
+    safeSetStorage(ck, obj);
   }
 
   let _darkBgCacheTs = 0;
@@ -3472,19 +4106,39 @@ if(typeof module!==U&&module.exports)module.exports=api;
     const shouldSend = (opts && typeof opts.autoSend === 'boolean') ? opts.autoSend : (loc.autoSend !== false);
     const ta = doc.getElementById('send_textarea');
     if (ta) {
+      const btn = shouldSend ? doc.getElementById('send_but') : null;
+      if (shouldSend && btn && btn.disabled) {
+        try {
+          if (P.toastr && typeof P.toastr.warning === 'function') {
+            P.toastr.warning('主聊天正在生成中，请稍候再发送');
+          }
+        } catch (e) {
+          console.warn('[ChordPhone] sendToChat toastr warning failed:', e);
+        }
+        return false;
+      }
       const prev = ta.value ? (ta.value.trim() + '\n') : '';
       ta.value = prev + msg;
       ta.dispatchEvent(new Event('input', { bubbles: true }));
-      if (shouldSend) {
-        const btn = doc.getElementById('send_but');
-        if (btn && !btn.disabled) scheduleManagedTimeout(() => { try { btn.click(); } catch (e) {} }, 60);
+      if (shouldSend && btn && !btn.disabled) {
+        const originChatKey = getChatKey();
+        scheduleManagedTimeout(() => {
+          if (_phoneCleaned || getChatKey() !== originChatKey) return;
+          try {
+            if (!btn.disabled) btn.click();
+          } catch (e) {
+            console.warn('[ChordPhone] sendToChat click failed:', e);
+          }
+        }, 60);
       }
       return true;
     }
     try {
       const setChat = (typeof setChatText === 'function') ? setChatText : P.setChatText;
       if (typeof setChat === 'function') { setChat(msg); return true; }
-    } catch (e) {}
+    } catch (e) {
+      console.warn('[ChordPhone] sendToChat setChatText failed:', e);
+    }
     return false;
   }
 
@@ -3518,7 +4172,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
   function collectWorldEvents(sd) {
     const w = (sd && sd.世界 && typeof sd.世界 === 'object') ? sd.世界 : {};
     const isolated = isWorldIsolated(sd);
-    const curReg = String(w.当前大区 || (isolated ? '当前区域' : '诺亚箱庭')).trim();
+    const curReg = getSafeRegionName(sd);
     const out = [];
     const seen = Object.create(null);
     const rawActiveZones = Array.isArray(w.激活大区) && w.激活大区.length ? w.激活大区 : (Array.isArray(w.活跃大区) && w.活跃大区.length ? w.活跃大区 : null);
@@ -3948,33 +4602,161 @@ if(typeof module!==U&&module.exports)module.exports=api;
     return loc.clearWatermark;
   }
 
-  function getPeerUnreadCount(peer, mvuArr, locObj) {
+  const STORY_READ_KEYS_CAP = 160;
+
+  function getStoryMsgReadKey(m) {
+    if (!m || typeof m !== 'object') return '';
+    const fl = Number.isFinite(Number(m.floorIdx)) ? Number(m.floorIdx) : -1;
+    const sw = (m.swipeId != null && m.swipeId !== '') ? String(m.swipeId) : '0';
+    const sq = Number.isFinite(Number(m.seq)) ? Number(m.seq) : 0;
+    const hs = m.hash
+      ? String(m.hash)
+      : hashStoryDmStr(String(m.peer || '') + '|' + String(m.发送者 || '') + '|' + String(m.内容 || '').replace(/\s+/g, ''));
+    return `${fl}:${sw}:${sq}:${hs}`;
+  }
+
+  function markStoryPeerRead(loc, peer, storyArr) {
+    if (!loc || !peer) return false;
+    if (!loc.storyReadCounts || typeof loc.storyReadCounts !== 'object') loc.storyReadCounts = {};
+    if (!loc.storyReadKeys || typeof loc.storyReadKeys !== 'object') loc.storyReadKeys = {};
+    const arr = Array.isArray(storyArr) ? storyArr : [];
+    const curFloor = getMainChatRawUnfiltered().length;
+    const rawPrevKeys = Array.isArray(loc.storyReadKeys[peer]) ? loc.storyReadKeys[peer] : [];
+    const prevKeys = curFloor > 0
+      ? rawPrevKeys.filter(k => {
+        const mFl = String(k || '').match(/^(-?\d+):/);
+        if (!mFl) return false;
+        const fl = Number(mFl[1]);
+        return Number.isFinite(fl) && fl >= 0 && fl < curFloor;
+      })
+      : rawPrevKeys.slice();
+    let dirty = prevKeys.length !== rawPrevKeys.length;
+    if (!arr.length && !prevKeys.length) {
+      if (loc.storyReadKeys[peer] !== undefined) { delete loc.storyReadKeys[peer]; dirty = true; }
+      if (loc.storyReadCounts[peer] !== undefined) { delete loc.storyReadCounts[peer]; dirty = true; }
+      return dirty;
+    }
+    const keySet = new Set(prevKeys);
+    const merged = prevKeys.slice();
+    for (let i = 0; i < arr.length; i++) {
+      const k = getStoryMsgReadKey(arr[i]);
+      if (k && !keySet.has(k)) {
+        keySet.add(k);
+        merged.push(k);
+        dirty = true;
+      }
+    }
+    const capped = merged.length > STORY_READ_KEYS_CAP ? merged.slice(-STORY_READ_KEYS_CAP) : merged;
+    if (capped.length) {
+      if (dirty || !Array.isArray(loc.storyReadKeys[peer]) || capped.length !== rawPrevKeys.length) {
+        loc.storyReadKeys[peer] = capped;
+        dirty = true;
+      }
+    } else if (loc.storyReadKeys[peer] !== undefined) {
+      delete loc.storyReadKeys[peer];
+      dirty = true;
+    }
+    if (arr.length !== Number(loc.storyReadCounts[peer] || 0)) {
+      loc.storyReadCounts[peer] = arr.length;
+      dirty = true;
+    }
+    return dirty;
+  }
+
+  function getPeerStoryUnreadCount(peer, mvuArr, locObj, sdObj) {
+    if (Date.now() < _clearBadgesOptimisticUntil) return 0;
+    const tg = loadToggles();
+    if (tg && tg.syncStoryDmToPhone === false) return 0;
+    const loc = locObj || loadLocal();
+    const storyArr = (loc && loc.storyDmMirror && Array.isArray(loc.storyDmMirror[peer])) ? loc.storyDmMirror[peer] : [];
+    if (!storyArr.length) return 0;
+    const hasKeyStore = Boolean(loc && loc.storyReadKeys && Array.isArray(loc.storyReadKeys[peer]) && loc.storyReadKeys[peer].length > 0);
+    const readKeySet = hasKeyStore ? new Set(loc.storyReadKeys[peer]) : null;
+    let startIdx = 0;
+    if (!hasKeyStore) {
+      const rawSeen = Math.max(0, Number((loc && loc.storyReadCounts && loc.storyReadCounts[peer]) || 0));
+      const effSeen = Math.min(rawSeen, storyArr.length);
+      if (effSeen >= storyArr.length) return 0;
+      startIdx = effSeen;
+    }
+    const sd = sdObj || readStatData() || {};
+    const heroName = String((sd.主角 && sd.主角.姓名) || '').trim();
+    const normBody = c => String(c || '').replace(/[\s\u3000]+/g, '').trim();
+    const mvuBodySet = new Set();
+    (Array.isArray(mvuArr) ? mvuArr : []).forEach(m => {
+      if (m && typeof m === 'object' && m.内容) mvuBodySet.add(normBody(m.内容));
+    });
+    let cnt = 0;
+    for (let i = startIdx; i < storyArr.length; i++) {
+      const m = storyArr[i];
+      if (!m || typeof m !== 'object') continue;
+      if (readKeySet && readKeySet.has(getStoryMsgReadKey(m))) continue;
+      const sender = String(m.发送者 || '').trim();
+      if (sender === '主角' || sender === '我' || (heroName && sender === heroName)) continue;
+      const bodyKey = normBody(m.内容);
+      if (bodyKey && mvuBodySet.has(bodyKey)) continue;
+      cnt += 1;
+    }
+    return cnt;
+  }
+
+  function getStoryDmUnread(sdObj, locObj) {
+    if (Date.now() < _clearBadgesOptimisticUntil) return 0;
+    const tg = loadToggles();
+    if (tg && tg.syncStoryDmToPhone === false) return 0;
+    const sd = sdObj || readStatData() || {};
+    const loc = locObj || loadLocal();
+    const dm = (sd && sd.终端 && sd.终端.私信 && typeof sd.终端.私信 === 'object') ? sd.终端.私信 : {};
+    const storyMap = (loc && loc.storyDmMirror && typeof loc.storyDmMirror === 'object') ? loc.storyDmMirror : {};
+    let total = 0;
+    Object.keys(storyMap).forEach(peer => {
+      total += getPeerStoryUnreadCount(peer, dm[peer], loc, sd);
+    });
+    return total;
+  }
+
+  function getPeerUnreadCount(peer, mvuArr, locObj, sdObj) {
     if (Date.now() < _clearBadgesOptimisticUntil) return 0;
     const loc = locObj || loadLocal();
+    const sd = sdObj || readStatData() || {};
+    const heroName = String((sd.主角 && sd.主角.姓名) || '').trim();
+    const isHeroSender = m => {
+      if (!m || typeof m !== 'object') return false;
+      if (m.from === 'me') return true;
+      const s = String(m.发送者 || '').trim();
+      return s === '主角' || s === '我' || (heroName && s === heroName);
+    };
     const arr = Array.isArray(mvuArr) ? mvuArr : [];
     const wmObj = (loc && loc.clearWatermark && loc.clearWatermark.dm && typeof loc.clearWatermark.dm === 'object') ? loc.clearWatermark.dm : {};
     const rawWm = Math.max(0, Number(wmObj[peer] || 0));
     const effWm = rawWm > 0 ? Math.min(rawWm, arr.length) : 0;
     const hasReadFlag = arr.some(m => m && typeof m === 'object' && typeof m.已读 === 'boolean');
+    let mvuUnread = 0;
     if (hasReadFlag) {
-      let cnt = 0;
       for (let i = effWm; i < arr.length; i++) {
         const m = arr[i];
-        if (m && m.已读 === false) cnt += 1;
+        if (m && m.已读 === false && !isHeroSender(m)) mvuUnread += 1;
       }
-      return cnt;
+    } else {
+      const seen = Math.min(arr.length, Math.max(Number((loc && loc.readCounts && loc.readCounts[peer]) || 0), effWm));
+      for (let i = seen; i < arr.length; i++) {
+        const m = arr[i];
+        if (m && typeof m === 'object' && !isHeroSender(m)) mvuUnread += 1;
+      }
     }
-    const seen = Math.max(Number((loc && loc.readCounts && loc.readCounts[peer]) || 0), effWm);
-    return Math.max(0, arr.length - seen);
+    return mvuUnread + getPeerStoryUnreadCount(peer, arr, loc, sd);
   }
 
-  function getDmUnread(sd, locObj) {
+  function getDmUnread(sdObj, locObj) {
     if (Date.now() < _clearBadgesOptimisticUntil) return 0;
+    const sd = sdObj || readStatData() || {};
     let total = 0;
     const loc = locObj || loadLocal();
     const dm = (sd && sd.终端 && sd.终端.私信 && typeof sd.终端.私信 === 'object') ? sd.终端.私信 : {};
-    Object.keys(dm).forEach(peer => {
-      total += getPeerUnreadCount(peer, dm[peer], loc);
+    const storyMap = (loadToggles().syncStoryDmToPhone !== false && loc && loc.storyDmMirror && typeof loc.storyDmMirror === 'object') ? loc.storyDmMirror : {};
+    const peerKeys = new Set(Object.keys(dm).concat(Object.keys(storyMap)));
+    peerKeys.forEach(peer => {
+      total += getPeerUnreadCount(peer, dm[peer], loc, sd);
     });
     const invites = (sd && sd.终端 && Array.isArray(sd.终端.待处理邀约)) ? sd.终端.待处理邀约 : [];
     const rawInvWm = Math.max(0, Number((loc && loc.clearWatermark && loc.clearWatermark.inviteCount) || 0));
@@ -3986,12 +4768,19 @@ if(typeof module!==U&&module.exports)module.exports=api;
       if ((!st || st === '待处理') && inv.已读 !== true) total += 1;
     }
     if (Array.isArray(loc.wsTipoffs)) {
-      loc.wsTipoffs.forEach(t => { if (t && !t.read && !t.dismissed) total += 1; });
+      const seenMap = (loc.wsTipoffSeen && typeof loc.wsTipoffSeen === 'object') ? loc.wsTipoffSeen : {};
+      loc.wsTipoffs.forEach(t => {
+        if (!t || t.read || t.dismissed) return;
+        const seenKey = t.nodeId ? ('calnode_' + t.nodeId) : (t.evKey || '');
+        if (seenKey && seenMap[seenKey] && seenMap[seenKey].peer === '已读归档') return;
+        total += 1;
+      });
     }
     return total;
   }
 
-  function getUnreadTotal(sd) {
+  function getUnreadTotal(sdObj) {
+    const sd = sdObj || readStatData() || {};
     const loc = loadLocal();
     let total = isAppEnabled('chat') ? Math.max(getDmUnread(sd, loc), Math.max(0, Number(badges.chat) || 0)) : 0;
     Object.keys(badges).forEach(k => {
@@ -4041,12 +4830,18 @@ if(typeof module!==U&&module.exports)module.exports=api;
       return touched;
     }, { silentEvent: true });
 
-    // 2) 清空本地私信计数、双写 clearWatermark 与 wsTipoffSeen 全键，防 2.5s 期满与跨刷新回弹
+    // 2) 清空本地私信计数、storyReadKeys/storyReadCounts、双写 clearWatermark 与 wsTipoffSeen 全键，防 2.5s 期满与跨刷新回弹
+    if (!loc.storyReadCounts || typeof loc.storyReadCounts !== 'object') loc.storyReadCounts = {};
+    if (!loc.storyReadKeys || typeof loc.storyReadKeys !== 'object') loc.storyReadKeys = {};
     const dm = (sd && sd.终端 && sd.终端.私信 && typeof sd.终端.私信 === 'object') ? sd.终端.私信 : {};
     Object.keys(dm).forEach(peer => {
       const arr = Array.isArray(dm[peer]) ? dm[peer] : [];
       loc.readCounts[peer] = arr.length;
       wm.dm[peer] = arr.length;
+    });
+    const storyMirrorMap = (loc.storyDmMirror && typeof loc.storyDmMirror === 'object') ? loc.storyDmMirror : {};
+    Object.keys(storyMirrorMap).forEach(peer => {
+      markStoryPeerRead(loc, peer, storyMirrorMap[peer]);
     });
     const invites = (sd && sd.终端 && Array.isArray(sd.终端.待处理邀约)) ? sd.终端.待处理邀约 : [];
     wm.inviteCount = invites.length;
@@ -4223,9 +5018,14 @@ if(typeof module!==U&&module.exports)module.exports=api;
       const ae = doc.activeElement;
       const sh = doc.getElementById(SHELL_ID);
       if (!ae || !sh || !sh.contains || !sh.contains(ae)) return false;
+      if (ae.isContentEditable) return true;
       const tag = String(ae.tagName || '').toUpperCase();
       return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
     } catch (e) { return false; }
+  }
+
+  function isPhoneEditProtected() {
+    return isPhoneInputFocused() || Boolean(ui.editingPostKey);
   }
 
   function getForumPostKey(p, idx) {
@@ -4254,74 +5054,251 @@ if(typeof module!==U&&module.exports)module.exports=api;
     return `${msgSig}|${w.纪年日期 || ''}|${w.时间段 || ''}|${w.当前大区 || ''}|${mLen}|${fLen}`;
   }
 
+  const SEEN_FEED_HASH_CAP = 150;
+  let _rosterRotateOffset = 0;
+
+  function fnv1aBase36(str) {
+    const s = String(str || '');
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0).toString(36);
+  }
+
+  function normalizeFeedText(raw, curReg, curTime) {
+    let s = String(raw || '').toLowerCase();
+    if (curReg) {
+      const regEsc = String(curReg).toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      s = s.replace(new RegExp(regEsc, 'g'), '');
+    }
+    if (curTime) {
+      const tmEsc = String(curTime).toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      s = s.replace(new RegExp(tmEsc, 'g'), '');
+    }
+    return s
+      .replace(/^[^：:\n]{1,14}[：:]/, '')
+      .replace(/【[^】]{1,12}】/g, '')
+      .replace(/[\s\u3000.,，。！？!?:：;；、'"“”‘’()（）\[\]~～…·・#\-_—]+/g, '')
+      .trim();
+  }
+
+  function feedJaccardSim(normA, normB) {
+    if (!normA || !normB) return 0;
+    if (normA === normB) return 1;
+    if (normA.length < 2 || normB.length < 2) return 0;
+    const setA = new Set();
+    for (let i = 0; i < normA.length - 1; i++) setA.add(normA.slice(i, i + 2));
+    const setB = new Set();
+    for (let i = 0; i < normB.length - 1; i++) setB.add(normB.slice(i, i + 2));
+    let inter = 0;
+    setA.forEach(g => { if (setB.has(g)) inter++; });
+    const union = setA.size + setB.size - inter;
+    return union > 0 ? (inter / union) : 0;
+  }
+
+  function isFeedTextSimDup(normNew, normOld) {
+    if (!normNew || !normOld) return false;
+    if (normNew === normOld) return true;
+    const minLen = Math.min(normNew.length, normOld.length);
+    if (minLen < 12) return false;
+    const threshold = minLen <= 28 ? 0.62 : 0.50;
+    return feedJaccardSim(normNew, normOld) >= threshold;
+  }
+
+  function recordSeenFeedHash(loc, key) {
+    if (!loc || !key) return;
+    if (!Array.isArray(loc.seenFeedHashes)) loc.seenFeedHashes = [];
+    if (loc.seenFeedHashes.indexOf(key) < 0) {
+      loc.seenFeedHashes.push(key);
+      if (loc.seenFeedHashes.length > SEEN_FEED_HASH_CAP) {
+        loc.seenFeedHashes = loc.seenFeedHashes.slice(-SEEN_FEED_HASH_CAP);
+      }
+    }
+  }
+
+  function computeFeedItemHash(kind, titleText, bodyText, curReg, curTime, tplId) {
+    const pfx = kind === 'forum' ? 'f:' : (kind === 'news' ? 'n:' : 'm:');
+    if (tplId) return pfx + 't_' + fnv1aBase36(String(tplId));
+    const nt = titleText ? normalizeFeedText(titleText, curReg, curTime) : '';
+    const nb = normalizeFeedText(bodyText, curReg, curTime);
+    const seed = kind === 'forum' ? (nt + '|' + nb.slice(0, 60)) : (nt ? (nt + '|' + nb.slice(0, 60)) : nb.slice(0, 80));
+    return pfx + fnv1aBase36(seed);
+  }
+
+  function isFeedDuplicate(kind, titleText, bodyText, existing, loc, curReg, curTime, tplId) {
+    const seenArr = (loc && Array.isArray(loc.seenFeedHashes)) ? loc.seenFeedHashes : [];
+    const hKey = computeFeedItemHash(kind, titleText, bodyText, curReg, curTime, tplId);
+    if (seenArr.indexOf(hKey) >= 0) return { dup: true, hashKey: hKey };
+    if (tplId && Array.isArray(existing) && existing.some(x => x && x._tplId === tplId)) {
+      return { dup: true, hashKey: hKey };
+    }
+    const normTitle = titleText ? normalizeFeedText(titleText, curReg, curTime) : '';
+    const normBody = normalizeFeedText(bodyText, curReg, curTime);
+    const list = Array.isArray(existing) ? existing : [];
+    for (let i = 0; i < list.length; i++) {
+      const it = list[i];
+      if (!it || typeof it !== 'object') continue;
+      if (kind === 'forum') {
+        const oldTitle = normalizeFeedText(it.标题 || '', curReg, curTime);
+        const oldBody = normalizeFeedText(it.内容 || '', curReg, curTime);
+        if (isFeedTextSimDup(normTitle, oldTitle) || isFeedTextSimDup(normBody, oldBody)) {
+          return { dup: true, hashKey: hKey };
+        }
+      } else if (kind === 'news') {
+        const oldTitle = normalizeFeedText(it.title || '', curReg, curTime);
+        const oldBody = normalizeFeedText(it.body || '', curReg, curTime);
+        if (isFeedTextSimDup(normTitle, oldTitle) || isFeedTextSimDup(normBody, oldBody)) {
+          return { dup: true, hashKey: hKey };
+        }
+      } else {
+        const oldBody = normalizeFeedText(it.内容 || '', curReg, curTime);
+        if (isFeedTextSimDup(normBody, oldBody)) {
+          return { dup: true, hashKey: hKey };
+        }
+      }
+    }
+    return { dup: false, hashKey: hKey };
+  }
+
+  function computeFeedStateDigest(sd) {
+    const curSd = sd || readStatData() || {};
+    const fl = getCurrentFloorCount();
+    const reg = getSafeRegionName(curSd);
+    const tm = String((curSd.世界 && curSd.世界.时间段) || '').trim();
+    const evSig = collectWorldEvents(curSd).slice(0, 3)
+      .map(e => `${e.dist || ''}:${e.title || ''}:${e.stage || ''}`)
+      .join('|');
+    return `${fl}|${reg}|${tm}|${evSig}`;
+  }
+
+  function rotateRosterSample(names, count) {
+    const arr = Array.isArray(names) ? names.filter(Boolean) : [];
+    if (arr.length <= count) return arr;
+    const offset = (_rosterRotateOffset++ * 3) % arr.length;
+    const rotated = arr.slice(offset).concat(arr.slice(0, offset));
+    return rotated.slice(0, count);
+  }
+
   function buildLocalFallbackFeeds(kind, sd) {
-    const curReg = String((sd && sd.世界 && sd.世界.当前大区) || '诺亚箱庭').trim() || '诺亚箱庭';
+    const isolated = isWorldIsolated(sd);
+    const curReg = getSafeRegionName(sd);
     const curTime = String((sd && sd.世界 && sd.世界.时间段) || '此刻').trim() || '此刻';
     const evs = collectWorldEvents(sd).slice(0, 2);
-    const roster = getRosterNames(sd).slice(0, 6);
-    const p1 = roster[0] || '值班调律员';
-    const p2 = roster[1] || '箱庭路人';
-    const p3 = roster[2] || '频段观察员';
+    const roster = rotateRosterSample(getRosterNames(sd), 6);
+    const p1 = roster[0] || getFallbackNpcName(sd, 0);
+    const p2 = roster[1] || getFallbackNpcName(sd, 1);
+    const p3 = roster[2] || getFallbackNpcName(sd, 2);
+    const regKey = fnv1aBase36(curReg);
     if (kind === 'moments') {
-      const items = [];
+      const pool = [];
       if (evs.length) {
         const ev = evs[0];
-        items.push({
+        pool.push({
+          _tplId: `m_ev_${regKey}_${fnv1aBase36(ev.title || '')}`,
           发布者: p1,
           大区: ev.dist || curReg,
           时间: curTime,
-          内容: `刚刷到风声：${ev.title || '本地异动'}（${ev.stage || '进行中'}）。${ev.clue ? ev.clue.slice(0, 64) : '街区气氛有点微妙，经过附近记得留意频段通知。'}`,
+          内容: `刚刷到风声：${ev.title || '本地异动'}（${ev.stage || '进行中'}）。${ev.clue ? ev.clue.slice(0, 64) : '街区气氛有点微妙，经过附近记得多留意周边动静。'}`,
           点赞: [p2],
           评论: [`${p2}：我也注意到了，稍后去现场看看。`],
           _local: true,
         });
       }
-      items.push({
-        发布者: p2,
-        大区: curReg,
-        时间: curTime,
-        内容: `${curReg}的${curTime}还挺适合出来透透气。有人在附近吗？刚路过街角新开的饮品摊，招牌特调意外不错。`,
-        点赞: [p1],
-        评论: [],
-        _local: true,
-      });
-      if (items.length < 3) {
-        items.push({
+      pool.push(
+        {
+          _tplId: `m_drink_${regKey}`,
+          发布者: p2,
+          大区: curReg,
+          时间: curTime,
+          内容: `刚路过${curReg}街角新开的饮品摊，招牌特调意外顺口。有人在附近吗，顺便带一杯？`,
+          点赞: [p1],
+          评论: [],
+          _local: true,
+        },
+        {
+          _tplId: `m_street_${regKey}`,
+          发布者: p1,
+          大区: curReg,
+          时间: curTime,
+          内容: `${curReg}主街今天比平时热闹不少，临街几家铺子都挂出了新招牌，路过时差点没认出来。`,
+          点赞: [p3],
+          评论: [`${p3}：我也看到了，晚上估计人会更多。`],
+          _local: true,
+        },
+        {
+          _tplId: `m_sky_${regKey}`,
           发布者: p3,
           大区: curReg,
           时间: curTime,
-          内容: `【频段巡检】${curReg}公共信号满格。终端离线速报已就绪——配置独立副 API 或推进主剧情即可自动刷出更多同伴实时动态。`,
+          内容: `忙完手头杂务出来透口气，${curReg}这边的风吹着挺舒服，难得偷闲半小时。`,
+          点赞: [p2],
+          评论: [],
+          _local: true,
+        },
+        {
+          _tplId: `m_ping_${regKey}`,
+          发布者: p3,
+          大区: curReg,
+          时间: curTime,
+          内容: isolated
+            ? `【本地速报】${curReg}公共通讯正常。配置独立副 API 或推进主剧情即可自动刷出更多同伴实时动态。`
+            : `【频段巡检】${curReg}公共信号满格。离线速报已就绪——配置独立副 API 或推进主剧情即可自动刷出更多同伴实时动态。`,
           点赞: [],
           评论: [],
           _local: true,
-        });
-      }
-      return items.slice(0, 3);
+        }
+      );
+      return pool;
     }
     const posts = [];
     if (evs.length) {
       const ev = evs[0];
       posts.push({
+        _tplId: `f_ev_${regKey}_${fnv1aBase36(ev.title || '')}`,
         版块: ev.dist || curReg,
         标题: `【风向标】${ev.title || curReg + '最新动向'}，有人在现场吗？`,
         楼主: p1,
         热度: 68,
-        内容: `${ev.clue || '刚收到周边频段播报，看起来这事还会继续发酵。'} 目前进度「${ev.stage || '观察中'}」，知情人士来聊聊？`,
+        内容: `${ev.clue || '刚收到周边传来的消息，看起来这事还会继续发酵。'} 目前进度「${ev.stage || '观察中'}」，知情人士来聊聊？`,
         回复: [`${p2}：刚路过那边，确实围了不少人。`, `${p3}：插个眼，等后续前线播报。`],
         _local: true,
       });
     }
-    posts.push({
-      版块: curReg,
-      标题: `${curReg}${curTime}摸鱼闲聊楼：今天有什么新鲜事？`,
-      楼主: p2,
-      热度: 42,
-      内容: `最近${curReg}物价和街区热度都在波动，大家手头有什么隐藏好去处或靠谱委托，欢迎在本楼交换情报。`,
-      回复: [`${p1}：先占个前排，晚点整理一份本区打卡清单。`],
-      _local: true,
-    });
-    if (posts.length < 3) {
-      posts.push({
+    posts.push(
+      {
+        _tplId: `f_chat_${regKey}`,
+        版块: curReg,
+        标题: `${curReg}摸鱼闲聊楼：最近街区有什么新鲜事？`,
+        楼主: p2,
+        热度: 42,
+        内容: `最近${curReg}物价和街区热度都在波动，大家手头有什么隐藏好去处或靠谱委托，欢迎在本楼交换情报。`,
+        回复: [`${p1}：先占个前排，晚点整理一份本区打卡清单。`],
+        _local: true,
+      },
+      {
+        _tplId: `f_food_${regKey}`,
+        版块: curReg,
+        标题: `${curReg}夜宵与小馆避雷贴，欢迎补充`,
+        楼主: p1,
+        热度: 51,
+        内容: `最近连跑几家巷子里的老店，有几家味道稳得不行，也有两家缩水严重，大伙都常去哪家？`,
+        回复: [`${p3}：东口那家热汤面永远的神，就是收摊早。`],
+        _local: true,
+      },
+      {
+        _tplId: `f_bounty_${regKey}`,
+        版块: curReg,
+        标题: `最近${curReg}委托板挂出来的新活有人接吗？`,
+        楼主: p3,
+        热度: 39,
+        内容: `路过公告栏瞅了一眼，报酬看着还行但要求写得有点含糊，有没有接过同类的老哥说下坑不坑。`,
+        回复: [`${p2}：建议先打听清楚雇主底细再签。`],
+        _local: true,
+      },
+      {
+        _tplId: `f_notice_${regKey}`,
         版块: '全区',
         标题: '【公告】跨区匿名茶水间长期开放中',
         楼主: p3,
@@ -4329,9 +5306,9 @@ if(typeof module!==U&&module.exports)module.exports=api;
         内容: '当前展示为本地活态速报。在右上角「⚙ 设置」配置独立副 API 后，新楼层、切入应用或定时轮询会自动刷出各区鲜活热帖（0 消耗主 API）。',
         回复: [],
         _local: true,
-      });
-    }
-    return posts.slice(0, 3);
+      }
+    );
+    return posts;
   }
 
   function safeMediaUrl(raw) {
@@ -4504,7 +5481,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
   }
 
   function buildLocalFallbackNews(sd) {
-    const curReg = String((sd && sd.世界 && sd.世界.当前大区) || '诺亚箱庭').trim() || '诺亚箱庭';
+    const curReg = getSafeRegionName(sd);
     const curTime = String((sd && sd.世界 && sd.世界.时间段) || '此刻').trim() || '此刻';
     const evs = collectWorldEvents(sd).slice(0, 2);
     const items = [];
@@ -4513,7 +5490,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
       items.push({
         tag: '本地速报',
         title: `${ev.title || curReg + '街区异动'}（${ev.stage || '发酵中'}）`,
-        body: ev.clue ? ev.clue.slice(0, 90) : `${ev.dist || curReg}周边频段捕获到最新风声，街头行人都在议论此事。`,
+        body: ev.clue ? ev.clue.slice(0, 90) : `${ev.dist || curReg}周边传出最新风声，街头行人都在议论此事。`,
         spot: ev.dist || curReg,
         _local: true,
       });
@@ -4529,12 +5506,13 @@ if(typeof module!==U&&module.exports)module.exports=api;
   }
 
   function buildLocalFallbackNearby(sd) {
-    const curReg = String((sd && sd.世界 && sd.世界.当前大区) || '诺亚箱庭').trim() || '诺亚箱庭';
+    const isolated = isWorldIsolated(sd);
+    const curReg = getSafeRegionName(sd);
     const curTime = String((sd && sd.世界 && sd.世界.时间段) || nowTimeLabel()).trim() || nowTimeLabel();
     const roster = getRosterNames(sd).slice(0, 6);
     const evs = collectWorldEvents(sd).slice(0, 1);
-    const p1 = roster[0] || '值班调律员';
-    const p2 = roster[1] || '过路熟人';
+    const p1 = roster[0] || getFallbackNpcName(sd, 0);
+    const p2 = roster[1] || getFallbackNpcName(sd, 1);
     const list = [
       {
         char: p1,
@@ -4545,8 +5523,8 @@ if(typeof module!==U&&module.exports)module.exports=api;
       },
       {
         char: p2,
-        spot: `${curReg}中继广场`,
-        text: `终端雷达捕获到附近频段信号，随时可以发出碰面邀约。`,
+        spot: isolated ? `${curReg}中心广场` : `${curReg}中继广场`,
+        text: isolated ? `附近街区人来人往，随时可以发出碰面邀约。` : `终端雷达捕获到附近频段信号，随时可以发出碰面邀约。`,
         time: nowTimeLabel(),
         _local: true,
       },
@@ -4559,7 +5537,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
     const zones = (P.__njCharZone && typeof P.__njCharZone === 'object') ? P.__njCharZone : {};
     const zKey = zones[chosen] || '';
     const curTime = String((sd && sd.世界 && sd.世界.时间段) || '此刻').trim() || '此刻';
-    const zoneLbl = zoneKeyToLabel(zKey);
+    const zoneLbl = zoneKeyToLabel(zKey, sd);
     return {
       kind: 'fish',
       char: chosen,
@@ -4576,8 +5554,13 @@ if(typeof module!==U&&module.exports)module.exports=api;
   function finishFeedRender(kind) {
     if (_phoneCleaned) return;
     if (ui.open) {
-      if (isPhoneInputFocused()) _pendingFeedRender = true;
-      else render();
+      if (isPhoneEditProtected()) {
+        _pendingFeedRender = true;
+        updateFabBadge();
+        syncDockBadgesDom();
+      } else {
+        render();
+      }
     } else {
       updateFabBadge();
     }
@@ -4593,25 +5576,40 @@ if(typeof module!==U&&module.exports)module.exports=api;
     const cdMs = getFeedCooldownMs();
     if (!manual && lastTs && (Date.now() - lastTs) < cdMs) return;
 
+    const sd = readStatData();
+    const curReg = getSafeRegionName(sd);
+    const curTime = String((sd && sd.世界 && sd.世界.时间段) || nowTimeLabel()).trim() || nowTimeLabel();
+    const stateDigest = computeFeedStateDigest(sd);
+
     if (!isSubApiReady()) {
-      const sd = readStatData();
       const loc = loadLocal();
       const cacheKey = kind === 'moments' ? 'momentsCache' : 'forumCache';
       const existing = Array.isArray(loc[cacheKey]) ? loc[cacheKey] : [];
-      const fallbackItems = buildLocalFallbackFeeds(kind, sd);
-      const sigSet = new Set(existing.map(x => kind === 'moments'
-        ? `${String(x && x.发布者 || '')}::${String(x && x.内容 || '').slice(0, 28)}`
-        : `${String(x && x.标题 || '')}::${String(x && x.楼主 || '')}`));
+      const fallbackPool = buildLocalFallbackFeeds(kind, sd);
       let added = 0;
-      fallbackItems.forEach(item => {
-        const sig = kind === 'moments'
-          ? `${String(item.发布者 || '')}::${String(item.内容 || '').slice(0, 28)}`
-          : `${String(item.标题 || '')}::${String(item.楼主 || '')}`;
-        if (!sigSet.has(sig)) { sigSet.add(sig); existing.push(item); added++; }
-      });
+      for (let i = 0; i < fallbackPool.length && added < 3; i++) {
+        const item = fallbackPool[i];
+        const chk = isFeedDuplicate(
+          kind,
+          kind === 'forum' ? item.标题 : '',
+          item.内容 || '',
+          existing,
+          loc,
+          curReg,
+          curTime,
+          item._tplId
+        );
+        if (!chk.dup) {
+          existing.push(item);
+          recordSeenFeedHash(loc, chk.hashKey);
+          added++;
+        }
+      }
       loc[cacheKey] = existing.slice(-30);
       loc.lastFeedAt[kind] = Date.now();
       loc.lastFeedMode[kind] = 'local';
+      if (!loc.lastFeedDigest || typeof loc.lastFeedDigest !== 'object') loc.lastFeedDigest = { moments: '', forum: '', news: '' };
+      loc.lastFeedDigest[kind] = stateDigest;
       saveLocal(loc);
       if (added > 0 && (!ui.open || ui.appId !== kind)) {
         setBadge(kind, Math.min(99, (Number(badges[kind]) || 0) + added));
@@ -4621,29 +5619,37 @@ if(typeof module!==U&&module.exports)module.exports=api;
       return;
     }
 
+    const originChatKey = getChatKey();
     _feedLocks[kind] = true;
     if (kind === 'moments') ui.momentsBusy = true;
     else ui.forumBusy = true;
     if (manual) ui.feedErr = null;
     if (ui.open && ui.appId === kind && !isPhoneInputFocused()) render();
 
-    const sd = readStatData();
-    const curReg = String((sd.世界 && sd.世界.当前大区) || '诺亚箱庭');
-    const curTime = String((sd.世界 && sd.世界.时间段) || nowTimeLabel());
-    const roster = getRosterNames(sd).slice(0, 8);
+    const roster = rotateRosterSample(getRosterNames(sd), 8);
     const evs = collectWorldEvents(sd).slice(0, 3).map(e => `${e.dist || curReg}:${e.title}(${e.stage})`).join('；');
+    const pubDigest = buildPublicStoryDigest(sd, { floors: 2, maxChars: kind === 'forum' ? 420 : 320 });
+    const cacheKeyNow = kind === 'moments' ? 'momentsCache' : 'forumCache';
+    const prevItems = Array.isArray(locNow[cacheKeyNow]) ? locNow[cacheKeyNow].slice(-10) : [];
+    const negLines = prevItems.map(x => {
+      if (!x || typeof x !== 'object') return '';
+      if (kind === 'forum') return `${String(x.标题 || '').slice(0, 20)}（${String(x.内容 || '').replace(/\s+/g, ' ').slice(0, 18)}）`;
+      return `${String(x.发布者 || '')}:${String(x.内容 || '').replace(/\s+/g, ' ').slice(0, 22)}`;
+    }).filter(Boolean);
     const sysBase = kind === 'moments'
-      ? `你是《${getCardTitle()}》小手机「同伴动态」生成器。请结合当前大区、时段、同伴与近期世界动态，生成 2~3 条鲜活口语化的角色朋友圈动态。只输出纯 JSON 数组，格式：[{"发布者":"角色名","大区":"大区名","时间":"时段或HH:MM","内容":"25~80字动态正文","点赞":["角色A"],"评论":["角色B：简短吐槽"]}]。不要输出任何多余文字。`
-      : `你是《${getCardTitle()}》小手机「匿名论坛」生成器。请结合当前大区、时段与近期世界动态，生成 2~3 条接地气的吃瓜/情报/闲聊帖。只输出纯 JSON 数组，格式：[{"版块":"大区名或全区","标题":"不超过22字标题","楼主":"匿名马甲或角色名","热度":56,"内容":"40~90字主楼内容","回复":["路人甲：简短跟帖","路人乙：补刀回复"]}]。不要输出任何多余文字。`;
+      ? `你是《${getCardTitle()}》小手机「同伴动态」生成器。请结合当前大区、时段、同伴与近期公开动向，生成 2~3 条鲜活口语化的角色朋友圈动态。只输出纯 JSON 数组，格式：[{"发布者":"角色名","大区":"大区名","时间":"时段或HH:MM","内容":"25~80字动态正文","点赞":["角色A"],"评论":["角色B：简短吐槽"]}]。不要输出任何多余文字。`
+      : `你是《${getCardTitle()}》小手机「匿名论坛」生成器。请结合当前大区、时段与近期公开动向，生成 2~3 条接地气的吃瓜/情报/闲聊帖。只输出纯 JSON 数组，格式：[{"版块":"大区名或全区","标题":"不超过22字标题","楼主":"匿名马甲或角色名","热度":56,"内容":"40~90字主楼内容","回复":["路人甲：简短跟帖","路人乙：补刀回复"]}]。不要输出任何多余文字。`;
     const sys = composeSystemPrompt(kind, sysBase, sd, locNow);
     const hotTopics = Array.isArray(locNow.hotTopics) ? locNow.hotTopics.filter(Boolean) : [];
     const customBoards = Array.isArray(locNow.customBoards) ? locNow.customBoards.filter(Boolean) : [];
     const hotLine = hotTopics.length ? `\n当前全服热议风向（请优先围绕这些热搜词条发酵创作）：${hotTopics.map(t => '#' + t).join('、')}` : '';
     const boardLine = (kind === 'forum' && customBoards.length) ? `\n可用自定义版块：${customBoards.join('、')}` : '';
-    const usr = `当前大区：${curReg}，时段：${curTime}\n常见角色：${roster.join('、') || '本区同伴'}\n近期风向：${evs || '日常平稳'}${hotLine}${boardLine}`;
+    const digestLine = pubDigest ? `\n${PUBLIC_STORY_FENCE}\n${pubDigest}` : '';
+    const negLine = negLines.length ? `\n【严禁同义复读｜近期已发列表（请换全新切口、视角或日常细节）】：\n- ${negLines.join('\n- ')}` : '';
+    const usr = `当前大区：${curReg}，时段：${curTime}\n本轮参考角色：${roster.join('、') || getFallbackNpcName(sd, 0)}\n近期风向：${evs || '日常平稳'}${hotLine}${boardLine}${digestLine}${negLine}`;
 
     callSubApi([{ role: 'system', content: sys }, { role: 'user', content: usr }], { maxTokens: 520 }).then(raw => {
-      if (_phoneCleaned) return;
+      if (_phoneCleaned || getChatKey() !== originChatKey) return;
       const arr = parseLooseJson(raw);
       if (!Array.isArray(arr) || !arr.length) {
         if (manual) ui.feedErr = { kind, msg: '副 API 返回格式无法解析，请稍后重试。' };
@@ -4652,9 +5658,6 @@ if(typeof module!==U&&module.exports)module.exports=api;
       const loc = loadLocal();
       const cacheKey = kind === 'moments' ? 'momentsCache' : 'forumCache';
       const existing = Array.isArray(loc[cacheKey]) ? loc[cacheKey] : [];
-      const sigSet = new Set(existing.map(x => kind === 'moments'
-        ? `${String(x && x.发布者 || '')}::${String(x && x.内容 || '').slice(0, 28)}`
-        : `${String(x && x.标题 || '')}::${String(x && x.楼主 || '')}`));
       let added = 0;
       arr.slice(0, 3).forEach(item => {
         if (!item || typeof item !== 'object') return;
@@ -4662,41 +5665,52 @@ if(typeof module!==U&&module.exports)module.exports=api;
           const content = String(item.内容 || '').trim();
           if (!content) return;
           const clean = {
-            发布者: String(item.发布者 || roster[0] || '匿名同伴').trim(),
+            发布者: String(item.发布者 || roster[0] || getFallbackNpcName(sd, 0)).trim(),
             大区: String(item.大区 || curReg).trim(),
             时间: String(item.时间 || nowTimeLabel()).trim(),
             内容: content,
             点赞: Array.isArray(item.点赞) ? item.点赞.map(String).slice(0, 8) : [],
             评论: Array.isArray(item.评论) ? item.评论.map(String).slice(0, 5) : [],
           };
-          const sig = `${clean.发布者}::${clean.内容.slice(0, 28)}`;
-          if (!sigSet.has(sig)) { sigSet.add(sig); existing.push(clean); added++; }
+          const chk = isFeedDuplicate('moments', '', clean.内容, existing, loc, curReg, curTime, '');
+          if (!chk.dup) {
+            existing.push(clean);
+            recordSeenFeedHash(loc, chk.hashKey);
+            added++;
+          }
         } else {
           const title = String(item.标题 || '').trim();
           if (!title) return;
           const clean = {
             版块: String(item.版块 || curReg || '全区').trim(),
             标题: title,
-            楼主: String(item.楼主 || '匿名路人').trim(),
+            楼主: String(item.楼主 || getFallbackNpcName(sd, 1)).trim(),
             热度: Math.max(10, Number(item.热度) || 38),
             内容: String(item.内容 || title).trim(),
             回复: Array.isArray(item.回复) ? item.回复.map(String).slice(0, 6) : [],
           };
-          const sig = `${clean.标题}::${clean.楼主}`;
-          if (!sigSet.has(sig)) { sigSet.add(sig); existing.push(clean); added++; }
+          const chk = isFeedDuplicate('forum', clean.标题, clean.内容, existing, loc, curReg, curTime, '');
+          if (!chk.dup) {
+            existing.push(clean);
+            recordSeenFeedHash(loc, chk.hashKey);
+            added++;
+          }
         }
       });
       loc[cacheKey] = existing.slice(-30);
       loc.lastFeedAt[kind] = Date.now();
       loc.lastFeedMode[kind] = 'sub';
+      if (!loc.lastFeedDigest || typeof loc.lastFeedDigest !== 'object') loc.lastFeedDigest = { moments: '', forum: '', news: '' };
+      loc.lastFeedDigest[kind] = stateDigest;
       saveLocal(loc);
       if (added > 0 && (!ui.open || ui.appId !== kind)) {
         setBadge(kind, Math.min(99, (Number(badges[kind]) || 0) + added));
       }
     }).catch(err => {
-      if (_phoneCleaned) return;
+      if (_phoneCleaned || getChatKey() !== originChatKey) return;
       if (manual) ui.feedErr = { kind, msg: '刷新失败：' + (err && err.message ? err.message : String(err)) };
     }).finally(() => {
+      if (getChatKey() !== originChatKey) return;
       _feedLocks[kind] = false;
       if (kind === 'moments') ui.momentsBusy = false;
       else ui.forumBusy = false;
@@ -4713,6 +5727,10 @@ if(typeof module!==U&&module.exports)module.exports=api;
     if (!manual && lastTs && (Date.now() - lastTs) < getFeedCooldownMs()) return;
 
     const sd = readStatData();
+    const curReg = getSafeRegionName(sd);
+    const curTime = String((sd && sd.世界 && sd.世界.时间段) || '').trim();
+    const stateDigest = computeFeedStateDigest(sd);
+
     if (!isSubApiReady()) {
       const loc = loadLocal();
       const prevTitles = new Set((Array.isArray(loc.newsCache) ? loc.newsCache : []).map(x => String(x && x.title || '')));
@@ -4722,6 +5740,8 @@ if(typeof module!==U&&module.exports)module.exports=api;
       loc.newsCache = localItems;
       loc.lastFeedAt.news = Date.now();
       loc.lastFeedMode.news = 'local';
+      if (!loc.lastFeedDigest || typeof loc.lastFeedDigest !== 'object') loc.lastFeedDigest = { moments: '', forum: '', news: '' };
+      loc.lastFeedDigest.news = stateDigest;
       saveLocal(loc);
       if (added > 0 && (!ui.open || ui.appId !== 'news')) {
         setBadge('news', Math.min(99, (Number(badges.news) || 0) + added));
@@ -4731,23 +5751,27 @@ if(typeof module!==U&&module.exports)module.exports=api;
       return;
     }
 
+    const originChatKey = getChatKey();
     _feedLocks.news = true;
     ui.newsBusy = true;
     if (manual) ui.newsErr = null;
     if (ui.open && ui.appId === 'news' && !isPhoneInputFocused()) render();
 
-    const curReg = String((sd.世界 && sd.世界.当前大区) || '诺亚箱庭');
-    const curTime = String((sd.世界 && sd.世界.时间段) || '');
     const alertLv = String((sd.世界 && (sd.世界.警戒 || sd.世界.警戒度)) || '');
     const evBrief = sd.事件 ? JSON.stringify(sd.事件).slice(0, 260) : '';
     const recBrief = (sd.记录 && sd.记录.余波) ? JSON.stringify(sd.记录.余波).slice(0, 200) : '';
-    const sysBaseNews = `你是《${getCardTitle()}》箱庭「天穹早报」本地快讯编辑。请结合当前大区与最新事件/余波，虚构 3 条鲜活接地气的市井快报/热搜。只输出 JSON 数组，格式：[{"tag":"本区速报","title":"不超过22字标题","body":"40~80字快报正文","spot":"具体地点"}]。不要输出任何多余文字。`;
+    const newsBrand = getMediaBrand(sd);
+    const sysBaseNews = `你是《${getCardTitle()}》「${newsBrand}」本地快讯编辑。请结合当前大区与最新事件/余波，虚构 3 条鲜活接地气的市井快报/热搜。只输出 JSON 数组，格式：[{"tag":"本区速报","title":"不超过22字标题","body":"40~80字快报正文","spot":"具体地点"}]。不要输出任何多余文字。`;
     const sys = composeSystemPrompt('news', sysBaseNews, sd, locNow);
     const newsHotTopics = Array.isArray(locNow.hotTopics) ? locNow.hotTopics.filter(Boolean) : [];
     const newsHotLine = newsHotTopics.length ? `\n当前全服热议风向（玩家空降热搜，请优先围绕发酵）：${newsHotTopics.map(t => '#' + t).join('、')}` : '';
-    const usr = `当前大区：${curReg}${curTime ? '，时段：' + curTime : ''}${alertLv ? '，警戒：' + alertLv : ''}\n事件：${evBrief || '暂无'}\n余波：${recBrief || '暂无'}${newsHotLine}`;
+    const pubDigest = buildPublicStoryDigest(sd, { floors: 1, maxChars: 220 });
+    const digestLine = pubDigest ? `\n${PUBLIC_STORY_FENCE}\n${pubDigest}` : '';
+    const prevNewsTitles = (Array.isArray(locNow.newsCache) ? locNow.newsCache : []).map(x => String(x && x.title || '').trim()).filter(Boolean).slice(-6);
+    const negLine = prevNewsTitles.length ? `\n【严禁重复旧头条】：${prevNewsTitles.join(' / ')}` : '';
+    const usr = `当前大区：${curReg}${curTime ? '，时段：' + curTime : ''}${alertLv ? '，警戒：' + alertLv : ''}\n事件：${evBrief || '暂无'}\n余波：${recBrief || '暂无'}${newsHotLine}${digestLine}${negLine}`;
     callSubApi([{ role: 'system', content: sys }, { role: 'user', content: usr }], { maxTokens: 480 }).then(raw => {
-      if (_phoneCleaned) return;
+      if (_phoneCleaned || getChatKey() !== originChatKey) return;
       const arr = parseLooseJson(raw);
       const loc = loadLocal();
       let added = 0;
@@ -4759,25 +5783,31 @@ if(typeof module!==U&&module.exports)module.exports=api;
           spot: String((x && x.spot) || curReg).trim(),
         })).filter(x => x.title);
         if (clean.length) {
+          clean.forEach(item => {
+            const hKey = computeFeedItemHash('news', item.title, item.body, curReg, curTime, '');
+            recordSeenFeedHash(loc, hKey);
+          });
           loc.newsCache = clean;
           added = clean.length;
+          loc.lastFeedAt.news = Date.now();
+          loc.lastFeedMode.news = 'sub';
+          if (!loc.lastFeedDigest || typeof loc.lastFeedDigest !== 'object') loc.lastFeedDigest = { moments: '', forum: '', news: '' };
+          loc.lastFeedDigest.news = stateDigest;
+          saveLocal(loc);
         } else if (manual) {
-          ui.newsErr = '副 API 返回内容缺少有效标题，请重试。';
+          ui.newsErr = '副 API 返回内容缺少有效标题，已保留原有头条，请重试。';
         }
-      } else {
-        loc.newsCache = [{ tag: '今日快报', title: `${curReg} 实时速报`, body: raw.slice(0, 180), spot: curReg }];
-        added = 1;
+      } else if (manual) {
+        ui.newsErr = '副 API 返回格式无法解析，已保留原有头条，请重试。';
       }
-      loc.lastFeedAt.news = Date.now();
-      loc.lastFeedMode.news = 'sub';
-      saveLocal(loc);
       if (added > 0 && (!ui.open || ui.appId !== 'news')) {
         setBadge('news', Math.min(99, (Number(badges.news) || 0) + added));
       }
     }).catch(err => {
-      if (_phoneCleaned) return;
+      if (_phoneCleaned || getChatKey() !== originChatKey) return;
       if (manual) ui.newsErr = '刷新头条失败：' + (err && err.message ? err.message : String(err));
     }).finally(() => {
+      if (getChatKey() !== originChatKey) return;
       _feedLocks.news = false;
       ui.newsBusy = false;
       finishFeedRender('news');
@@ -4815,20 +5845,21 @@ if(typeof module!==U&&module.exports)module.exports=api;
       return;
     }
 
+    const originChatKey = getChatKey();
     _feedLocks.nearby = true;
     ui.nearbyFeedBusy = true;
     if (manual) ui.nearbyErr = null;
-    if (ui.open && ui.appId === 'nearby' && !isPhoneInputFocused()) render();
+    if (ui.open && ui.appId === 'nearby' && !isPhoneEditProtected()) render();
 
     const isolated = isWorldIsolated(sd);
-    const curReg = String((sd.世界 && sd.世界.当前大区) || (isolated ? '自定义大区' : '诺亚箱庭'));
+    const curReg = getSafeRegionName(sd);
     const curTime = String((sd.世界 && sd.世界.时间段) || nowTimeLabel());
     const roster = getRosterNames(sd).slice(0, 8);
     const sysBase = `你是《${getCardTitle()}》小手机「附近雷达」街头目击生成器。结合当前大区、时段和常见角色，生成 2 条简短生动的附近动态/目击线索。只输出纯 JSON 数组：[{"char":"角色名","spot":"具体街区或店名","text":"20~55字目击描述"}]。不要输出多余文字。`;
     const sys = composeSystemPrompt('nearby', sysBase, sd, locNow);
     const usr = `当前大区：${curReg}，时段：${curTime}\n周边常见角色：${roster.join('、') || '本区同伴'}`;
     callSubApi([{ role: 'system', content: sys }, { role: 'user', content: usr }], { maxTokens: 320 }).then(raw => {
-      if (_phoneCleaned) return;
+      if (_phoneCleaned || getChatKey() !== originChatKey) return;
       const arr = parseLooseJson(raw);
       if (!Array.isArray(arr) || !arr.length) return;
       const loc = loadLocal();
@@ -4856,9 +5887,11 @@ if(typeof module!==U&&module.exports)module.exports=api;
         setBadge('nearby', Math.min(99, (Number(badges.nearby) || 0) + added));
       }
     }).catch(err => {
-      if (_phoneCleaned) return;
+      if (_phoneCleaned || getChatKey() !== originChatKey) return;
+      if (err && err._isAborted) return;
       if (manual) ui.nearbyErr = { msg: '附近动态刷新失败：' + (err && err.message ? err.message : String(err)) };
     }).finally(() => {
+      if (_phoneCleaned || getChatKey() !== originChatKey) return;
       _feedLocks.nearby = false;
       ui.nearbyFeedBusy = false;
       finishFeedRender('nearby');
@@ -4915,11 +5948,12 @@ if(typeof module!==U&&module.exports)module.exports=api;
       return;
     }
 
+    const originChatKey = getChatKey();
     ensureDiffManifest();
     _feedLocks.bottle = true;
     ui.bottleBusy = true;
     if (manual) ui.bottleErr = null;
-    if (ui.open && ui.appId === 'bottle' && !isPhoneInputFocused()) render();
+    if (ui.open && ui.appId === 'bottle' && !isPhoneEditProtected()) render();
 
     const isolated = isWorldIsolated(sd);
     const roster = (!isolated && P.__njRoster && P.__njRoster[chosen]) ? P.__njRoster[chosen] : null;
@@ -4932,7 +5966,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
     const usr = '请写下你扔进锚门树洞的这封漂流瓶。';
 
     callSubApi([{ role: 'system', content: sys }, { role: 'user', content: usr }], { maxTokens: 280 }).then(raw => {
-      if (_phoneCleaned) return;
+      if (_phoneCleaned || getChatKey() !== originChatKey) return;
       const parsed = parseStickerFromMsg({ 内容: raw }, chosen);
       const loc = loadLocal();
       if (!Array.isArray(loc.bottles)) loc.bottles = [];
@@ -4954,9 +5988,11 @@ if(typeof module!==U&&module.exports)module.exports=api;
         setBadge('bottle', Math.min(99, (Number(badges.bottle) || 0) + 1));
       }
     }).catch(err => {
-      if (_phoneCleaned) return;
+      if (_phoneCleaned || getChatKey() !== originChatKey) return;
+      if (err && err._isAborted) return;
       if (manual) ui.bottleErr = { msg: '漂流瓶副 API 失败：' + (err && err.message ? err.message : String(err)), fallbackText: mainTxt };
     }).finally(() => {
+      if (_phoneCleaned || getChatKey() !== originChatKey) return;
       _feedLocks.bottle = false;
       ui.bottleBusy = false;
       finishFeedRender('bottle');
@@ -5015,15 +6051,15 @@ if(typeof module!==U&&module.exports)module.exports=api;
       })
       .sort((a, b) => b.sc - a.sc);
     sorted.slice(0, 6).forEach(x => { if (out.length < 4) pushPeer(x.n, false); });
-    if (!out.length) pushPeer('值班调律员', false);
+    if (!out.length) pushPeer(getFallbackNpcName(sd, 0), false);
     return out.slice(0, 4);
   }
 
   function buildLocalCrowdReactions(kind, postRef, peers, sd) {
-    const curReg = String((sd && sd.世界 && sd.世界.当前大区) || '诺亚箱庭').trim() || '诺亚箱庭';
+    const curReg = getSafeRegionName(sd);
     const snippet = String(postRef.title || postRef.content || '').replace(/\s+/g, ' ').slice(0, 18);
-    const p0 = peers[0] || { name: '值班调律员', fav: null, mentioned: false };
-    const p1 = peers[1] || { name: '路过熟人', fav: null, mentioned: false };
+    const p0 = peers[0] || { name: getFallbackNpcName(sd, 0), fav: null, mentioned: false };
+    const p1 = peers[1] || { name: getFallbackNpcName(sd, 1), fav: null, mentioned: false };
     const p2 = peers[2] || { name: '匿名吃瓜群众', fav: null, mentioned: false };
     const likes = peers.slice(0, 3).map(p => p.name);
     const comments = [];
@@ -5157,7 +6193,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
     if (_momentCmtLocks[ovKey]) return;
     const sd = readStatData();
     const isolated = isWorldIsolated(sd);
-    const curReg = String((sd && sd.世界 && sd.世界.当前大区) || (isolated ? '自定义大区' : '诺亚箱庭')).trim() || (isolated ? '自定义大区' : '诺亚箱庭');
+    const curReg = getSafeRegionName(sd);
     const myName = String((sd && sd.主角 && sd.主角.姓名) || '主角').trim() || '主角';
     const selfSet = new Set(['主角', '我', myName]);
     const author = String(post.发布者 || '').trim();
@@ -5211,9 +6247,9 @@ if(typeof module!==U&&module.exports)module.exports=api;
     }
     const partDesc = participants.slice(0, 6).map(p =>
       `${p.name}(${p.roleTag}${p.fav != null ? ',好感:' + p.fav : ''}${p.rel ? ',关系:' + p.rel : ''}${p.brief ? ',档案:' + p.brief : ''})`
-    ).join('；') || '值班调律员(围观熟人)';
+    ).join('；') || `${getFallbackNpcName(sd, 0)}(围观熟人)`;
     const threadText = cmts.length ? cmts.join('\n') : '（暂无其他评论）';
-    const storyCtx = buildRecentStoryContext(sd);
+    const storyCtx = buildPublicStoryDigest(sd, { floors: 2, maxChars: 360 });
     const sysBase = `你是《${getCardTitle()}》随身小手机「同伴动态评论区」多人互动回复生成器。玩家「${myName}」刚刚在一条公开动态的评论区发言，请严格停留在公开评论区语境中生成 1~3 条自然口语回复（绝不转成私聊，不写旁白与系统说明）。
 【互动规则】
 1. 若玩家指定回复或 @ 了某位角色，该角色必须优先回应（replyTo 填「${myName}」）；动态发布者或其他已在评论区发言的同伴也可自然接茬、帮腔、调侃或互相拌嘴（replyTo 可填「${myName}」或评论区另一位角色名）。
@@ -5273,26 +6309,28 @@ if(typeof module!==U&&module.exports)module.exports=api;
     const sd = readStatData();
     const fullText = `${postRef.title || ''} ${postRef.content || ''}`.trim();
     const peers = pickCrowdPeers(fullText, sd, postRef.author);
-    const curReg = String((sd && sd.世界 && sd.世界.当前大区) || '诺亚箱庭').trim() || '诺亚箱庭';
+    const curReg = getSafeRegionName(sd);
     if (!isSubApiReady()) {
       const localRes = buildLocalCrowdReactions(kind, postRef, peers, sd);
       deliverStaggeredCrowdReactions(kind, postRef.ovKey, localRes);
       return;
     }
+    const originChatKey = getChatKey();
     const peerDesc = peers.map(p => `${p.name}(${p.mentioned ? '被@点名必回,' : ''}好感:${p.fav != null ? p.fav : '未知'}${p.rel ? ',关系:' + p.rel : ''})`).join('；');
     const sysBaseCrowd = `你是《${getCardTitle()}》小手机「${kind === 'forum' ? '匿名论坛跟帖' : '朋友圈围观'}」群像互动生成器。请根据正文与角色好感度生成 2~4 条鲜活的点赞与评论（被@点名角色必须回复；高好感可护短/吃醋/嘴硬，同伴间可互相拌嘴拆台）。只输出纯 JSON 对象：{"likes":["角色A","角色B"],"comments":[{"from":"角色A","replyTo":"","text":"15~45字口语评论"},{"from":"角色B","replyTo":"角色A","text":"15~45字互怼或接梗"}]}。不要输出多余文字。`;
     const sys = composeSystemPrompt('crowd', sysBaseCrowd, sd);
     const usr = `当前大区：${curReg}\n发布者：${postRef.author || '主角'}\n${postRef.title ? '标题：' + postRef.title + '\n' : ''}正文：${String(postRef.content || '').slice(0, 220)}\n候选互动角色：${peerDesc}`;
     callSubApi([{ role: 'system', content: sys }, { role: 'user', content: usr }], { maxTokens: 420 }).then(raw => {
-      if (_phoneCleaned) return;
+      if (_phoneCleaned || getChatKey() !== originChatKey) return;
       const obj = parseLooseJson(raw);
       if (obj && typeof obj === 'object' && (Array.isArray(obj.comments) || Array.isArray(obj.likes))) {
         deliverStaggeredCrowdReactions(kind, postRef.ovKey, obj);
       } else {
         deliverStaggeredCrowdReactions(kind, postRef.ovKey, buildLocalCrowdReactions(kind, postRef, peers, sd));
       }
-    }).catch(() => {
-      if (_phoneCleaned) return;
+    }).catch(err => {
+      if (_phoneCleaned || getChatKey() !== originChatKey) return;
+      if (err && err._isAborted) return;
       deliverStaggeredCrowdReactions(kind, postRef.ovKey, buildLocalCrowdReactions(kind, postRef, peers, sd));
     });
   }
@@ -5301,11 +6339,11 @@ if(typeof module!==U&&module.exports)module.exports=api;
     if (_phoneCleaned) return;
     const sd = readStatData();
     const isolated = isWorldIsolated(sd);
-    const curReg = String((info && info.to) || (sd && sd.世界 && sd.世界.当前大区) || (isolated ? '自定义大区' : '诺亚箱庭')).trim() || (isolated ? '自定义大区' : '诺亚箱庭');
+    const curReg = String((info && info.to) || '').trim() || getSafeRegionName(sd);
     const curTime = String((sd && sd.世界 && sd.世界.时间段) || nowTimeLabel()).trim() || nowTimeLabel();
     const peers = pickCrowdPeers('', sd, '');
-    const p0 = (peers[0] && peers[0].name) || '值班调律员';
-    const p1 = (peers[1] && peers[1].name) || '热心路人';
+    const p0 = (peers[0] && peers[0].name) || getFallbackNpcName(sd, 0);
+    const p1 = (peers[1] && peers[1].name) || getFallbackNpcName(sd, 1);
 
     const applyLocalDirected = () => {
       const loc = loadLocal();
@@ -5355,13 +6393,14 @@ if(typeof module!==U&&module.exports)module.exports=api;
       return;
     }
 
+    const originChatKey = getChatKey();
     if (eventType === 'battle') {
       const outcome = String((info && info.outcome) || '胜利').trim();
       const sysBase = `你是《${getCardTitle()}》小手机「战后热议」生成器。结合刚结束的战斗结果与当前大区，生成 1 条热议论坛帖。只输出纯 JSON 对象：{"版块":"大区名","标题":"不超过22字","楼主":"角色或匿名","热度":92,"内容":"40~85字","回复":["角色A：简短关心或吐槽","路人：吃瓜"]}。不要输出多余文字。`;
       const sys = composeSystemPrompt('forum', sysBase, sd);
       const usr = `当前大区：${curReg}，战局结果：${outcome}，常见同伴：${peers.map(p => p.name).join('、')}`;
       callSubApi([{ role: 'system', content: sys }, { role: 'user', content: usr }], { maxTokens: 320 }).then(raw => {
-        if (_phoneCleaned) return;
+        if (_phoneCleaned || getChatKey() !== originChatKey) return;
         const obj = parseLooseJson(raw);
         if (!obj || typeof obj !== 'object' || !obj.标题) { applyLocalDirected(); return; }
         const loc = loadLocal();
@@ -5380,14 +6419,18 @@ if(typeof module!==U&&module.exports)module.exports=api;
         saveLocal(loc);
         if (!ui.open || ui.appId !== 'forum') setBadge('forum', Math.min(99, (Number(badges.forum) || 0) + 1));
         finishFeedRender('forum');
-      }).catch(() => { if (!_phoneCleaned) applyLocalDirected(); });
+      }).catch(err => {
+        if (_phoneCleaned || getChatKey() !== originChatKey) return;
+        if (err && err._isAborted) return;
+        applyLocalDirected();
+      });
     } else if (eventType === 'region') {
       const fromReg = String((info && info.from) || '').trim();
       const sysBase = `你是《${getCardTitle()}》小手机「抵区迎新」动态生成器。主角刚抵达新大区，请以本区同伴口吻生成 1 条鲜活迎新动态。只输出纯 JSON 对象：{"发布者":"角色名","大区":"新大区名","时间":"时段","内容":"30~75字迎新动态","点赞":["角色A"],"评论":["角色B：简短欢迎"]}。不要输出多余文字。`;
       const sys = composeSystemPrompt('moments', sysBase, sd);
       const usr = `新抵达大区：${curReg}${fromReg ? '（原大区：' + fromReg + '）' : ''}，时段：${curTime}，常见同伴：${peers.map(p => p.name).join('、')}`;
       callSubApi([{ role: 'system', content: sys }, { role: 'user', content: usr }], { maxTokens: 300 }).then(raw => {
-        if (_phoneCleaned) return;
+        if (_phoneCleaned || getChatKey() !== originChatKey) return;
         const obj = parseLooseJson(raw);
         if (!obj || typeof obj !== 'object' || !obj.内容) { applyLocalDirected(); return; }
         const loc = loadLocal();
@@ -5406,7 +6449,11 @@ if(typeof module!==U&&module.exports)module.exports=api;
         saveLocal(loc);
         if (!ui.open || ui.appId !== 'moments') setBadge('moments', Math.min(99, (Number(badges.moments) || 0) + 1));
         finishFeedRender('moments');
-      }).catch(() => { if (!_phoneCleaned) applyLocalDirected(); });
+      }).catch(err => {
+        if (_phoneCleaned || getChatKey() !== originChatKey) return;
+        if (err && err._isAborted) return;
+        applyLocalDirected();
+      });
     }
   }
 
@@ -5474,19 +6521,40 @@ if(typeof module!==U&&module.exports)module.exports=api;
       readyTargets.forEach(k => refreshLivingModule(k, { reason: 'floor' }));
       return;
     }
-    if (reason === 'open') {
-      if (!fa.onOpen) return;
-      if (LIVE_FEED_APPS.includes(targetKind) && fa[targetKind] !== false && isAppEnabled(targetKind)) {
-        refreshLivingModule(targetKind, { reason: 'open' });
+    if (reason === 'open' || reason === 'poll') {
+      if (reason === 'open' && !fa.onOpen) return;
+      if (reason === 'poll' && (!ui.open || !(Number(fa.pollMin) > 0))) return;
+      const sd = readStatData();
+      const loc = loadLocal();
+      const curDigest = computeFeedStateDigest(sd);
+      const now = Date.now();
+      const cdMs = getFeedCooldownMs();
+      const pollFloorMs = Math.max(cdMs * 4, 600000);
+      const subReady = isSubApiReady();
+      const shouldAllow = (k) => {
+        if (k !== 'moments' && k !== 'forum' && k !== 'news') return true;
+        const cacheKey = k === 'moments' ? 'momentsCache' : (k === 'forum' ? 'forumCache' : 'newsCache');
+        const arr = Array.isArray(loc[cacheKey]) ? loc[cacheKey] : [];
+        if (!arr.length) return true;
+        if (subReady && arr.every(it => it && it._local)) return true;
+        const lastDig = (loc.lastFeedDigest && typeof loc.lastFeedDigest === 'object') ? String(loc.lastFeedDigest[k] || '') : '';
+        if (curDigest !== lastDig) return true;
+        if (reason === 'poll') {
+          const lastTs = Number((loc.lastFeedAt && loc.lastFeedAt[k]) || 0);
+          if (!lastTs || (now - lastTs) >= pollFloorMs) return true;
+        }
+        return false;
+      };
+      if (reason === 'open') {
+        if (LIVE_FEED_APPS.includes(targetKind) && fa[targetKind] !== false && isAppEnabled(targetKind) && shouldAllow(targetKind)) {
+          refreshLivingModule(targetKind, { reason: 'open' });
+        }
+        return;
       }
-      return;
-    }
-    if (reason === 'poll') {
-      if (!ui.open || !(Number(fa.pollMin) > 0)) return;
       if (LIVE_FEED_APPS.includes(ui.appId) && fa[ui.appId] !== false && isAppEnabled(ui.appId)) {
-        refreshLivingModule(ui.appId, { reason: 'poll' });
+        if (shouldAllow(ui.appId)) refreshLivingModule(ui.appId, { reason: 'poll' });
       } else {
-        activeTargets.forEach(k => refreshLivingModule(k, { reason: 'poll' }));
+        activeTargets.forEach(k => { if (shouldAllow(k)) refreshLivingModule(k, { reason: 'poll' }); });
       }
     }
   }
@@ -5547,7 +6615,10 @@ if(typeof module!==U&&module.exports)module.exports=api;
   function openPhone(appId, params) {
     if (appId && apps.some(a => a.id === String(appId))) switchAppId(String(appId));
     if (params && params.peer) ui.chatPeer = String(params.peer);
-    if (ui.appId === 'chat') badges.chat = 0;
+    if (ui.appId === 'chat') {
+      if ((params && params.peer) || ui.chatPeer) badges.chat = 0;
+      else badges.chat = Math.min(Math.max(0, Number(badges.chat) || 0), getDmUnread(readStatData() || {}, loadLocal()));
+    }
     if (ui.appId === 'news') {
       markNewsAlertsSeen();
     }
@@ -5598,6 +6669,35 @@ if(typeof module!==U&&module.exports)module.exports=api;
 
   let _isRendering = false;
 
+  function syncDockBadgesDom() {
+    if (!ui.open || _phoneCleaned) return;
+    const sh = doc.getElementById(SHELL_ID);
+    if (!sh || !sh.querySelectorAll) return;
+    const sd = readStatData() || {};
+    const loc = loadLocal();
+    const dmUnread = getDmUnread(sd, loc);
+    const btns = sh.querySelectorAll('.njp-dock-btn[data-app]');
+    for (let i = 0; i < btns.length; i++) {
+      const btn = btns[i];
+      const appId = btn.dataset ? btn.dataset.app : '';
+      if (!appId) continue;
+      const cnt = appId === 'chat' ? dmUnread : (Number(badges[appId]) || 0);
+      let dot = btn.querySelector('.njp-dock-dot');
+      if (cnt > 0) {
+        const txt = cnt > 99 ? '99+' : String(cnt);
+        if (!dot) {
+          dot = doc.createElement('span');
+          dot.className = 'njp-dock-dot';
+          btn.appendChild(dot);
+        }
+        if (dot.textContent !== txt) dot.textContent = txt;
+      } else if (dot) {
+        dot.remove();
+      }
+    }
+    _lastDockHtml = '';
+  }
+
   function setBadge(appId, count) {
     const key = String(appId);
     if (!isAppEnabled(key)) {
@@ -5611,7 +6711,14 @@ if(typeof module!==U&&module.exports)module.exports=api;
     if (badges[key] === next) return;
     badges[key] = next;
     updateFabBadge();
-    if (ui.open && !_isRendering) render();
+    if (ui.open && !_isRendering) {
+      if (isPhoneEditProtected()) {
+        _pendingFeedRender = true;
+        syncDockBadgesDom();
+      } else {
+        render();
+      }
+    }
   }
 
   let _lastFabSig = '';
@@ -5634,11 +6741,12 @@ if(typeof module!==U&&module.exports)module.exports=api;
     }
     if (!fab) return;
     const cnt = getUnreadTotal(sd);
+    const dmUnread = getDmUnread(sd, loadLocal());
     const theme = isDarkBg() ? 'dark' : 'light';
     const isAncient = isAncientOrNoTerminalIso(sd);
     const brandName = getShellBrandName(sd);
     const suppressBubble = ((P.innerWidth || 999) <= 440) && Boolean(P.__njMcapAlertActive);
-    const sig = `${cnt}|${theme}|${brandName}|${isAncient ? 1 : 0}|${suppressBubble ? 1 : 0}`;
+    const sig = `${cnt}|${dmUnread}|${theme}|${brandName}|${isAncient ? 1 : 0}|${suppressBubble ? 1 : 0}`;
     if (sig === _lastFabSig) return;
     _lastFabSig = sig;
     fab.title = brandName + '（支持全屏自由拖拽）';
@@ -5654,6 +6762,17 @@ if(typeof module!==U&&module.exports)module.exports=api;
     const bub = fab.querySelector('.njp-fab-bubble');
     if (bub && suppressBubble) bub.classList.add('hidden');
     fab.setAttribute('data-theme', theme);
+    try {
+      P.__njPhoneUnread = { total: cnt, dm: dmUnread, ts: now };
+      P.dispatchEvent(new CustomEvent('nj:phone-unread', { detail: { total: cnt, dm: dmUnread } }));
+      if (P.ChordHost && typeof P.ChordHost.emit === 'function') {
+        P.ChordHost.emit('phone:unread', { total: cnt, dm: dmUnread });
+      } else if (P.ChordHost && P.ChordHost.events && typeof P.ChordHost.events.emit === 'function') {
+        P.ChordHost.events.emit('phone:unread', { total: cnt, dm: dmUnread });
+      }
+    } catch (e) {
+      console.warn('[ChordPhone] updateFabBadge emit failed:', e);
+    }
   }
 
   // ---------- 内置 App ----------
@@ -5668,12 +6787,24 @@ if(typeof module!==U&&module.exports)module.exports=api;
       const peerSet = new Set(Object.keys(dm).concat(Object.keys(storyMap), Object.keys(subMap)));
       const peers = Array.from(peerSet);
       const apiCfg = loadApiCfg();
-      const useSub = isSubApiReady(apiCfg);
+      const curTg = loadToggles();
+      const usePreset = isDmPresetMode(curTg);
+      const useSub = !usePreset && isSubApiReady(apiCfg);
+      const dmBusy = isDmInstantReplyReady(apiCfg, curTg) && ui.subThinking;
       if (ui.chatPeer) {
         const mvuMsgs = Array.isArray(dm[ui.chatPeer]) ? dm[ui.chatPeer] : [];
+        const storyMsgs = Array.isArray(storyMap[ui.chatPeer]) ? storyMap[ui.chatPeer] : [];
+        let locDirty = false;
         if (mvuMsgs.length > Number(ctx.loc.readCounts[ui.chatPeer] || 0)) {
           ctx.loc.readCounts[ui.chatPeer] = mvuMsgs.length;
+          locDirty = true;
+        }
+        if (markStoryPeerRead(ctx.loc, ui.chatPeer, storyMsgs)) {
+          locDirty = true;
+        }
+        if (locDirty) {
           saveLocal(ctx.loc);
+          updateFabBadge({ skipWorldSync: true });
         }
         if (mvuMsgs.some(m => m && typeof m === 'object' && m.已读 === false)) {
           const curPeer = ui.chatPeer;
@@ -5707,7 +6838,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
           return `<div class="njp-msg-row${isMe ? ' me' : ''}">${isMe ? '' : renderAvatar(sender, ctx.sd, 'sm', avMood)}<div class="njp-msg-col">${textHtml}${stickerHtml}${m && m.时间 ? `<span class="njp-muted">${esc(m.时间)}</span>` : ''}</div></div>`;
         }).join('') : '<div class="njp-empty">还没有历史讯息，发一句打招呼吧。</div>';
 
-        const statusHtml = (ui.subThinking ? '<div class="njp-banner-ok">对方正在输入中（独立副 API 直连）…</div>' : '')
+        const statusHtml = (ui.subThinking ? `<div class="njp-banner-ok" style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span>${isDmPresetMode() ? '对方正在输入中（酒馆正文预设 · 无痕）…' : '对方正在输入中（独立副 API 直连）…'}</span><button type="button" class="njp-btn sm" data-njp="dm-cancel-gen">取消</button></div>` : '')
           + (ui.subError ? `<div class="njp-banner-err"><div>${esc(ui.subError.msg)}</div><div class="njp-row"><button type="button" class="njp-btn sm" data-njp="sub-err-close">忽略</button>${ui.subError.fallbackText ? '<button type="button" class="njp-btn pri sm" data-njp="fallback-main-send">改走主聊天发送</button>' : ''}</div></div>` : '');
 
         let drawerHtml = '';
@@ -5753,7 +6884,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
               <div class="njp-row">${tabHtml}<span class="njp-muted">余额 ${coins} 弦币</span></div>
               <input class="njp-inp" id="njp-packet-amt" type="number" min="1" placeholder="输入红包弦币金额（如：50）">
               <input class="njp-inp" id="njp-packet-note" placeholder="祝福语（选填，默认：一点心意）">
-              <div class="njp-row"><span class="njp-muted">发送后触发对方抢红包反应</span><button type="button" class="njp-btn pri sm" data-njp="packet-send">发红包</button></div>
+              <div class="njp-row"><span class="njp-muted">发送后触发对方抢红包反应</span><button type="button" class="njp-btn pri sm" data-njp="packet-send"${dmBusy ? ' disabled' : ''}>发红包</button></div>
             </div>`;
           } else {
             const chips = bagItems.length
@@ -5764,7 +6895,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
               ${chips}
               <input class="njp-inp" id="njp-gift-item" placeholder="点选背包物品或手填礼物名…">
               <input class="njp-inp" id="njp-gift-note" placeholder="附言卡片（选填）">
-              <div class="njp-row"><span class="njp-muted">同城即时闪送</span><button type="button" class="njp-btn pri sm" data-njp="gift-send">闪送礼物</button></div>
+              <div class="njp-row"><span class="njp-muted">同城即时闪送</span><button type="button" class="njp-btn pri sm" data-njp="gift-send"${dmBusy ? ' disabled' : ''}>闪送礼物</button></div>
             </div>`;
           }
         }
@@ -5785,9 +6916,11 @@ if(typeof module!==U&&module.exports)module.exports=api;
             <button type="button" class="njp-sticker-pending-clear" data-njp="sticker-pending-clear" title="移除暂存表情">×</button>
           </div>`;
         }
-        const chanTip = useSub
-          ? '<span class="njp-chan-pill" title="点击右上角⚙可切换">⚡ 副API直连</span>'
-          : `<label style="display:inline-flex;align-items:center;gap:3px;cursor:pointer"><input type="checkbox" data-njp="toggle-autosend" ${ctx.loc.autoSend !== false ? 'checked' : ''}>直发主聊</label>`;
+        const chanTip = usePreset
+          ? '<span class="njp-chan-pill" title="点击右上角⚙可切换">✨ 酒馆预设（无痕）</span>'
+          : (useSub
+            ? '<span class="njp-chan-pill" title="点击右上角⚙可切换">⚡ 副API直连</span>'
+            : `<label style="display:inline-flex;align-items:center;gap:3px;cursor:pointer"><input type="checkbox" data-njp="toggle-autosend" ${ctx.loc.autoSend !== false ? 'checked' : ''}>直发主聊</label>`);
         return `
           <div class="njp-chat-head">
             <button type="button" class="njp-btn sm" data-njp="chat-back" style="flex-shrink:0">←</button>
@@ -5807,7 +6940,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
               <button type="button" class="njp-btn njp-ico-pill${ui.giftOpen ? ' pri' : ''}" data-njp="gift-toggle" title="闪送礼物与发红包">🎁</button>
               <button type="button" class="njp-btn njp-ico-pill${ui.stickerOpen ? ' pri' : ''}" data-njp="sticker-toggle" title="差分表情">☺</button>
               <textarea class="njp-ta njp-chat-inp" id="njp-chat-input" rows="1" placeholder="发消息给 ${esc(ui.chatPeer)}…">${esc(ui.chatDraft || '')}</textarea>
-              <button type="button" class="njp-btn pri sm" data-njp="chat-send" style="height:34px;padding:0 12px;border-radius:17px;flex-shrink:0">发送</button>
+              <button type="button" class="njp-btn pri sm" data-njp="chat-send"${dmBusy ? ' disabled' : ''} style="height:34px;padding:0 12px;border-radius:17px;flex-shrink:0">发送</button>
             </div>
           </div>`;
       }
@@ -5881,7 +7014,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
         const arr = getMergedPeerMsgs(peer, ctx.sd, ctx.loc);
         const last = arr[arr.length - 1] || {};
         const mvuArr = Array.isArray(dm[peer]) ? dm[peer] : [];
-        const unread = getPeerUnreadCount(peer, mvuArr, ctx.loc);
+        const unread = getPeerUnreadCount(peer, mvuArr, ctx.loc, ctx.sd);
         const subArr = Array.isArray(subMap[peer]) ? subMap[peer] : [];
         const lastSub = subArr[subArr.length - 1];
         const ts = Number((last && (last._ts || last.ts)) || (lastSub && (lastSub._ts || lastSub.ts)) || 0);
@@ -6297,7 +7430,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
     icon: SVG.nearby,
     order: 55,
     render(ctx) {
-      const curReg = String((ctx.sd.世界 && ctx.sd.世界.当前大区) || '诺亚箱庭');
+      const curReg = getSafeRegionName(ctx.sd);
       const curZ = getCurrentZoneKey(ctx.sd);
       const zones = (P.__njCharZone && typeof P.__njCharZone === 'object') ? P.__njCharZone : {};
       const roster = (P.__njRoster && typeof P.__njRoster === 'object') ? P.__njRoster : {};
@@ -6406,7 +7539,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
     icon: SVG.news,
     order: 60,
     render(ctx) {
-      const curReg = String((ctx.sd.世界 && ctx.sd.世界.当前大区) || '诺亚箱庭');
+      const curReg = getSafeRegionName(ctx.sd);
       const items = [];
       const pushNews = (tag, title, body, spot, src, pinned, taskKey, isWorld) => {
         const t = String(title || '').trim();
@@ -6523,7 +7656,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
             </div>
           </div>
         </div>`;
-      }).join('') : '<div class="njp-empty">天穹早报暂无快讯，点击上方「✨ 副 API 刷新今日头条」生成本区市井速报。</div>';
+      }).join('') : `<div class="njp-empty">${esc(getMediaBrand(ctx.sd))}暂无快讯，点击上方「✨ 副 API 刷新今日头条」生成本区市井速报。</div>`;
 
       const paceMode = String((ctx.sd.世界 && ctx.sd.世界.节奏档位) || '标准').trim();
       const silentNote = paceMode === '静默'
@@ -6934,7 +8067,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
           fab.style.right = 'auto';
           fab.style.bottom = 'auto';
           if (savePos) {
-            try { P.localStorage.setItem(FAB_POS_KEY, JSON.stringify(pos)); } catch (err) {}
+            safeSetStorage(FAB_POS_KEY, pos);
           }
         } else {
           fab.style.transform = '';
@@ -7047,6 +8180,18 @@ if(typeof module!==U&&module.exports)module.exports=api;
     return fab;
   }
 
+  function bindDockWheel(dockEl) {
+    if (!dockEl || dockEl.dataset.njpWheelBound === '1') return;
+    dockEl.dataset.njpWheelBound = '1';
+    dockEl.addEventListener('wheel', (e) => {
+      if (dockEl.scrollWidth <= dockEl.clientWidth) return;
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault();
+        dockEl.scrollLeft += e.deltaY;
+      }
+    }, { passive: false });
+  }
+
   function ensureShell() {
     if (_phoneCleaned) return null;
     ensureFab();
@@ -7129,36 +8274,32 @@ if(typeof module!==U&&module.exports)module.exports=api;
           sh.style.top = pos.top + 'px';
           sh.style.right = 'auto';
           sh.style.bottom = 'auto';
-          try { P.localStorage.setItem(SHELL_POS_KEY, JSON.stringify(pos)); } catch (err) {}
+          safeSetStorage(SHELL_POS_KEY, pos);
         }
       };
       sh.addEventListener('pointerup', endShellDrag);
       sh.addEventListener('pointercancel', endShellDrag);
-      sh.addEventListener('wheel', (e) => {
-        const dock = e.target && e.target.closest ? e.target.closest('.njp-dock') : null;
-        if (!dock || dock.scrollWidth <= dock.clientWidth) return;
-        if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
-          e.preventDefault();
-          dock.scrollLeft += e.deltaY;
-        }
-      }, { passive: false });
-      let dDrag = false, dMoved = false, dSuppressClick = false, dSuppressTimer = 0, dStartX = 0, dStartScroll = 0, dDockEl = null;
+      let dDrag = false, dMoved = false, dSuppressClick = false, dSuppressTimer = 0, dStartX = 0, dStartScroll = 0, dDockEl = null, dPointerId = null;
       const detachDockListeners = () => {
-        try { P.removeEventListener('mousemove', onDockMove); } catch (err) {}
-        try { P.removeEventListener('mouseup', onDockUp); } catch (err) {}
-        try { P.removeEventListener('blur', onDockUp); } catch (err) {}
+        try { P.removeEventListener('pointermove', onDockMove); } catch (err) { console.warn('[ChordPhone] remove pointermove failed:', err); }
+        try { P.removeEventListener('pointerup', onDockUp); } catch (err) { console.warn('[ChordPhone] remove pointerup failed:', err); }
+        try { P.removeEventListener('pointercancel', onDockUp); } catch (err) { console.warn('[ChordPhone] remove pointercancel failed:', err); }
+        try { P.removeEventListener('blur', onDockUp); } catch (err) { console.warn('[ChordPhone] remove blur failed:', err); }
       };
       const cleanupDockDrag = () => {
         dDrag = false;
         dMoved = false;
+        dPointerId = null;
         dSuppressClick = false;
         if (dSuppressTimer) { clearTimeout(dSuppressTimer); dSuppressTimer = 0; }
-        if (dDockEl) { try { dDockEl.classList.remove('dragging'); } catch (err) {} dDockEl = null; }
+        if (dDockEl) { try { dDockEl.classList.remove('dragging'); } catch (err) { console.warn('[ChordPhone] dock classList remove failed:', err); } dDockEl = null; }
         detachDockListeners();
         if (_activeDockDetach === cleanupDockDrag) _activeDockDetach = null;
       };
+      _activeDockDetach = cleanupDockDrag;
       const onDockMove = (e) => {
         if (!dDrag || !dDockEl) return;
+        if (dPointerId !== null && e.pointerId !== dPointerId) return;
         const dx = e.clientX - dStartX;
         if (!dMoved && Math.abs(dx) > 5) {
           dMoved = true;
@@ -7169,12 +8310,14 @@ if(typeof module!==U&&module.exports)module.exports=api;
           dDockEl.scrollLeft = dStartScroll - dx;
         }
       };
-      const onDockUp = () => {
+      const onDockUp = (e) => {
         if (!dDrag) return;
+        if (e && e.pointerId != null && dPointerId !== null && e.pointerId !== dPointerId) return;
         const wasMoved = dMoved;
         dDrag = false;
         dMoved = false;
-        if (dDockEl) { try { dDockEl.classList.remove('dragging'); } catch (err) {} dDockEl = null; }
+        dPointerId = null;
+        if (dDockEl) { try { dDockEl.classList.remove('dragging'); } catch (err) { console.warn('[ChordPhone] dock classList remove failed:', err); } dDockEl = null; }
         detachDockListeners();
         if (wasMoved) {
           dSuppressClick = true;
@@ -7182,18 +8325,20 @@ if(typeof module!==U&&module.exports)module.exports=api;
           dSuppressTimer = setTimeout(() => { dSuppressClick = false; dSuppressTimer = 0; }, 120);
         }
       };
-      sh.addEventListener('mousedown', (e) => {
-        if (e.button !== 0) return;
+      sh.addEventListener('pointerdown', (e) => {
+        if (e.pointerType !== 'mouse' || e.button !== 0) return;
         const dock = e.target && e.target.closest ? e.target.closest('.njp-dock') : null;
         if (!dock || dock.scrollWidth <= dock.clientWidth) return;
         dDrag = true;
         dMoved = false;
+        dPointerId = e.pointerId != null ? e.pointerId : null;
         dDockEl = dock;
         dStartX = e.clientX;
         dStartScroll = dock.scrollLeft;
         _activeDockDetach = cleanupDockDrag;
-        P.addEventListener('mousemove', onDockMove);
-        P.addEventListener('mouseup', onDockUp);
+        P.addEventListener('pointermove', onDockMove);
+        P.addEventListener('pointerup', onDockUp);
+        P.addEventListener('pointercancel', onDockUp);
         P.addEventListener('blur', onDockUp);
       });
       sh.addEventListener('click', (e) => {
@@ -7266,6 +8411,10 @@ if(typeof module!==U&&module.exports)module.exports=api;
     const disabledMap = (tg && tg.disabledApps) || {};
     const curPreset = detectAppPreset(disabledMap);
     const subReady = isSubApiReady(cfg);
+    const presetGenReady = Boolean(getTavernGenerateApi().generate);
+    const dmModeLabel = tg.useMainPresetForDm
+      ? '走酒馆预设（无痕）'
+      : (cfg.channel === 'sub' ? (subReady ? '独立副 API' : '独立副 API（待配置）') : '走主聊天（写楼层）');
     const statusBox = ui.apiStatus
       ? `<div class="${ui.apiStatus.ok ? 'njp-banner-ok' : 'njp-banner-err'}">${esc(ui.apiStatus.msg)}</div>`
       : '';
@@ -7289,6 +8438,22 @@ if(typeof module!==U&&module.exports)module.exports=api;
     ];
     return `
       <div class="njp-row"><strong>⚙ 终端设置与功能开关</strong><button type="button" class="njp-btn sm" data-njp="settings-toggle">返回终端</button></div>
+      <div class="njp-card" data-njp-section="dm-mode" style="display:flex;flex-direction:column;gap:5px">
+        <div class="njp-row">
+          <span style="font-weight:700;color:var(--nj-ink)">💬 私信/通话回复模式</span>
+          <span class="njp-status-pill${(tg.useMainPresetForDm || subReady) ? ' ok' : ''}">${esc(dmModeLabel)}</span>
+        </div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap">
+          <button type="button" class="njp-chip${tg.useMainPresetForDm ? ' on' : ''}" data-njp="dm-mode-pick" data-mode="preset" title="点击切换：私信/通话通过酒馆预设静默生成，不写主楼层">走酒馆预设（无痕）</button>
+          <button type="button" class="njp-chip${(!tg.useMainPresetForDm && cfg.channel === 'sub') ? ' on' : ''}" data-njp="dm-mode-pick" data-mode="sub" title="点击切换：使用下方独立副 API 直连回复（未配置时自动展开配置栏）">独立副 API</button>
+          <button type="button" class="njp-chip${(!tg.useMainPresetForDm && cfg.channel !== 'sub') ? ' on' : ''}" data-njp="dm-mode-pick" data-mode="main" title="点击切换：通过主聊天输入框发送并写入主剧情楼层">走主聊天（写楼层）</button>
+        </div>
+        <label class="njp-switch-row" style="cursor:pointer">
+          <span>私信/通话走酒馆正文预设（无痕，不写楼层）</span>
+          <input type="checkbox" data-njp="toggle-use-main-preset-dm" ${tg.useMainPresetForDm ? 'checked' : ''}>
+        </label>
+        <div class="njp-muted">开启后私信/通话通过酒馆助手 <code>TavernHelper.generate()</code> 静默复用当前酒馆预设与破甲，不污染主聊天楼层（${presetGenReady ? '当前环境可用' : '当前环境未检测到 TavernHelper.generate，触发时将提示降级'}）；动态/论坛/早报等 JSON 刷新仍由独立副 API 负责。关闭后按下方「独立副 API / 走主聊天（写楼层）」通道生效。</div>
+      </div>
       <details class="njp-card njp-details" data-njp-det="api"${(!subReady || ui.apiDetailsOpen || ui.apiStatus) ? ' open' : ''}>
         <summary class="njp-details-sum">
           <span class="njp-sum-l"><span class="njp-sum-arrow">▶</span><span>🔑 独立副 API 配置（防消耗主 API）</span></span>
@@ -7496,13 +8661,13 @@ if(typeof module!==U&&module.exports)module.exports=api;
         <div style="display:flex;flex-direction:column;align-items:center;gap:10px">
           <div class="njp-call-avatar-wrap" data-njp-zoom="${esc(cap)}">${first ? `<img data-njp-av="1" data-njp-avk="${esc(c.peer + '::' + (c.mood || '微笑'))}" src="${esc(first)}"${fbAttr} alt="${esc(cap)}">` : esc(c.peer.slice(0, 1))}</div>
           <div class="njp-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-          <div class="njp-card" style="max-width:100%;font-size:12.5px;line-height:1.55">${ui.subThinking ? '对方正在回应…' : esc(c.lastLine || '')}</div>
+          <div class="njp-card" style="max-width:100%;font-size:12.5px;line-height:1.55">${ui.subThinking ? '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span>对方正在回应…</span><button type="button" class="njp-btn sm" data-njp="dm-cancel-gen">取消</button></div>' : esc(c.lastLine || '')}</div>
           ${errBox}
         </div>
         <div style="width:100%;display:flex;flex-direction:column;gap:7px">
           <div style="display:flex;gap:6px">
             <input class="njp-inp" id="njp-call-input" placeholder="对「${esc(c.peer)}」说点什么…">
-            <button type="button" class="njp-btn pri sm" data-njp="call-say"${ui.subThinking ? ' disabled' : ''}>说话</button>
+            <button type="button" class="njp-btn pri sm" data-njp="call-say"${(isDmInstantReplyReady() && ui.subThinking) ? ' disabled' : ''}>说话</button>
           </div>
           <button type="button" class="njp-btn danger" data-njp="call-end">挂断通话</button>
         </div>
@@ -7637,7 +8802,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
     const loc = loadLocal();
     const tg = loadToggles();
     const fa = (tg && tg.feedAuto) ? tg.feedAuto : DEF_FEED_AUTO;
-    const curRegion = String((sd.世界 && sd.世界.当前大区) || '诺亚箱庭');
+    const curRegion = getSafeRegionName(sd);
     const curTime = String((sd.世界 && sd.世界.时间段) || '');
     sh.setAttribute('data-bone', resolveBone(sd));
     sh.setAttribute('data-theme', isDarkBg() ? 'dark' : 'light');
@@ -7709,6 +8874,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
         dockEl.innerHTML = dockHtml;
         _lastDockHtml = dockHtml;
       }
+      bindDockWheel(dockEl);
     } else {
       sh.innerHTML = `
         <div class="njp-top">
@@ -7727,7 +8893,10 @@ if(typeof module!==U&&module.exports)module.exports=api;
         <div class="njp-body">${bodyHtml}</div>
         <div class="njp-dock-wrap"><nav class="njp-dock">${dockHtml}</nav></div>`;
       _lastDockHtml = dockHtml;
+      const nextDock = sh.querySelector ? sh.querySelector('.njp-dock') : null;
+      if (nextDock) bindDockWheel(nextDock);
       const nextBody = sh.querySelector ? sh.querySelector('.njp-body') : null;
+      if (nextBody) attachImgsWithCache(nextBody);
       if (nextBody && _lastRenderViewKey === curViewKey && prevScrollTop > 0) {
         nextBody.scrollTop = prevScrollTop;
       }
@@ -7749,7 +8918,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
     }
   }
 
-  function readApiFormIntoCfg() {
+  function readApiFormIntoCfg(patch) {
     const cfg = loadApiCfg();
     const u = doc.getElementById('njp-api-url');
     const k = doc.getElementById('njp-api-key');
@@ -7759,8 +8928,15 @@ if(typeof module!==U&&module.exports)module.exports=api;
     if (u) cfg.baseUrl = u.value.trim();
     if (k) cfg.apiKey = k.value.trim();
     if (m) cfg.model = m.value.trim();
-    if (t && t.value !== '') cfg.temperature = Math.max(0, Math.min(2, Number(t.value) || 0.85));
+    if (t) {
+      const rawT = String(t.value || '').trim();
+      if (rawT !== '') {
+        const tv = Number(rawT);
+        if (Number.isFinite(tv)) cfg.temperature = Math.max(0, Math.min(2, tv));
+      }
+    }
     if (mx && mx.value !== '') cfg.maxTokens = Math.max(32, Math.round(Number(mx.value) || 320));
+    if (patch && typeof patch === 'object') Object.assign(cfg, patch);
     saveApiCfg(cfg);
     return cfg;
   }
@@ -7924,6 +9100,14 @@ if(typeof module!==U&&module.exports)module.exports=api;
       tg.syncStoryDmToPhone = !!e.target.checked;
       saveToggles(tg);
       reconcileStoryDmMirror(true);
+      updateFabBadge({ skipWorldSync: true });
+      render();
+      return;
+    }
+    if (ds.njp === 'toggle-use-main-preset-dm') {
+      const tg = loadToggles();
+      tg.useMainPresetForDm = !!e.target.checked;
+      saveToggles(tg);
       render();
       return;
     }
@@ -8066,7 +9250,10 @@ if(typeof module!==U&&module.exports)module.exports=api;
       ui.forumPostKey = '';
       ui.stickerOpen = false;
       ui.giftOpen = false;
-      if (ui.appId === 'chat') badges.chat = 0;
+      if (ui.appId === 'chat') {
+        if (ui.chatPeer) badges.chat = 0;
+        else badges.chat = Math.min(Math.max(0, Number(badges.chat) || 0), getDmUnread(readStatData() || {}, loadLocal()));
+      }
       if (ui.appId === 'news') {
         markNewsAlertsSeen();
       }
@@ -8227,6 +9414,26 @@ if(typeof module!==U&&module.exports)module.exports=api;
       render();
       return;
     }
+    if (act === 'dm-mode-pick') {
+      const mode = el.dataset.mode || '';
+      const tg = loadToggles();
+      if (mode === 'preset') {
+        tg.useMainPresetForDm = true;
+        saveToggles(tg);
+      } else if (mode === 'sub') {
+        tg.useMainPresetForDm = false;
+        saveToggles(tg);
+        const cfg = readApiFormIntoCfg({ channel: 'sub' });
+        if (!isSubApiReady(cfg)) ui.apiDetailsOpen = true;
+      } else if (mode === 'main') {
+        tg.useMainPresetForDm = false;
+        saveToggles(tg);
+        readApiFormIntoCfg({ channel: 'main' });
+      }
+      ui.apiStatus = null;
+      render();
+      return;
+    }
     if (act === 'api-chan') {
       const cfg = readApiFormIntoCfg();
       cfg.channel = (el.dataset.chan === 'sub') ? 'sub' : 'main';
@@ -8259,12 +9466,24 @@ if(typeof module!==U&&module.exports)module.exports=api;
     }
     if (act === 'api-fetch-models') { readApiFormIntoCfg(); fetchSubModels(); return; }
     if (act === 'api-test') { readApiFormIntoCfg(); testSubApi(); return; }
+    if (act === 'dm-cancel-gen') {
+      abortActivePresetGens('user_cancel');
+      _activeDmReqId = ++_dmReqSeq;
+      _activeDmKind = '';
+      ui.subThinking = false;
+      ui.subError = null;
+      render();
+      return;
+    }
     if (act === 'sub-err-close') { ui.subError = null; render(); return; }
     if (act === 'fallback-main-send') {
       const txt = ui.subError && ui.subError.fallbackText;
-      ui.subError = null;
-      if (txt) { sendToChat(txt); closePhone(); }
-      else render();
+      if (txt && sendToChat(txt)) {
+        ui.subError = null;
+        closePhone();
+      } else {
+        render();
+      }
       return;
     }
     if (act === 'tab') {
@@ -8277,7 +9496,10 @@ if(typeof module!==U&&module.exports)module.exports=api;
       ui.forumPostKey = '';
       ui.stickerOpen = false;
       ui.giftOpen = false;
-      if (ui.appId === 'chat') badges.chat = 0;
+      if (ui.appId === 'chat') {
+        if (ui.chatPeer) badges.chat = 0;
+        else badges.chat = Math.min(Math.max(0, Number(badges.chat) || 0), getDmUnread(readStatData() || {}, loadLocal()));
+      }
       if (ui.appId === 'news') {
         markNewsAlertsSeen();
       }
@@ -8406,15 +9628,17 @@ if(typeof module!==U&&module.exports)module.exports=api;
       const inp = doc.getElementById('njp-call-input');
       const v = (inp && inp.value || '').trim();
       if (!v) return;
+      if (guardDmNotBusy()) return;
       const peer = ui.call.peer;
       const mainTxt = `[小手机·视频通话] 与「${peer}」通话中说道：${v}`;
-      if (isSubApiReady()) {
+      if (isDmInstantReplyReady()) {
         appendSubMsg(peer, { 发送者: '主角', 内容: `[通话] ${v}`, 时间: nowTimeLabel() });
         triggerSubApiReply(peer, `（视频通话中对你说）${v}`, mainTxt, { isCall: true });
       } else {
-        sendToChat(mainTxt);
-        ui.call.lastLine = `已发往主聊天：${v}`;
-        render();
+        if (sendToChat(mainTxt)) {
+          ui.call.lastLine = `已发往主聊天：${v}`;
+          render();
+        }
       }
       return;
     }
@@ -8434,16 +9658,17 @@ if(typeof module!==U&&module.exports)module.exports=api;
       const item = ((doc.getElementById('njp-gift-item') || {}).value || '').trim();
       const note = ((doc.getElementById('njp-gift-note') || {}).value || '').trim();
       if (!item || !ui.chatPeer) return;
+      if (guardDmNotBusy()) return;
       const peer = ui.chatPeer;
       const cardTag = `[同城闪送:${item}${note ? '|' + note : ''}]`;
       const mainTxt = `[小手机·同城闪送] 向「${peer}」闪送礼物「${item}」${note ? '（附言：' + note + '）' : ''}，请扣除背包对应物品并演绎对方拆礼反应。`;
-      ui.giftOpen = false;
-      if (isSubApiReady()) {
+      if (isDmInstantReplyReady()) {
+        ui.giftOpen = false;
         appendSubMsg(peer, { 发送者: '主角', 内容: cardTag, 时间: nowTimeLabel() });
         triggerSubApiReply(peer, `（向你同城闪送了礼物「${item}」${note ? '，附言：' + note : ''}）`, mainTxt);
-      } else {
+      } else if (sendToChat(mainTxt)) {
+        ui.giftOpen = false;
         appendSubMsg(peer, { 发送者: '主角', 内容: cardTag, 时间: nowTimeLabel() });
-        sendToChat(mainTxt);
         render();
       }
       return;
@@ -8452,16 +9677,17 @@ if(typeof module!==U&&module.exports)module.exports=api;
       const amt = Math.max(1, Math.round(Number((doc.getElementById('njp-packet-amt') || {}).value || 0)));
       const note = ((doc.getElementById('njp-packet-note') || {}).value || '').trim() || '一点心意';
       if (!amt || !ui.chatPeer) return;
+      if (guardDmNotBusy()) return;
       const peer = ui.chatPeer;
       const cardTag = `[弦币红包:${amt}|${note}]`;
       const mainTxt = `[小手机·弦币红包] 向「${peer}」发了一个 ${amt} 弦币红包（祝福：${note}），请扣减弦币并演绎对方抢红包反应。`;
-      ui.giftOpen = false;
-      if (isSubApiReady()) {
+      if (isDmInstantReplyReady()) {
+        ui.giftOpen = false;
         appendSubMsg(peer, { 发送者: '主角', 内容: cardTag, 时间: nowTimeLabel() });
         triggerSubApiReply(peer, `（给你发了一个 ${amt} 弦币红包，祝福语：${note}）`, mainTxt);
-      } else {
+      } else if (sendToChat(mainTxt)) {
+        ui.giftOpen = false;
         appendSubMsg(peer, { 发送者: '主角', 内容: cardTag, 时间: nowTimeLabel() });
-        sendToChat(mainTxt);
         render();
       }
       return;
@@ -8498,6 +9724,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
         closePhone();
         return;
       }
+      const originChatKey = getChatKey();
       ensureDiffManifest();
       ui.nearbyBusy = true;
       ui.nearbyErr = null;
@@ -8512,7 +9739,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
       const sys = composeSystemPrompt('chat', sysBase, sd, loadLocal(), { peer: target });
       const usr = `我想约你在「${timeSlot}」去「${spot}」碰面${note ? '，附言：' + note : ''}。你愿意吗？`;
       callSubApi([{ role: 'system', content: sys }, { role: 'user', content: usr }], { maxTokens: 260 }).then(raw => {
-        if (_phoneCleaned) return;
+        if (_phoneCleaned || getChatKey() !== originChatKey) return;
         const obj = parseLooseJson(raw);
         if (obj && typeof obj === 'object') {
           ui.nearbyResult = {
@@ -8540,11 +9767,13 @@ if(typeof module!==U&&module.exports)module.exports=api;
         }
         ui.nearbyTarget = '';
       }).catch(err => {
-        if (_phoneCleaned) return;
+        if (_phoneCleaned || getChatKey() !== originChatKey) return;
+        if (err && err._isAborted) return;
         ui.nearbyErr = { msg: '副 API 邀约失败：' + (err && err.message ? err.message : String(err)), fallbackText: mainTxt };
       }).finally(() => {
+        if (_phoneCleaned || getChatKey() !== originChatKey) return;
         ui.nearbyBusy = false;
-        if (!_phoneCleaned) render();
+        render();
       });
       return;
     }
@@ -8614,6 +9843,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
         render();
         return;
       }
+      const originChatKey = getChatKey();
       ensureDiffManifest();
       ui.bottleBusy = true;
       ui.bottleErr = null;
@@ -8630,7 +9860,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
       const sys = composeSystemPrompt('bottle', sysBase, sd, loadLocal(), { peer: chosen });
       const usr = isFish ? '请写下你扔进锚门树洞的这封漂流瓶。' : `陌生人的漂流瓶写着：「${mine}」`;
       callSubApi([{ role: 'system', content: sys }, { role: 'user', content: usr }], { maxTokens: 280 }).then(raw => {
-        if (_phoneCleaned) return;
+        if (_phoneCleaned || getChatKey() !== originChatKey) return;
         const parsed = parseStickerFromMsg({ 内容: raw }, chosen);
         const loc = loadLocal();
         if (!Array.isArray(loc.bottles)) loc.bottles = [];
@@ -8647,11 +9877,13 @@ if(typeof module!==U&&module.exports)module.exports=api;
         if (loc.bottles.length > 24) loc.bottles = loc.bottles.slice(-24);
         saveLocal(loc);
       }).catch(err => {
-        if (_phoneCleaned) return;
+        if (_phoneCleaned || getChatKey() !== originChatKey) return;
+        if (err && err._isAborted) return;
         ui.bottleErr = { msg: '漂流瓶副 API 失败：' + (err && err.message ? err.message : String(err)), fallbackText: mainTxt };
       }).finally(() => {
+        if (_phoneCleaned || getChatKey() !== originChatKey) return;
         ui.bottleBusy = false;
-        if (!_phoneCleaned) render();
+        render();
       });
       return;
     }
@@ -8724,11 +9956,8 @@ if(typeof module!==U&&module.exports)module.exports=api;
       const v = ((doc.getElementById('njp-chat-input') || {}).value || '').trim();
       const st = ui.pendingSticker && ui.pendingSticker.mood ? ui.pendingSticker : null;
       if ((!v && !st) || !ui.chatPeer) return;
+      if (guardDmNotBusy()) return;
       const peer = ui.chatPeer;
-      _forceScrollChatBottom = true;
-      ui.pendingSticker = null;
-      ui.chatDraft = '';
-      ui.stickerOpen = false;
       if (st) {
         const ch = st.char || peer;
         const md = st.mood;
@@ -8737,28 +9966,42 @@ if(typeof module!==U&&module.exports)module.exports=api;
           ? `[小手机·私信] 给「${peer}」发消息：${v} ${tag}`
           : `[小手机·表情包] 向「${peer}」发送表情包：${tag}`;
         const msgContent = v || tag;
-        if (isSubApiReady()) {
+        if (isDmInstantReplyReady()) {
+          _forceScrollChatBottom = true;
+          ui.pendingSticker = null;
+          ui.chatDraft = '';
+          ui.stickerOpen = false;
           appendSubMsg(peer, { 发送者: '主角', 内容: msgContent, 表情: md, 表情角色: ch, 时间: nowTimeLabel() });
           const subPrompt = v ? `${v}\n（附带表情包：${ch}·${md}）` : `（给你发了一张表情包：${ch}·${md}）`;
           triggerSubApiReply(peer, subPrompt, mainTxt);
-        } else {
+        } else if (sendToChat(mainTxt)) {
+          _forceScrollChatBottom = true;
+          ui.pendingSticker = null;
+          ui.chatDraft = '';
+          ui.stickerOpen = false;
           const loc = loadLocal();
           if (!loc.localEcho || typeof loc.localEcho !== 'object') loc.localEcho = {};
           if (!Array.isArray(loc.localEcho[peer])) loc.localEcho[peer] = [];
           loc.localEcho[peer].push({ 发送者: '主角', 内容: msgContent, 表情: md, 表情角色: ch, 时间: '刚刚' });
           if (loc.localEcho[peer].length > 12) loc.localEcho[peer] = loc.localEcho[peer].slice(-12);
           saveLocal(loc);
-          sendToChat(mainTxt);
           closePhone();
         }
         return;
       }
       const mainTxt = `[小手机·私信] 给「${peer}」发消息：${v}`;
-      if (isSubApiReady()) {
+      if (isDmInstantReplyReady()) {
+        _forceScrollChatBottom = true;
+        ui.pendingSticker = null;
+        ui.chatDraft = '';
+        ui.stickerOpen = false;
         appendSubMsg(peer, { 发送者: '主角', 内容: v, 时间: nowTimeLabel() });
         triggerSubApiReply(peer, v, mainTxt);
-      } else {
-        sendToChat(mainTxt);
+      } else if (sendToChat(mainTxt)) {
+        _forceScrollChatBottom = true;
+        ui.pendingSticker = null;
+        ui.chatDraft = '';
+        ui.stickerOpen = false;
         closePhone();
       }
       return;
@@ -8943,7 +10186,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
       const author = ((doc.getElementById('njp-moment-author') || {}).value || '').trim() || myName;
       const tags = parseTags(((doc.getElementById('njp-moment-tags') || {}).value || '').trim());
       const img = safeMediaUrl(((doc.getElementById('njp-moment-img') || {}).value || '').trim());
-      const curReg = String((sd.世界 && sd.世界.当前大区) || '诺亚箱庭').trim();
+      const curReg = getSafeRegionName(sd);
       const loc = loadLocal();
       if (!Array.isArray(loc.momentsCache)) loc.momentsCache = [];
       const newMoment = {
@@ -9233,13 +10476,27 @@ if(typeof module!==U&&module.exports)module.exports=api;
         }
       });
     } catch (e) { resolvedAvatarMap.clear(); }
-    if (ui.open) render();
+    if (ui.open && !_isRendering) {
+      if (isPhoneEditProtected()) {
+        _pendingFeedRender = true;
+        syncDockBadgesDom();
+      } else {
+        render();
+      }
+    }
   }
   function onPhoneExternalStatUpdated() {
     if (_phoneCleaned) return;
     invalidateStatCache();
     updateFabBadge();
-    if (ui.open && !_isRendering) render();
+    if (ui.open && !_isRendering) {
+      if (isPhoneEditProtected()) {
+        _pendingFeedRender = true;
+        syncDockBadgesDom();
+      } else {
+        render();
+      }
+    }
   }
   function onPhoneMcapAlertChanged() {
     if (_phoneCleaned) return;
@@ -9251,7 +10508,14 @@ if(typeof module!==U&&module.exports)module.exports=api;
   function onPhoneAssetCacheReady() {
     if (_phoneCleaned) return;
     clearFailedUrls();
-    if (ui.open) render();
+    if (ui.open && !_isRendering) {
+      if (isPhoneEditProtected()) {
+        _pendingFeedRender = true;
+        syncDockBadgesDom();
+      } else {
+        render();
+      }
+    }
   }
   P.addEventListener('nj:hero-avatar-updated', onPhoneHeroAvatarUpdated);
   P.addEventListener('nj:asset-cache-ready', onPhoneAssetCacheReady);
@@ -9299,6 +10563,10 @@ if(typeof module!==U&&module.exports)module.exports=api;
       sendToChat,
       callSubApi,
       setBadge,
+      getUnreadTotal,
+      getDmUnread,
+      getStoryDmUnread,
+      getPeerStoryUnreadCount,
       getApps() { return apps.map(a => ({ id: a.id, title: a.title, order: a.order, enabled: isAppEnabled(a.id) })); },
     };
     P.ChordPhone = phoneApi;
@@ -9479,6 +10747,10 @@ if(typeof module!==U&&module.exports)module.exports=api;
       cleanupPhone();
       return;
     }
+    abortActivePresetGens('chat_changed');
+    abortAllInFlightSubApi();
+    _activeDmReqId = ++_dmReqSeq;
+    _activeDmKind = '';
     clearPhoneTimers();
     clearManagedTimers();
     invalidateStatCache();
@@ -9491,12 +10763,25 @@ if(typeof module!==U&&module.exports)module.exports=api;
     _feedLocks.nearby = false;
     _feedLocks.bottle = false;
     Object.keys(badges).forEach(k => { badges[k] = 0; });
-    if (ui.call && ui.call.active) { try { endCall(); } catch (e) {} }
+    if (ui.call && ui.call.active) {
+      try {
+        endCall({ silent: true });
+      } catch (e) {
+        console.warn('[ChordPhone] onPhoneChatChanged endCall failed:', e);
+      }
+    }
     ui.call = null;
     _clearBadgesOptimisticUntil = 0;
     _piercedMandatoryCount = 0;
     _lastFabSig = '';
     ui.chatPeer = '';
+    ui.chatDraft = '';
+    ui.pendingSticker = null;
+    ui.stickerOpen = false;
+    ui.chatNewOpen = false;
+    ui.giftOpen = false;
+    ui.forumNewOpen = false;
+    ui.momentNewOpen = false;
     ui.forumPostIdx = -1;
     ui.forumPostKey = '';
     ui.editingPostKey = '';
@@ -9507,6 +10792,13 @@ if(typeof module!==U&&module.exports)module.exports=api;
     ui.forumBoard = '全部';
     ui.subThinking = false;
     ui.subError = null;
+    ui.apiBusy = false;
+    ui.nearbyBusy = false;
+    ui.nearbyFeedBusy = false;
+    ui.newsBusy = false;
+    ui.bottleBusy = false;
+    ui.momentsBusy = false;
+    ui.forumBusy = false;
     ui.feedErr = null;
     ui.momentReplyTo = null;
     ui.momentCmtBusyKey = '';
@@ -9519,7 +10811,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
   try {
     const onFn = (typeof eventOn === 'function') ? eventOn : P.eventOn;
     if (typeof onFn === 'function') {
-      ['CHARACTER_MESSAGE_RENDERED', 'MESSAGE_SWIPED', 'MESSAGE_DELETED', 'MESSAGE_EDITED'].forEach(k => {
+      ['CHARACTER_MESSAGE_RENDERED', 'USER_MESSAGE_RENDERED', 'MESSAGE_SWIPED', 'MESSAGE_DELETED', 'MESSAGE_EDITED'].forEach(k => {
         const ev = (typeof tavern_events !== 'undefined' && tavern_events && tavern_events[k]) || (P.tavern_events && P.tavern_events[k]);
         if (ev) {
           onFn(ev, scheduleEvRefresh);
@@ -9538,6 +10830,14 @@ if(typeof module!==U&&module.exports)module.exports=api;
   function cleanupPhone() {
     if (_phoneCleaned) return;
     _phoneCleaned = true;
+    try {
+      abortActivePresetGens('cleanup');
+      abortAllInFlightSubApi();
+      _activeDmReqId = ++_dmReqSeq;
+      _activeDmKind = '';
+    } catch (e) {
+      console.warn('[ChordPhone] cleanup preset generation error:', e);
+    }
     clearRecentDmMainPrompt();
     try { if (ui.open) closePhone(); } catch (e) {}
     try { if (_activeFabDetach) _activeFabDetach(); } catch (e) {}
