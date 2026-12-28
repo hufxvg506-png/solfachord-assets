@@ -69,6 +69,14 @@
     var _onWin = function (ev, fn, opt) {
       try { _win.addEventListener(ev, fn, opt); _addCleanup(function () { try { _win.removeEventListener(ev, fn, opt); } catch (e) {} }); } catch (e) {}
     };
+    var _onDoc = function (ev, fn, opt) {
+      try {
+        _doc.addEventListener(ev, fn, opt);
+        _addCleanup(function () {
+          try { _doc.removeEventListener(ev, fn, opt); } catch (e) { if (typeof console !== 'undefined' && console.warn) console.warn('[docOff]', e); }
+        });
+      } catch (e) { if (typeof console !== 'undefined' && console.warn) console.warn('[docOn]', e); }
+    };
     var _pageHide = function () { unmount(_targetRoot); };
     _onWin('pagehide', _pageHide);
     var _rec = {
@@ -106,10 +114,10 @@ function __skyShowFatal(msg) {
   }
   window.__skyShowFatal = __skyShowFatal;
   if (window && typeof window.addEventListener === 'function') {
-  window.addEventListener('error', function (ev) {
+  _onWin('error', function (ev) {
     __skyShowFatal((ev && ev.message ? ev.message : 'Script Error') + (ev && ev.lineno ? ' (L' + ev.lineno + ')' : ''));
   });
-  window.addEventListener('unhandledrejection', function (ev) {
+  _onWin('unhandledrejection', function (ev) {
     var r = ev && ev.reason;
     __skyShowFatal('Promise异常: ' + (r && r.message ? r.message : String(r || '')));
   });
@@ -1245,13 +1253,14 @@ function __skyShowFatal(msg) {
     gearItems: [], gearTab: '武器', gearTouched: false, cashPts: 0,
     customOpening: '',
     aiGlobalWish: '', aiAutoFill: true, aiMovesWish: '', aiTraitsWish: '', aiGearWish: '', mechPicks: [], freeTouched: false,
+    _step4KitEdited: false,
     touched: { combat: false, life: false, blood: false, stats: false, moves: false, traits: false, gear: false, guide: false, free: false, stash: false }
   };
   var __INITIAL_STATE_SNAP = JSON.parse(JSON.stringify(state));
   var FORM_AUTOSAVE_KEY = 'st_chord_opening_form_v1';
   var CABIN_AUTOSAVE_KEY = 'st_chord_opening_cabin_v1';
   var FORM_PERSIST_SCHEMA = {
-    excluded: { avatarDataUrl: 1, combatQ: 1, lifeQ: 1, traitQ: 1, gearQ: 1, combatCat: 1, lifeCat: 1, advTab: 1, advViewAll: 1, showAllTraits: 1, traitTab: 1, gearTab: 1 },
+    excluded: { avatarDataUrl: 1, combatQ: 1, lifeQ: 1, traitQ: 1, gearQ: 1, combatCat: 1, lifeCat: 1, advTab: 1, advViewAll: 1, showAllTraits: 1, traitTab: 1, gearTab: 1, _step4KitEdited: 1 },
     mergeObjects: { touched: 1, stats: 1, bloodCustomMods: 1 }
   };
   var __formSaveTimer = null;
@@ -1272,6 +1281,7 @@ function __skyShowFatal(msg) {
         if (!FORM_PERSIST_SCHEMA.excluded[k]) data[k] = state[k];
       });
       stg.setItem(FORM_AUTOSAVE_KEY, JSON.stringify({ schemaVer: 1, savedAt: Date.now(), state: data }));
+      __formDirty = false;
     } catch (e) {}
   }
   function scheduleFormAutoSave() {
@@ -1320,16 +1330,39 @@ function __skyShowFatal(msg) {
       return true;
     } catch (e) { return false; }
   }
+  var _restoreToastTimer = null;
   function showRestoreToast(msg) {
     var el = byId('skyRestoreToast');
     var msgEl = byId('skyRestoreToastMsg');
     if (msgEl && msg) msgEl.textContent = msg;
     if (el) {
+      el.style.position = 'fixed';
+      el.style.top = '18px';
+      el.style.left = '50%';
+      el.style.transform = 'translateX(-50%)';
+      el.style.zIndex = '100050';
+      el.style.maxWidth = 'min(92vw, 560px)';
+      el.style.boxShadow = '0 10px 28px rgba(0,0,0,.35)';
       el.classList.remove('hidden');
-      setTimeout(function () { try { el.classList.add('hidden'); } catch (e) {} }, 5000);
+      if (_restoreToastTimer) { clearTimeout(_restoreToastTimer); _restoreToastTimer = null; }
+      _restoreToastTimer = setTimeout(function () {
+        _restoreToastTimer = null;
+        try { el.classList.add('hidden'); } catch (e) {}
+      }, 4500);
     }
   }
-  try { window.addEventListener('pagehide', function () { if (__formDirty) saveFormAutoDraftNow(); }); } catch (e) {}
+  _onWin('pagehide', function () { if (__formDirty) saveFormAutoDraftNow(); });
+  function hasManualFormWork() {
+    var t = state.touched || {};
+    if (t.combat || t.life || t.blood || t.stats || t.moves || t.traits || t.gear || t.stash) return true;
+    return Boolean(
+      String(state.customOpening || '').trim() ||
+      String(state.aiGlobalWish || '').trim() ||
+      String(state.aiMovesWish || '').trim() ||
+      String(state.aiTraitsWish || '').trim() ||
+      String(state.aiGearWish || '').trim()
+    );
+  }
   function clearScope(scope) {
     if (scope === 'combat') {
       state.combatId = 'custom'; state.combatName = ''; state.combatGear = ''; state.combatSkill = '';
@@ -1366,7 +1399,7 @@ function __skyShowFatal(msg) {
       state.touched.free = false; state.freeTouched = false;
     } else if (scope === 'freeClean') {
       state.touched.gear = false;
-      clearScope('blood'); clearScope('combat'); clearScope('life'); clearScope('moves'); clearScope('traits'); clearScope('gear'); clearScope('guide');
+      clearScope('blood'); clearScope('combat'); clearScope('life'); clearScope('moves'); clearScope('traits'); clearScope('gear');
       state.idCustom = ''; state.freePowerTitle = '';
       state.worldCeilingRank = ''; state.worldCurrency = ''; state.worldAtmosphere = ''; state.worldPowerSystem = ''; state.worldFactions = '';
       state.toneLock = 'auto';
@@ -1374,6 +1407,18 @@ function __skyShowFatal(msg) {
       state.customOpening = '';
       state.stats = balancedStatsForRank(state.rank); state.touched.stats = false;
       state.phase = '无相'; state.aiAutoFill = true;
+    } else if (scope === 'freePresetKeepWorld') {
+      state.touched.gear = false;
+      clearScope('combat'); clearScope('life'); clearScope('blood'); clearScope('moves'); clearScope('traits'); clearScope('gear');
+      state.freePowerTitle = '';
+      state.mechPicks = [];
+      state.aiGlobalWish = ''; state.aiTraitsWish = ''; state.aiMovesWish = ''; state.aiGearWish = '';
+      state.stats = balancedStatsForRank(state.rank); state.touched.stats = false;
+      state.phase = '无相'; state.aiAutoFill = true;
+      state._step4KitEdited = false;
+      if (window.__skyDraftCabin && typeof window.__skyDraftCabin.clearHeroKitForPreset === 'function') {
+        window.__skyDraftCabin.clearHeroKitForPreset();
+      }
     } else if (scope === 'aiAll') {
       state.touched.gear = false;
       clearScope('combat'); clearScope('life'); clearScope('blood'); clearScope('moves'); clearScope('traits'); clearScope('gear');
@@ -1411,9 +1456,20 @@ function __skyShowFatal(msg) {
     byId('headTitle').textContent = info.title;
     byId('headSub').textContent = info.sub;
   }
-  function hideCabinInline() {
+  function hideCabinInline(opts) {
+    var c = window.__skyDraftCabin;
+    var skipSync = Boolean(opts && opts.skipSync);
+    if (!skipSync && c && typeof c.isOpen === 'function' && c.isOpen()) {
+      if (typeof c.flushInputSync === 'function') c.flushInputSync({ skipRender: true });
+      if (!state._step4KitEdited && typeof c.syncDraftBackToState === 'function' && typeof c.getDraft === 'function') {
+        var curDraft = c.getDraft();
+        if (curDraft && (typeof c.hasActiveDraft === 'function' && c.hasActiveDraft())) {
+          c.syncDraftBackToState(curDraft, 'all', { skipRender: true });
+        }
+      }
+    }
     if (byId('cabinPane')) byId('cabinPane').classList.add('hidden');
-    if (window.__skyDraftCabin && typeof window.__skyDraftCabin.markHidden === 'function') window.__skyDraftCabin.markHidden();
+    if (c && typeof c.markHidden === 'function') c.markHidden();
   }
   function syncFreeStepUI() {
     state.fStep = Math.max(0, Math.min(3, Number(state.fStep) || 0));
@@ -1424,13 +1480,15 @@ function __skyShowFatal(msg) {
     var fb = byId('freeWorldTrack') && byId('freeWorldTrack').querySelector('.sky-body');
     if (fb) fb.classList.toggle('hidden', state.fStep === 2);
   }
-  function setTrack(t) {
-    hideCabinInline();
+  function setTrack(t, opts) {
+    hideCabinInline(opts);
     state.track = (t === 'adv') ? 'adv' : (t === 'freeworld' ? 'freeworld' : 'quick');
     if (state.track === 'freeworld') {
       state.mode = 'free';
       if (!state.freeTouched && !(window.__skyDraftCabin && window.__skyDraftCabin.hasActiveDraft())) {
-        if (typeof hasSelectedPresetOrBuild === 'function' && hasSelectedPresetOrBuild()) {
+        if (hasManualFormWork()) {
+          state.freeTouched = true;
+        } else if (typeof hasSelectedPresetOrBuild === 'function' && hasSelectedPresetOrBuild()) {
           if (typeof syncPresetToFreeFields === 'function') syncPresetToFreeFields();
           state.freeTouched = true;
         } else {
@@ -1438,7 +1496,6 @@ function __skyShowFatal(msg) {
         }
       }
       if (!state.touched.free) state.freeIsolate = true;
-      if (state.freeIsolate) clearScope('guide');
       if (state.fStep === 2) state.fStep = 0;
       syncFreeStepUI();
     } else if (state.mode === 'free') {
@@ -1497,7 +1554,9 @@ function __skyShowFatal(msg) {
   function goFreeStep(n) {
     state.mode = 'free';
     if (!state.freeTouched && !(window.__skyDraftCabin && window.__skyDraftCabin.hasActiveDraft())) {
-      if (typeof hasSelectedPresetOrBuild === 'function' && hasSelectedPresetOrBuild()) {
+      if (hasManualFormWork()) {
+        state.freeTouched = true;
+      } else if (typeof hasSelectedPresetOrBuild === 'function' && hasSelectedPresetOrBuild()) {
         if (typeof syncPresetToFreeFields === 'function') syncPresetToFreeFields();
         state.freeTouched = true;
       } else {
@@ -1505,7 +1564,6 @@ function __skyShowFatal(msg) {
       }
     }
     if (!state.touched.free) state.freeIsolate = true;
-    if (state.freeIsolate) clearScope('guide');
     if (state.track !== 'freeworld') {
       state.track = 'freeworld';
       Array.prototype.forEach.call(D.querySelectorAll('#trackBar [data-track]'), function (b) {
@@ -1598,9 +1656,12 @@ function __skyShowFatal(msg) {
     var hIdent = String(state.idCustom || '').trim() || '交由 AI 开场确立';
     var hTitle = String(state.freePowerTitle || '').trim() || '未指定';
     var hBlood = (state.bloodMode === 'custom' ? String(state.bloodCustomName || '').trim() : String(state.bloodline || '').trim()) || '交由 AI 补全';
-    var hTraits = String(state.aiTraitsWish || '').trim() || '交由 AI 补全';
-    var hSkills = String(state.aiMovesWish || '').trim() || '交由 AI 谱写';
-    var hGear = String(state.aiGearWish || '').trim() || '交由 AI 补全';
+    var realTraits = [].concat(state.innateTraits || [], state.acquiredTraits || []).filter(Boolean);
+    var realSkills = (state.skills || []).map(function (s) { return String(s || '').trim(); }).filter(Boolean);
+    var realGear = (state.gearItems || []).map(function (g) { return g && g.name ? (g.name + (g.q ? ('（' + g.q + (g.cat ? ('·' + g.cat) : '') + '）') : '')) : ''; }).filter(Boolean);
+    var hTraits = (realTraits.length ? realTraits.join('；') : '') || String(state.aiTraitsWish || '').trim() || '交由 AI 补全';
+    var hSkills = (realSkills.length ? realSkills.join(' / ') : '') || String(state.aiMovesWish || '').trim() || '交由 AI 谱写';
+    var hGear = (realGear.length ? realGear.join(' / ') : '') || String(state.aiGearWish || '').trim() || '交由 AI 补全';
     if (byId('fDossier')) {
       setHtml('fDossier',
         '<div><b>世界 / 大区：</b>' + esc(wName) + '（' + (iso ? '独立世界观隔离已开启 · 零内置串台' : '已关闭隔离 · 融入多区宇宙') + '）</div>' +
@@ -1673,7 +1734,7 @@ function __skyShowFatal(msg) {
         state.district = qVisDists[0];
         state.locIdx = 0; state.locCustom = ''; state.idIdx = 0; state.idCustom = '';
         var qfg = DATA.dist[state.district] && DATA.dist[state.district].guides;
-        if (qfg && qfg.length && !state.touched.guide) state.guide = qfg[0][0];
+        if (qfg && qfg.length && !state.touched.guide && !state.guide) state.guide = qfg[0][0];
       }
       if (byId('qDistrict')) byId('qDistrict').classList.toggle('hidden', qVisDists.length <= 1);
       setHtml('qDistrict', qVisDists.map(function (dn) {
@@ -2561,7 +2622,7 @@ function __skyShowFatal(msg) {
       state.district = gVisDists[0];
       state.locIdx = 0; state.locCustom = ''; state.idIdx = 0; state.idCustom = '';
       var gfg = DATA.dist[state.district] && DATA.dist[state.district].guides;
-      if (gfg && gfg.length && !state.touched.guide) state.guide = gfg[0][0];
+      if (gfg && gfg.length && !state.touched.guide && !state.guide) state.guide = gfg[0][0];
     }
     if (byId('gDistrict')) byId('gDistrict').classList.toggle('hidden', gVisDists.length <= 1);
     setHtml('gDistrict', gVisDists.map(function (dn) {
@@ -3482,7 +3543,7 @@ function __skyShowFatal(msg) {
     var pickedList = (state.gearItems && state.gearItems.length) ? state.gearItems : [];
     pickedList.forEach(function (it) {
       var qn = Math.max(1, Number(it.qty) || 1);
-      var isEq = it.cat === '武器' || it.cat === '防具' || it.cat === '饰品';
+      var isEq = it.cat === '武器' || it.cat === '防具' || it.cat === '饰品' || it.cat === '装备';
       if (isEq) {
         equipList.push({ 名称: it.name, 品质: it.q, 类型: it.cat, 说明: it.desc || '' });
         var cal = /^(紫|橙|金|红)$/.test(it.q) ? '3/3' : '';
@@ -3492,10 +3553,11 @@ function __skyShowFatal(msg) {
       } else {
         bag[it.name] = { 类别: '剧情', 数量: qn, 品质: it.q, 效果: it.desc || '', 部位: '', 装备者: '', 校准: '' };
       }
-      if (!isPresetGear(it)) {
+      var isDraftedGear = Boolean(it.desc && (/@[^\s|｜]+\s*(?:\?[^=>]+)?=>/.test(it.desc) || it.desc.indexOf('【战】') >= 0));
+      if (!isPresetGear(it) && !isDraftedGear) {
         pendingAi.push('[自拟装备] ' + it.name + '（' + it.q + '·' + it.cat + (qn > 1 ? ('×' + qn) : '') + '）原说明「' + (it.desc || '待补全') + '」 → 本土化补全【战】【生】双面说明，' + (isEq ? '以对象 {"名称":"' + it.name + '","品质":"' + it.q + '","类型":"' + it.cat + '","说明":"..."} 格式（严禁写字符串）add 至 /主角/随身武装/- 与 /队伍/主角/随身武装/-，并同步 add 至 ' : 'add 至 ') + '/背包/' + it.name);
       }
-      gearPromptParts.push(it.name + (qn > 1 ? ('×' + qn) : '') + '（' + it.q + '·' + it.cat + (isPresetGear(it) ? '' : '·待AI转译') + '）');
+      gearPromptParts.push(it.name + (qn > 1 ? ('×' + qn) : '') + '（' + it.q + '·' + it.cat + ((isPresetGear(it) || isDraftedGear) ? '' : '·待AI转译') + '）');
     });
     hero.随身武装 = equipList;
     var presetEns = COMBAT_ENSEMBLES[state.combatId] || '';
@@ -3597,7 +3659,7 @@ function __skyShowFatal(msg) {
       var freeDistName = state.freeWorld || '自由大区';
       world = { 纪年日期: isIso ? '' : '和弦历304年 09月01日 星期一', 时间段: state.freeTime || '17:30 · 黄昏', 当前大区: freeDistName, 具体地点: fl, 区域警戒: '平稳', 近期传闻: '', 世界观隔离: isIso };
       if (isIso) world.激活大区 = [freeDistName];
-      if (state.guide) {
+      if (state.guide && !isIso) {
         var fg = findGuideMeta(state.guide);
         var fgFav = Math.max(0, Math.min(100, Number(state.guideFav) || 5));
         var fgRel = String(state.guideRel || '').trim();
@@ -3631,7 +3693,7 @@ function __skyShowFatal(msg) {
       (state.mode === 'free' ? ('- 自定义大区设定：大区「' + (state.freeWorld || '自由大区（待开场确立）') + '」｜地点「' + (state.freeLoc || '自由起点') + '」｜时间「' + (state.freeTime || '17:30 · 黄昏') + '」') : ''),
       (state.mode === 'free' ? (state.freeWorldDesc ? ('- 自定义大区世界观简介（请首楼转译归档为 \u003cchord_world>）：' + state.freeWorldDesc) : '- 自定义大区世界观简介：留空（请由 AI 按大区名与同人/自定义语境在首楼补全并归档为 \u003cchord_world>）') : ''),
       ((state.mode === 'free' && (state.worldCeilingRank || state.worldCurrency || state.worldAtmosphere || state.worldPowerSystem || state.worldFactions)) ? ('- 世界精细设定：' + [state.worldCeilingRank && ('本土战力封顶「' + state.worldCeilingRank + '」'), state.worldCurrency && ('本土货币「' + state.worldCurrency + '」'), state.worldAtmosphere && ('氛围基调「' + state.worldAtmosphere + '」'), state.worldPowerSystem && ('力量体系「' + state.worldPowerSystem + '」'), state.worldFactions && ('主要势力「' + state.worldFactions + '」')].filter(Boolean).join(' ｜ ')) : ''),
-      (state.guide && (String(state.guideRel || '').trim() || (Number(state.guideFav) || 5) !== 5) ? ('- 引路人初始关系：' + state.guide + '（关系：' + (String(state.guideRel || '').trim() || '初识') + ' ｜ 初始好感 ' + Math.max(0, Math.min(100, Number(state.guideFav) || 5)) + '）') : '')
+      (!isoWorld && state.guide && (String(state.guideRel || '').trim() || (Number(state.guideFav) || 5) !== 5) ? ('- 引路人初始关系：' + state.guide + '（关系：' + (String(state.guideRel || '').trim() || '初识') + ' ｜ 初始好感 ' + Math.max(0, Math.min(100, Number(state.guideFav) || 5)) + '）') : '')
     ];
     if (state.appearance || state.personality || state.background || state.knot) {
       lines.push('- 人物侧写：外貌「' + (state.appearance || '自然素描') + '」｜性格「' + (state.personality || '自然承接') + '」｜背景「' + (state.background || '常规') + '」｜心结「' + (state.knot || '待浮现') + '」');
@@ -3694,17 +3756,19 @@ function __skyShowFatal(msg) {
     if (!host) return;
     var r = buildPayload(), h = r.hero || {};
     var draftObj = (typeof window.__njCabinGetDraft === 'function') ? window.__njCabinGetDraft() : null;
-    var wName = (draftObj && draftObj.world && draftObj.world.name) || (state.mode === 'free' ? (state.freeWorld || '自建世界') : (state.district || '诺亚箱庭'));
-    var hName = (draftObj && draftObj.hero && draftObj.hero.name) || h.姓名 || state.name || '旅者';
-    var hRank = (draftObj && draftObj.hero && draftObj.hero.rank) || h.阶位 || state.rank || '三阶·锐锋';
-    var hIdent = (draftObj && draftObj.hero && draftObj.hero.identity) || state.idCustom || state.combatName || '调律旅者';
+    var wName = (state.mode === 'free' ? String(state.freeWorld || '').trim() : String(state.district || '').trim()) || (draftObj && draftObj.world && draftObj.world.name) || (state.mode === 'free' ? '自建世界' : '诺亚箱庭');
+    var hName = String(h.姓名 || state.name || '').trim() || (draftObj && draftObj.hero && draftObj.hero.name) || '旅者';
+    var hRank = String(h.阶位 || state.rank || '').trim() || (draftObj && draftObj.hero && draftObj.hero.rank) || '三阶·锐锋';
+    var hIdent = String(state.idCustom || state.combatName || '').trim() || (draftObj && draftObj.hero && draftObj.hero.identity) || '调律旅者';
     var cl = (draftObj && draftObj.hero && draftObj.hero.coreLoop) || {};
-    var moveList = (draftObj && draftObj.kit && Array.isArray(draftObj.kit.moves) && draftObj.kit.moves.length)
-      ? draftObj.kit.moves.map(function (m) { return String(m.name || '').trim(); }).filter(Boolean)
-      : (state.skills || []).map(function (s) { return String(s || '').trim(); }).filter(Boolean);
-    var gearList = (draftObj && draftObj.kit && Array.isArray(draftObj.kit.gear) && draftObj.kit.gear.length)
-      ? draftObj.kit.gear.map(function (g) { return String(g.name || '').trim(); }).filter(Boolean)
-      : (state.gearItems || []).map(function (g) { return String((g && (g.name || g.名字)) || g || '').trim(); }).filter(Boolean);
+    var stateMoves = (state.skills || []).map(function (s) { return String(s || '').trim(); }).filter(Boolean);
+    var moveList = stateMoves.length
+      ? stateMoves
+      : ((draftObj && draftObj.kit && Array.isArray(draftObj.kit.moves)) ? draftObj.kit.moves.map(function (m) { return String(m.name || '').trim(); }).filter(Boolean) : []);
+    var stateGear = (state.gearItems || []).map(function (g) { return String((g && (g.name || g.名字)) || g || '').trim(); }).filter(Boolean);
+    var gearList = stateGear.length
+      ? stateGear
+      : ((draftObj && draftObj.kit && Array.isArray(draftObj.kit.gear)) ? draftObj.kit.gear.map(function (g) { return String(g.name || '').trim(); }).filter(Boolean) : []);
     var avUrl = '';
     try { var avKey = (typeof AV_KEY === 'string' && AV_KEY) ? AV_KEY : 'st_chord_opening_avatar_v1'; avUrl = (typeof readHeroAvatarStorage === 'function' ? readHeroAvatarStorage() : '') || localStorage.getItem(avKey) || localStorage.getItem('nj_hero_avatar_v1') || ''; } catch (e) {}
     if (!avUrl && state && typeof state.avatarDataUrl === 'string') avUrl = state.avatarDataUrl;
@@ -3758,7 +3822,7 @@ function __skyShowFatal(msg) {
     var left = curStatPool() - statSum();
     var bStats = byId('advBadgeStats');
     if (bStats) { bStats.textContent = '余' + left + '点'; bStats.classList.toggle('warn', left < 0); }
-    var slotCnt = Math.max(1, rankNum(state.rank));
+    var slotCnt = Math.max(1, rankNum(state.rank), Array.isArray(state.skills) ? state.skills.length : 0);
     var filledCnt = (state.skills || []).slice(0, slotCnt).filter(function (x) { return String(x || '').trim().length > 0; }).length;
     var bMoves = byId('advBadgeMoves');
     if (bMoves) bMoves.textContent = filledCnt + '/' + slotCnt + '槽';
@@ -3864,8 +3928,15 @@ function __skyShowFatal(msg) {
     }).catch(function () { return false; });
   }
   function exportPresetJson() {
+    var c = window.__skyDraftCabin;
+    if (c && typeof c.isOpen === 'function' && c.isOpen()) {
+      if (typeof c.flushInputSync === 'function') c.flushInputSync({ skipRender: true });
+      if (typeof c.syncDraftBackToState === 'function' && typeof c.getDraft === 'function' && c.getDraft()) {
+        c.syncDraftBackToState(c.getDraft(), 'all', { skipRender: true });
+      }
+    }
     var snap = {};
-    Object.keys(state).forEach(function (k) { if (k !== 'avatarDataUrl') snap[k] = state[k]; });
+    Object.keys(state).forEach(function (k) { if (k !== 'avatarDataUrl' && k !== '_step4KitEdited') snap[k] = state[k]; });
     var out = { schema: 'chord_opening_preset_v2', exportedAt: new Date().toISOString(), state: snap };
     if (window.__skyDraftCabin && typeof window.__skyDraftCabin.exportSnapshot === 'function') {
       var ds = window.__skyDraftCabin.exportSnapshot();
@@ -3944,8 +4015,9 @@ function __skyShowFatal(msg) {
     var valid = TONE_LOCK_OPTIONS.some(function (o) { return o.code === val; });
     state.toneLock = valid ? val : 'auto';
     renderToneLockBars();
+    scheduleFormAutoSave();
   }
-  document.addEventListener('click', function (e) {
+  _onDoc('click', function (e) {
     var btn = e.target && e.target.closest ? e.target.closest('[data-tone-lock]') : null;
     if (!btn) return;
     setToneLock(btn.getAttribute('data-tone-lock'));
@@ -3991,7 +4063,7 @@ function __skyShowFatal(msg) {
     if (['normal', 'line', 'corridor', 'free'].indexOf(state.mode) < 0) state.mode = 'normal';
     if (!TONE_LOCK_OPTIONS.some(function (o) { return o.code === state.toneLock; })) state.toneLock = 'auto';
     if (!DATA.ranks.some(function (r) { return r[0] === state.rank; })) state.rank = '三阶·锐锋';
-    state.gearItems = (Array.isArray(state.gearItems) ? state.gearItems : []).filter(function (it) { return it && typeof it === 'object' && !Array.isArray(it) && typeof it.name === 'string' && it.name.trim(); }).map(function (it, idx) { var cat = ['武器', '防具', '饰品', '消耗', '奇物'].indexOf(it.cat) >= 0 ? it.cat : '武器'; var q = ['白', '绿', '蓝', '紫', '橙', '红'].indexOf(it.q) >= 0 ? it.q : '蓝'; var qty = Math.max(1, Math.min(99, Math.round(Number(it.qty) || 1))); return { id: (typeof it.id === 'string' && it.id.trim()) ? it.id.trim() : ('imp_g_' + idx), name: it.name.trim(), cat: cat, q: q, qty: qty, desc: typeof it.desc === 'string' ? it.desc : '', isCustom: !!it.isCustom }; });
+    state.gearItems = (Array.isArray(state.gearItems) ? state.gearItems : []).filter(function (it) { return it && typeof it === 'object' && !Array.isArray(it) && typeof it.name === 'string' && it.name.trim(); }).map(function (it, idx) { var cat = ['武器', '防具', '饰品', '装备', '消耗', '剧情', '奇物'].indexOf(it.cat) >= 0 ? it.cat : '武器'; var q = ['白', '绿', '蓝', '紫', '橙', '金', '红'].indexOf(it.q) >= 0 ? it.q : '蓝'; var qty = Math.max(1, Math.min(99, Math.round(Number(it.qty) || 1))); return { id: (typeof it.id === 'string' && it.id.trim()) ? it.id.trim() : ('imp_g_' + idx), name: it.name.trim(), cat: cat, q: q, qty: qty, desc: typeof it.desc === 'string' ? it.desc : '', isCustom: !!it.isCustom }; });
     state.innateTraits = (Array.isArray(state.innateTraits) ? state.innateTraits : []).filter(function (x) { return typeof x === 'string' && x.trim(); }).map(function (x) { return x.trim(); });
     state.acquiredTraits = (Array.isArray(state.acquiredTraits) ? state.acquiredTraits : []).filter(function (x) { return typeof x === 'string' && x.trim(); }).map(function (x) { return x.trim(); });
     state.vows = (Array.isArray(state.vows) ? state.vows : []).filter(function (x) { return typeof x === 'string' && x.trim(); }).map(function (x) { return x.trim(); });
@@ -4018,10 +4090,14 @@ function __skyShowFatal(msg) {
     } else if (window.__skyDraftCabin && typeof window.__skyDraftCabin.resetCabin === 'function') {
       window.__skyDraftCabin.resetCabin();
     }
+    var impTargetTrack = state.track;
+    var impTargetStep = Math.min(3, state.step);
+    var impTargetFStep = Math.min(3, state.fStep);
     syncInputsFromState();
-    setTrack(state.track);
-    if (state.track === 'adv') goStep(Math.min(3, state.step));
-    else if (state.track === 'freeworld') goFreeStep(Math.min(3, state.fStep));
+    setTrack(impTargetTrack, { skipSync: true });
+    if (impTargetTrack === 'adv') goStep(impTargetStep);
+    else if (impTargetTrack === 'freeworld') goFreeStep(impTargetFStep);
+    saveFormAutoDraftNow();
     return { name: String(state.name || '').trim() || '陆沉', rank: state.rank, blood: state.bloodMode === 'custom' ? state.bloodCustomName : state.bloodline };
   }
   window.__skyBuildPayload = buildPayload; window.__skyWriteVarsSafe = writeVarsSafe; window.__skyParseGear = parseGearInput; window.__skyState = state; window.__skyValidateGear = validateGearBudget; window.__skyAutoTrimGear = autoTrimGear; window.__skyGoStep = goStep; window.__skyGearCatalog = GEAR_CATALOG; window.__skyTraitCatalog = TRAIT_CATALOG; window.__skyValidateTraits = validateTraitsQuota; window.__skyExportPreset = exportPresetJson; window.__skyImportPreset = importPresetJson; window.__skyClearScope = clearScope; window.__skySetTrack = setTrack; window.__skyGetDistrictPresets = getDistrictPresets; window.__skyApplyQuickPreset = applyQuickPresetObj;
@@ -4346,7 +4422,7 @@ function __skyShowFatal(msg) {
     if (hideBar && byId('quickPresetBar')) byId('quickPresetBar').classList.add('hidden');
     renderAll();
     if (window.__skyDraftCabin && typeof window.__skyDraftCabin.syncFromState === 'function') window.__skyDraftCabin.syncFromState({ forceKit: true });
-    if (typeof setBanner === 'function') setBanner('已切换为自由留白态（保留当前世界/大区设置，主角原型、特质与招式交由你自拟或 AI 补全）。', 'ok', '已留白');
+    if (typeof showRestoreToast === 'function') showRestoreToast('已切换为自由留白态（保留当前世界/大区设置，主角原型、特质与招式交由你自拟或 AI 补全）。');
   }
   function renderQuickPresets() {
     var btn = byId('btnQuickToggle'), bar = byId('quickPresetBar');
@@ -4456,8 +4532,8 @@ function __skyShowFatal(msg) {
     byId('quickPresetBar').classList.add('hidden');
     renderAll();
     if (window.__skyDraftCabin && typeof window.__skyDraftCabin.syncFromState === 'function') window.__skyDraftCabin.syncFromState({ forceKit: true });
-    if (keepFree && typeof setBanner === 'function') {
-      setBanner('已将流派预设「' + (q.label || insp.name) + '」完整导入自定义区（含阶位、相位、可执行招式契约、特质与武装，可直接修改或直接「跳过定稿直启」）。', 'ok', '自定义区已填满流派');
+    if (keepFree && typeof showRestoreToast === 'function') {
+      showRestoreToast('已将流派预设「' + (q.label || insp.name) + '」完整导入自定义区（含阶位、相位、可执行招式契约、特质与武装，可直接修改或直接「跳过定稿直启」）。');
     }
   }
   function applyCombatSelection(cid) {
@@ -4536,14 +4612,24 @@ function __skyShowFatal(msg) {
   function applyModeChange(newMode) {
     state.mode = newMode;
     if (newMode === 'free' && !state.touched.free) clearScope('free');
-    if (newMode === 'free' && state.freeIsolate) clearScope('guide');
     renderAll();
   }
   function applyDistrictChange(dn) {
+    if (dn === state.district) return;
+    var prevDist = state.district;
     state.district = dn; state.locIdx = 0; state.locCustom = ''; state.idIdx = 0; state.idCustom = '';
-    clearScope('guideRel');
-    state.guide = (DATA.dist[dn] && DATA.dist[dn].guides && DATA.dist[dn].guides[0]) ? DATA.dist[dn].guides[0][0] : '';
-    state.guideExpr = '微笑';
+    var prevGuides = (DATA.dist[prevDist] && DATA.dist[prevDist].guides) || [];
+    var isPrevDistGuide = Boolean(state.guide && prevGuides.some(function (g) { return g && g[0] === state.guide; }));
+    if (state.touched.guide && !state.guide) {
+      // 独自出发保空
+    } else if (state.touched.guide && state.guide && !isPrevDistGuide) {
+      // 跨区或自创引路人保留
+    } else {
+      clearScope('guideRel');
+      state.guide = (DATA.dist[dn] && DATA.dist[dn].guides && DATA.dist[dn].guides[0]) ? DATA.dist[dn].guides[0][0] : '';
+      state.guideExpr = '微笑';
+      state.touched.guide = false;
+    }
     syncInputsFromState();
     renderAll();
   }
@@ -4687,7 +4773,7 @@ function __skyShowFatal(msg) {
       unlockSubmitButtons();
     }
   }
-  D.addEventListener('click', function (e) {
+  _onDoc('click', function (e) {
     var tb = e.target.closest('[data-track]'); if (tb) { setTrack(tb.dataset.track); return; }
     var g = e.target.closest('[data-go]');
     if (g) {
@@ -4703,6 +4789,13 @@ function __skyShowFatal(msg) {
   });
   onById('btnQuickToggle', 'click', function () { byId('quickPresetBar').classList.toggle('hidden'); });
   onById('btnRandAll', 'click', function () {
+    var wasCabinOpen = Boolean((window.__skyDraftCabin && typeof window.__skyDraftCabin.isOpen === 'function' && window.__skyDraftCabin.isOpen()) || state.step === 2 || state.fStep === 2);
+    if (window.__skyDraftCabin && typeof window.__skyDraftCabin.resetCabin === 'function') window.__skyDraftCabin.resetCabin();
+    state._step4KitEdited = false;
+    if (wasCabinOpen) {
+      if (state.track === 'freeworld' || state.mode === 'free') goFreeStep(0);
+      else if (state.track === 'adv') goStep(0);
+    }
     if (state.track === 'freeworld' || state.mode === 'free') {
       var mixBtn = byId('btnFreeMixRoll');
       if (mixBtn) mixBtn.click();
@@ -4788,19 +4881,19 @@ function __skyShowFatal(msg) {
   onById('qModeRow', 'click', function (e) { var b = e.target.closest('[data-qmd]'); if (b) applyModeChange(b.dataset.qmd); });
   onById('qDistrict', 'click', function (e) { var b = e.target.closest('[data-qdn]'); if (b) applyDistrictChange(b.dataset.qdn); });
   onById('qIdent', 'click', function (e) { var b = e.target.closest('[data-qii]'); if (!b) return; state.idIdx = Number(b.dataset.qii); state.idCustom = ''; syncInputsFromState(); renderAll(); });
-  onById('qIdentCustom', 'input', function () { state.idCustom = this.value.trim(); byId('gIdentCustom').value = state.idCustom; syncQuickSummary(); renderDossier(); });
+  onById('qIdentCustom', 'input', function () { state.idCustom = this.value.trim(); byId('gIdentCustom').value = state.idCustom; syncQuickSummary(); renderDossier(); scheduleFormAutoSave(); });
   onById('qLineGrid', 'click', function (e) { var b = e.target.closest('[data-ln]'); if (b) { state.line = b.dataset.ln; renderAll(); } });
   onById('qPlayGrid', 'click', function (e) { var b = e.target.closest('[data-pi]'); if (b) { state.playIdx = Number(b.dataset.pi); state.partner = DATA.plays[state.playIdx].partner; renderAll(); } });
-  onById('qFreeWorld', 'input', function () { state.freeWorld = this.value.trim(); state.touched.free = true; byId('gFreeWorld').value = state.freeWorld; applySkin(); });
-  onById('qFreeLoc', 'input', function () { state.freeLoc = this.value.trim(); state.touched.free = true; byId('gFreeLoc').value = state.freeLoc; });
-  onById('qFreeTime', 'input', function () { state.freeTime = this.value.trim(); state.touched.free = true; byId('gFreeTime').value = state.freeTime; });
-  onById('qFreeWorldDesc', 'input', function () { state.freeWorldDesc = this.value.trim(); state.touched.free = true; if (byId('gFreeWorldDesc')) byId('gFreeWorldDesc').value = this.value; });
-  onById('qFreeIsolate', 'change', function () { state.freeIsolate = !!this.checked; state.touched.free = true; if (byId('gFreeIsolate')) byId('gFreeIsolate').checked = state.freeIsolate; if (state.mode === 'free' && state.freeIsolate) clearScope('guide'); renderAll(); });
-  onById('qName', 'input', function () { state.name = this.value; byId('gName').value = state.name; syncAvatarThumbs(); syncQuickSummary(); });
+  onById('qFreeWorld', 'input', function () { state.freeWorld = this.value.trim(); state.touched.free = true; byId('gFreeWorld').value = state.freeWorld; applySkin(); scheduleFormAutoSave(); });
+  onById('qFreeLoc', 'input', function () { state.freeLoc = this.value.trim(); state.touched.free = true; byId('gFreeLoc').value = state.freeLoc; scheduleFormAutoSave(); });
+  onById('qFreeTime', 'input', function () { state.freeTime = this.value.trim(); state.touched.free = true; byId('gFreeTime').value = state.freeTime; scheduleFormAutoSave(); });
+  onById('qFreeWorldDesc', 'input', function () { state.freeWorldDesc = this.value.trim(); state.touched.free = true; if (byId('gFreeWorldDesc')) byId('gFreeWorldDesc').value = this.value; scheduleFormAutoSave(); });
+  onById('qFreeIsolate', 'change', function () { state.freeIsolate = !!this.checked; state.touched.free = true; if (byId('gFreeIsolate')) byId('gFreeIsolate').checked = state.freeIsolate; renderAll(); });
+  onById('qName', 'input', function () { state.name = this.value; byId('gName').value = state.name; syncAvatarThumbs(); syncQuickSummary(); scheduleFormAutoSave(); });
   onById('qRandName', 'click', function () { state.name = DATA.names[Math.floor(Math.random() * DATA.names.length)]; syncInputsFromState(); renderAll(); });
   onById('qRank', 'change', function () { applyRankChange(this.value); });
   onById('qBloodSel', 'change', function () { applyBloodSelection(this.value); });
-  onById('qBloodCustom', 'input', function () { state.bloodMode = 'custom'; state.bloodline = ''; state.bloodCustomName = this.value.trim(); state.touched.blood = true; if (byId('qBloodSel')) byId('qBloodSel').value = '__custom'; byId('gBloodCustomName').value = state.bloodCustomName; syncQuickSummary(); renderDossier(); });
+  onById('qBloodCustom', 'input', function () { state.bloodMode = 'custom'; state.bloodline = ''; state.bloodCustomName = this.value.trim(); state.touched.blood = true; if (byId('qBloodSel')) byId('qBloodSel').value = '__custom'; byId('gBloodCustomName').value = state.bloodCustomName; syncQuickSummary(); renderDossier(); scheduleFormAutoSave(); });
   onById('qCombatSel', 'change', function () { applyCombatSelection(this.value); });
   onById('qCombatName', 'input', function () {
     var raw = this.value;
@@ -4814,6 +4907,7 @@ function __skyShowFatal(msg) {
     if (byId('gCombatName')) byId('gCombatName').value = v;
     syncQuickSummary(); renderDossier();
     if (window.__skyDraftCabin && typeof window.__skyDraftCabin.syncFromState === 'function') window.__skyDraftCabin.syncFromState();
+    scheduleFormAutoSave();
   });
   onById('qLifeSel', 'change', function () { applyLifeSelection(this.value); });
   onById('qLifeName', 'input', function () {
@@ -4827,10 +4921,11 @@ function __skyShowFatal(msg) {
     if (byId('gLifeName')) byId('gLifeName').value = v;
     syncQuickSummary(); renderDossier();
     if (window.__skyDraftCabin && typeof window.__skyDraftCabin.syncFromState === 'function') window.__skyDraftCabin.syncFromState();
+    scheduleFormAutoSave();
   });
   onById('qBtnClearHero', 'click', function () { clearScope('aiAll'); renderAll(); });
-  onById('qGuidePills', 'click', function (e) { var b = e.target.closest('[data-qgn]'); if (!b) return; clearScope('guideRel'); state.guide = b.dataset.qgn; state.guideExpr = '微笑'; renderAll(); });
-  onById('qBtnNoGuide', 'click', function () { clearScope('guide'); renderAll(); });
+  onById('qGuidePills', 'click', function (e) { var b = e.target.closest('[data-qgn]'); if (!b) return; clearScope('guideRel'); state.guide = b.dataset.qgn; state.guideExpr = '微笑'; state.touched.guide = true; renderAll(); });
+  onById('qBtnNoGuide', 'click', function () { clearScope('guide'); state.touched.guide = true; renderAll(); });
   var qSug = byId('qGuideSug');
   onById('qGuideSearch', 'input', function () {
     var q = this.value.trim(); if (!q) { qSug.classList.add('hidden'); return; }
@@ -4839,9 +4934,9 @@ function __skyShowFatal(msg) {
     qSug.innerHTML = hits.map(function (n) { return '<div class="sug-item" data-qsn="' + esc(n) + '"><span>' + esc(n) + '</span><span class="sec-note">' + esc(ROSTER_DIST[n] || '') + '</span></div>'; }).join('');
     qSug.classList.remove('hidden');
   });
-  qSug.addEventListener('click', function (e) { var it = e.target.closest('[data-qsn]'); if (!it) return; clearScope('guideRel'); state.guide = it.dataset.qsn; state.guideExpr = '微笑'; byId('qGuideSearch').value = state.guide; qSug.classList.add('hidden'); renderAll(); });
-  onById('qBtnSetGuide', 'click', function () { var v = byId('qGuideSearch').value.trim(); if (!v) return; clearScope('guideRel'); state.guide = v; state.guideExpr = '微笑'; qSug.classList.add('hidden'); renderAll(); });
-  onById('qCustomOpen', 'input', function () { state.customOpening = this.value.trim(); byId('gCustomOpen').value = state.customOpening; });
+  qSug.addEventListener('click', function (e) { var it = e.target.closest('[data-qsn]'); if (!it) return; clearScope('guideRel'); state.guide = it.dataset.qsn; state.guideExpr = '微笑'; state.touched.guide = true; byId('qGuideSearch').value = state.guide; qSug.classList.add('hidden'); renderAll(); });
+  onById('qBtnSetGuide', 'click', function () { var v = byId('qGuideSearch').value.trim(); if (!v) return; clearScope('guideRel'); state.guide = v; state.guideExpr = '微笑'; state.touched.guide = true; qSug.classList.add('hidden'); renderAll(); });
+  onById('qCustomOpen', 'input', function () { state.customOpening = this.value.trim(); byId('gCustomOpen').value = state.customOpening; scheduleFormAutoSave(); });
   onById('qAiGlobalWish', 'input', function () {
     state.aiGlobalWish = this.value.trim();
     if (byId('gAiGlobalWish')) byId('gAiGlobalWish').value = state.aiGlobalWish;
@@ -4851,8 +4946,9 @@ function __skyShowFatal(msg) {
       syncQuickSummary();
       renderDossier();
     }
+    scheduleFormAutoSave();
   });
-  onById('qAiAutoFill', 'change', function () { state.aiAutoFill = !!this.checked; byId('gAiAutoFill').checked = state.aiAutoFill; });
+  onById('qAiAutoFill', 'change', function () { state.aiAutoFill = !!this.checked; byId('gAiAutoFill').checked = state.aiAutoFill; scheduleFormAutoSave(); });
   onById('qBtnAiClean', 'click', function () { clearScope('aiAll'); renderAll(); });
   onById('btnAiCleanAdv', 'click', function () { clearScope('aiAll'); renderAll(); });
   onById('qGoAdvBtn', 'click', function () { goStep(0); });
@@ -4861,7 +4957,6 @@ function __skyShowFatal(msg) {
   function canCommitFreshCabin() {
     var c = window.__skyDraftCabin;
     if (!c || typeof c.hasActiveDraft !== 'function' || !c.hasActiveDraft()) return false;
-    if (typeof c.isSeedDirty === 'function' && c.isSeedDirty()) return false;
     return true;
   }
   onById('qSubmitBtn', 'click', function () {
@@ -4918,11 +5013,23 @@ function __skyShowFatal(msg) {
     syncInputsFromState(); renderToneLockBars(); renderFreeExamples(); renderFreeWorldTrack(); renderDossier();
   });
   var VAULT_STORAGE_KEY = 'noah_chord_vault_v1';
+  var VAULT_MAX_SLOT_BYTES = 120 * 1024;
+  var VAULT_MAX_TOTAL_BYTES = 1200 * 1024;
+  var VAULT_HERO_ONLY_KEYS = [
+    'name', 'gender', 'genderCustom', 'rank',
+    'bloodMode', 'bloodline', 'bloodCustomName', 'bloodCustomTrait', 'bloodCustomMods',
+    'combatId', 'combatName', 'combatGear', 'combatSkill', 'combatLevel', 'combatChassis',
+    'lifeIdx', 'lifeCustomDir', 'lifeName', 'lifeCmd', 'lifeLevel',
+    'stats', 'innateTraits', 'acquiredTraits',
+    'growthArch', 'sealedSlots', 'vows', 'subLifeDir', 'privateStash',
+    'phase', 'skills', 'skillEffects', 'ensembleName',
+    'appearance', 'personality', 'background', 'knot', 'freePowerTitle',
+    'gearItems', 'gearTouched', 'cashPts',
+    'aiGlobalWish', 'aiMovesWish', 'aiTraitsWish', 'aiGearWish', 'mechPicks'
+  ];
   var _vaultMemCache = null;
   function getVaultStorage() {
-    try { if (window.localStorage) { window.localStorage.getItem(VAULT_STORAGE_KEY); return window.localStorage; } } catch (e) {}
-    try { if (window.parent && window.parent !== window && window.parent.localStorage) { window.parent.localStorage.getItem(VAULT_STORAGE_KEY); return window.parent.localStorage; } } catch (e) {}
-    return null;
+    return getAutoSaveStore();
   }
   function loadVaultItems() {
     var st = getVaultStorage();
@@ -4930,17 +5037,77 @@ function __skyShowFatal(msg) {
       try {
         var raw = st.getItem(VAULT_STORAGE_KEY);
         var arr = raw ? JSON.parse(raw) : [];
-        if (Array.isArray(arr)) { _vaultMemCache = arr; return arr; }
+        if (!Array.isArray(arr)) arr = [];
+        try {
+          if (window.localStorage && window.localStorage !== st) {
+            var oldRaw = window.localStorage.getItem(VAULT_STORAGE_KEY);
+            if (oldRaw) {
+              var oldArr = JSON.parse(oldRaw);
+              if (Array.isArray(oldArr) && oldArr.length) {
+                var seen = {};
+                arr.forEach(function (it) { if (it && it.id) seen[it.id] = 1; });
+                oldArr.forEach(function (it) {
+                  if (!it || typeof it !== 'object') return;
+                  var k = it.id || (String(it.heroName || '') + '|' + String(it.savedAt || ''));
+                  if (!seen[k]) { seen[k] = 1; arr.push(it); }
+                });
+                arr = arr.slice(0, 10);
+                try {
+                  st.setItem(VAULT_STORAGE_KEY, JSON.stringify(arr));
+                  window.localStorage.removeItem(VAULT_STORAGE_KEY);
+                } catch (eMig) { if (typeof console !== 'undefined' && console.warn) console.warn('[vault:migrate]', eMig); }
+              } else {
+                try { window.localStorage.removeItem(VAULT_STORAGE_KEY); } catch (eRm) { if (typeof console !== 'undefined' && console.warn) console.warn('[vault:rmOld]', eRm); }
+              }
+            }
+          }
+        } catch (eFb) { if (typeof console !== 'undefined' && console.warn) console.warn('[vault:fallback]', eFb); }
+        _vaultMemCache = arr;
+        return arr;
       } catch (e) {}
     }
     return Array.isArray(_vaultMemCache) ? _vaultMemCache.slice() : [];
   }
+  function stripVaultRawBlobs(arr) {
+    return (Array.isArray(arr) ? arr : []).map(function (it) {
+      if (!it || typeof it !== 'object') return it;
+      var copy = JSON.parse(JSON.stringify(it));
+      if (copy.pkg && typeof copy.pkg === 'object') {
+        delete copy.pkg.rawWorld;
+        delete copy.pkg.rawHero;
+      }
+      return copy;
+    });
+  }
   function saveVaultItems(arr) {
     var safeArr = Array.isArray(arr) ? arr.slice(0, 10) : [];
-    _vaultMemCache = safeArr;
     var st = getVaultStorage();
-    if (st) {
-      try { st.setItem(VAULT_STORAGE_KEY, JSON.stringify(safeArr)); } catch (e) {}
+    if (!st) return { ok: false, error: '浏览器本地存储不可用，无法写入档案库' };
+    var serialized = JSON.stringify(safeArr);
+    if (serialized.length > VAULT_MAX_TOTAL_BYTES) {
+      safeArr = stripVaultRawBlobs(safeArr);
+      serialized = JSON.stringify(safeArr);
+      if (serialized.length > VAULT_MAX_TOTAL_BYTES) {
+        return { ok: false, error: '档案库总容量超过 1.2MB 上限，请先删除旧槽位后再保存' };
+      }
+    }
+    try {
+      st.setItem(VAULT_STORAGE_KEY, serialized);
+      _vaultMemCache = safeArr;
+      return { ok: true };
+    } catch (err) {
+      var isQuota = err && (err.name === 'QuotaExceededError' || err.code === 22 || /quota/i.test(String(err.message || '')));
+      if (isQuota) {
+        var stripped = stripVaultRawBlobs(safeArr);
+        var strippedStr = JSON.stringify(stripped);
+        if (strippedStr.length > VAULT_MAX_TOTAL_BYTES) {
+          return { ok: false, error: '档案库总容量超过 1.2MB 上限，请先删除旧槽位后再保存' };
+        }
+        st.setItem(VAULT_STORAGE_KEY, strippedStr);
+        _vaultMemCache = stripped;
+        return { ok: true };
+      }
+      throw err;
     }
   }
   function renderVaultModal() {
@@ -4952,9 +5119,10 @@ function __skyShowFatal(msg) {
       return;
     }
     setHtml(box, list.map(function (it, idx) {
+      var verTag = (it && it.pkg && it.pkg.saveVersion === 2) ? 'v2' : 'v1';
       return '<div class="vault-item">'
         + '<div class="vault-item-main">'
-        + '<div style="font-weight:700;font-size:13px">' + esc(it.heroName || '未命名主角') + ' <span class="drm-badge">' + esc(it.rank || '') + '</span></div>'
+        + '<div style="font-weight:700;font-size:13px">' + esc(it.heroName || '未命名主角') + ' <span class="drm-badge">' + esc(it.rank || '') + '</span> <span class="sec-note">' + verTag + '</span></div>'
         + '<div class="sec-note">🌐 ' + esc(it.worldName || '自定义世界') + ' · 招式 ' + esc(String(Number(it.moveCount) || 0)) + ' · ' + esc(it.savedAt || '') + '</div>'
         + '</div>'
         + '<div class="vault-item-acts">'
@@ -4972,17 +5140,87 @@ function __skyShowFatal(msg) {
     m.classList.remove('hidden');
     syncFormModalViewport(m);
   }
+  function applyStateFieldsFromVault(src, onlyKeys) {
+    if (!src || typeof src !== 'object' || Array.isArray(src)) return;
+    var keys = Array.isArray(onlyKeys) ? onlyKeys : Object.keys(__INITIAL_STATE_SNAP);
+    keys.forEach(function (k) {
+      if (k === 'avatarDataUrl' || k === 'traitMode' || k === '_step4KitEdited') return;
+      if (!Object.prototype.hasOwnProperty.call(src, k) || !Object.prototype.hasOwnProperty.call(__INITIAL_STATE_SNAP, k)) return;
+      var val = src[k];
+      var defVal = __INITIAL_STATE_SNAP[k];
+      if (k === 'stats') {
+        if (val && typeof val === 'object' && !Array.isArray(val)) {
+          SK.forEach(function (sk) { var n = Number(val[sk]); state.stats[sk] = isFinite(n) ? Math.max(5, Math.min(40, Math.round(n))) : 10; });
+        }
+      } else if (k === 'bloodCustomMods') {
+        if (val && typeof val === 'object' && !Array.isArray(val)) {
+          SK.forEach(function (sk) { var n = Number(val[sk]); state.bloodCustomMods[sk] = isFinite(n) ? n : 0; });
+        }
+      } else if (k === 'touched') {
+        if (val && typeof val === 'object' && !Array.isArray(val)) {
+          Object.keys(state.touched).forEach(function (tk) { if (Object.prototype.hasOwnProperty.call(val, tk)) state.touched[tk] = Boolean(val[tk]); });
+        }
+      } else if (Array.isArray(defVal)) {
+        if (Array.isArray(val)) state[k] = JSON.parse(JSON.stringify(val.slice(0, 64)));
+      } else if (typeof defVal === 'boolean') {
+        if (val !== null && val !== undefined) state[k] = Boolean(val);
+      } else if (typeof defVal === 'number') {
+        var num = Number(val); if (val !== null && val !== '' && isFinite(num)) state[k] = num;
+      } else if (typeof defVal === 'string') {
+        if (val !== null && val !== undefined && typeof val !== 'object') state[k] = String(val);
+      }
+    });
+    if (!DATA.dist[state.district]) state.district = DATA.order[0];
+    if (['normal', 'line', 'corridor', 'free'].indexOf(state.mode) < 0) state.mode = 'normal';
+    if (!TONE_LOCK_OPTIONS.some(function (o) { return o.code === state.toneLock; })) state.toneLock = 'auto';
+    if (!DATA.ranks.some(function (r) { return r[0] === state.rank; })) state.rank = '三阶·锐锋';
+    clampCustomBloodMods();
+    clampCashForRank();
+  }
   function saveCurrentToVault() {
-    var pkg = (typeof window.__njCabinBuildPkg === 'function') ? window.__njCabinBuildPkg() : null;
-    if (!pkg || !pkg.draft) {
-      if (byId('vaultMsg')) byId('vaultMsg').textContent = '暂无可保存的定稿数据';
+    var c = window.__skyDraftCabin;
+    if (c && typeof c.isOpen === 'function' && c.isOpen()) {
+      if (typeof c.flushInputSync === 'function') c.flushInputSync({ skipRender: true });
+      if (!state._step4KitEdited && typeof c.syncDraftBackToState === 'function' && typeof c.getDraft === 'function' && c.getDraft()) {
+        c.syncDraftBackToState(c.getDraft(), 'all', { skipRender: true });
+      }
+    }
+    var basePkg = (typeof window.__njCabinBuildPkg === 'function') ? window.__njCabinBuildPkg() : null;
+    if (!basePkg || !basePkg.draft) {
+      if (byId('vaultMsg')) byId('vaultMsg').textContent = '⚠️ 暂无可保存的表单或定稿数据';
       return false;
     }
-    var wName = (pkg.draft.world && pkg.draft.world.name) || (state.mode === 'free' ? (state.freeWorld || '自建世界') : (state.district || '诺亚箱庭'));
-    var hName = (pkg.draft.hero && pkg.draft.hero.name) || state.name || '主角';
-    var hRank = (pkg.draft.hero && pkg.draft.hero.rank) || state.rank || '三阶·锐锋';
-    var mCnt = (pkg.draft.kit && Array.isArray(pkg.draft.kit.moves)) ? pkg.draft.kit.moves.length : 0;
-    var list = loadVaultItems();
+    var stateSnap = {};
+    Object.keys(state).forEach(function (k) {
+      if (k !== 'avatarDataUrl' && k !== 'traitMode' && k !== '_step4KitEdited') {
+        stateSnap[k] = JSON.parse(JSON.stringify(state[k]));
+      }
+    });
+    var cab = (c && typeof c.getCabin === 'function') ? c.getCabin() : null;
+    var pkg = {
+      schema: 'noah_chord_vault_v2',
+      saveVersion: 2,
+      exportedAt: new Date().toISOString(),
+      isolated: Boolean(basePkg.isolated),
+      toneLock: state.toneLock || 'auto',
+      worldStatus: basePkg.worldStatus || 'idle',
+      heroStatus: basePkg.heroStatus || 'idle',
+      lockedIds: (cab && cab.lockedIds) ? JSON.parse(JSON.stringify(cab.lockedIds)) : {},
+      state: stateSnap,
+      draft: basePkg.draft
+    };
+    if (cab && cab.worldEdited && typeof basePkg.rawWorld === 'string' && basePkg.rawWorld && basePkg.rawWorld.length <= 32768) {
+      pkg.rawWorld = basePkg.rawWorld;
+    }
+    if (cab && cab.heroEdited && typeof basePkg.rawHero === 'string' && basePkg.rawHero && basePkg.rawHero.length <= 32768) {
+      pkg.rawHero = basePkg.rawHero;
+    }
+    var wName = (state.mode === 'free' ? String(state.freeWorld || '').trim() : String(state.district || '').trim()) || (pkg.draft.world && pkg.draft.world.name) || '自建世界';
+    var hName = String(state.name || '').trim() || (pkg.draft.hero && pkg.draft.hero.name) || '主角';
+    var hRank = String(state.rank || '').trim() || (pkg.draft.hero && pkg.draft.hero.rank) || '三阶·锐锋';
+    var stateMoveCnt = (state.skills || []).filter(function (s) { return String(s || '').trim().length > 0; }).length;
+    var draftMoveCnt = (pkg.draft.kit && Array.isArray(pkg.draft.kit.moves)) ? pkg.draft.kit.moves.length : 0;
+    var mCnt = stateMoveCnt || draftMoveCnt;
     var entry = {
       id: 'v_' + Date.now(),
       worldName: wName,
@@ -4992,16 +5230,37 @@ function __skyShowFatal(msg) {
       savedAt: new Date().toLocaleString(),
       pkg: pkg
     };
+    var entryBytes = JSON.stringify(entry).length;
+    if (entryBytes > VAULT_MAX_SLOT_BYTES) {
+      delete entry.pkg.rawWorld;
+      delete entry.pkg.rawHero;
+      entryBytes = JSON.stringify(entry).length;
+      if (entryBytes > VAULT_MAX_SLOT_BYTES) {
+        if (byId('vaultMsg')) byId('vaultMsg').textContent = '⚠️ 当前单槽数据超过 120KB 上限（' + Math.round(entryBytes / 1024) + 'KB），请精简长文本后再存。';
+        return false;
+      }
+    }
+    var list = loadVaultItems();
     list.unshift(entry);
-    saveVaultItems(list.slice(0, 10));
+    try {
+      var saveRes = saveVaultItems(list.slice(0, 10));
+      if (saveRes && saveRes.ok === false) {
+        if (byId('vaultMsg')) byId('vaultMsg').textContent = '⚠️ 保存失败：' + String(saveRes.error || '容量超限');
+        return false;
+      }
+    } catch (err) {
+      if (byId('vaultMsg')) byId('vaultMsg').textContent = '⚠️ 保存失败：' + String(err && err.message || err);
+      return false;
+    }
     renderVaultModal();
-    if (byId('vaultMsg')) byId('vaultMsg').textContent = '✓ 已存入档案库：' + hName + '（共 ' + Math.min(10, list.length) + '/10 槽）';
+    if (byId('vaultMsg')) byId('vaultMsg').textContent = '✓ 已存入档案库 v2：' + hName + '（共 ' + Math.min(10, list.length) + '/10 槽）';
     return true;
   }
   onById('btnOpenVault', 'click', function () { openVaultModal(); });
   onById('drmBtnOpenVault', 'click', function () { openVaultModal(); });
   onById('drmBtnSaveVault', 'click', function () {
     if (saveCurrentToVault()) openVaultModal('✓ 已存入本地档案库（免导文件随时切回）');
+    else openVaultModal((byId('vaultMsg') && byId('vaultMsg').textContent) || '⚠️ 存入档案库失败');
   });
   onById('btnVaultSaveNow', 'click', function () { saveCurrentToVault(); });
   onById('btnVaultClose', 'click', function () { if (byId('vaultModal')) byId('vaultModal').classList.add('hidden'); });
@@ -5015,22 +5274,90 @@ function __skyShowFatal(msg) {
     if (!item) return;
     if (act === 'del') {
       list.splice(idx, 1);
-      saveVaultItems(list);
-      renderVaultModal();
+      try {
+        var delRes = saveVaultItems(list);
+        if (delRes && delRes.ok === false) {
+          if (byId('vaultMsg')) byId('vaultMsg').textContent = '⚠️ 删除失败：' + String(delRes.error || '写入失败');
+          return;
+        }
+        renderVaultModal();
+        if (byId('vaultMsg')) byId('vaultMsg').textContent = '已删除该档案槽位';
+      } catch (err) {
+        if (byId('vaultMsg')) byId('vaultMsg').textContent = '⚠️ 删除失败：' + String(err && err.message || err);
+      }
       return;
     }
     if ((act === 'load-full' || act === 'load-hero') && typeof window.__njCabinApplyPkg === 'function') {
-      var pkgToLoad = JSON.parse(JSON.stringify(item.pkg));
-      if (act === 'load-hero') {
-        pkgToLoad.schema = 'noah_chord_hero_only_v1';
-        if (pkgToLoad.draft) delete pkgToLoad.draft.world;
+      try {
+        var pkgToLoad = JSON.parse(JSON.stringify(item.pkg || {}));
+        if (!pkgToLoad || typeof pkgToLoad !== 'object' || !pkgToLoad.draft) {
+          if (byId('vaultMsg')) byId('vaultMsg').textContent = '⚠️ 载入失败：档案缺少有效定稿数据';
+          return;
+        }
+        var sv = Number(pkgToLoad.saveVersion) || 1;
+        if (sv > 2) {
+          if (byId('vaultMsg')) byId('vaultMsg').textContent = '⚠️ 载入失败：该档案版本（v' + sv + '）高于当前引擎（v2），请升级后再试。';
+          return;
+        }
+        var isV2 = (pkgToLoad.schema === 'noah_chord_vault_v2' || sv === 2) && pkgToLoad.state && typeof pkgToLoad.state === 'object';
+        if (act === 'load-full') {
+          var prevAv = state.avatarDataUrl;
+          var cleanSnap = JSON.parse(JSON.stringify(__INITIAL_STATE_SNAP));
+          Object.keys(cleanSnap).forEach(function (bk) { state[bk] = cleanSnap[bk]; });
+          state.avatarDataUrl = prevAv;
+          if (isV2) {
+            applyStateFieldsFromVault(pkgToLoad.state, null);
+            var okFull = window.__njCabinApplyPkg(pkgToLoad, { skipStateSync: true });
+            if (!okFull) {
+              if (byId('vaultMsg')) byId('vaultMsg').textContent = '⚠️ 载入失败：定稿舱应用档案异常';
+              return;
+            }
+          } else {
+            var okV1 = window.__njCabinApplyPkg(pkgToLoad);
+            if (!okV1) {
+              if (byId('vaultMsg')) byId('vaultMsg').textContent = '⚠️ 载入失败：旧版 v1 档案格式异常';
+              return;
+            }
+          }
+          state._step4KitEdited = false;
+          var targetStep = state.step;
+          var targetFStep = state.fStep;
+          syncInputsFromState();
+          setTrack(state.track, { skipSync: true });
+          if (state.track === 'adv') goStep(Math.min(3, targetStep));
+          else if (state.track === 'freeworld') goFreeStep(Math.min(3, targetFStep));
+          else renderAll();
+          saveFormAutoDraftNow();
+          if (byId('vaultModal')) byId('vaultModal').classList.add('hidden');
+          showRestoreToast(isV2
+            ? ('📥 已完整载入档案：' + (item.heroName || state.name || '主角'))
+            : ('📥 已兼容载入旧版 v1 档案：' + (item.heroName || state.name || '主角') + '（建议重新保存升级为 v2）'));
+        } else {
+          if (isV2) {
+            applyStateFieldsFromVault(pkgToLoad.state, VAULT_HERO_ONLY_KEYS);
+          }
+          pkgToLoad.schema = 'noah_chord_hero_only_v1';
+          if (pkgToLoad.draft) delete pkgToLoad.draft.world;
+          var okHero = window.__njCabinApplyPkg(pkgToLoad, { skipStateSync: isV2 });
+          if (!okHero) {
+            if (byId('vaultMsg')) byId('vaultMsg').textContent = '⚠️ 载入角色失败：档案格式异常';
+            return;
+          }
+          state._step4KitEdited = false;
+          syncInputsFromState();
+          renderAll();
+          saveFormAutoDraftNow();
+          if (byId('vaultModal')) byId('vaultModal').classList.add('hidden');
+          showRestoreToast(isV2
+            ? ('🎭 已带入角色【' + (item.heroName || state.name || '主角') + '】（当前世界、大区、引路人与轨道已保留）')
+            : ('🎭 已兼容带入旧版 v1 角色【' + (item.heroName || state.name || '主角') + '】（当前世界已保留）'));
+        }
+      } catch (err) {
+        if (byId('vaultMsg')) byId('vaultMsg').textContent = '⚠️ 载入失败：' + String(err && err.message || err);
       }
-      window.__njCabinApplyPkg(pkgToLoad);
-      if (byId('vaultModal')) byId('vaultModal').classList.add('hidden');
-      renderAll();
     }
   });
-  document.addEventListener('click', function (e) {
+  _onDoc('click', function (e) {
     var cpBtn = e.target && e.target.closest ? e.target.closest('[data-poster-copy]') : null;
     if (!cpBtn) return;
     var txt = cpBtn.getAttribute('data-poster-copy') || '';
@@ -5042,14 +5369,14 @@ function __skyShowFatal(msg) {
       }).catch(function () {});
     }
   });
-  onById('fFreeWorld', 'input', function () { state.freeTouched = true; state.freeWorld = this.value.trim(); state.touched.free = true; if (byId('qFreeWorld')) byId('qFreeWorld').value = state.freeWorld; if (byId('gFreeWorld')) byId('gFreeWorld').value = state.freeWorld; renderFreeWorldTrack(); });
-  onById('fFreeWorldDesc', 'input', function () { state.freeTouched = true; state.freeWorldDesc = this.value.trim(); state.touched.free = true; if (byId('qFreeWorldDesc')) byId('qFreeWorldDesc').value = this.value; if (byId('gFreeWorldDesc')) byId('gFreeWorldDesc').value = this.value; });
-  onById('fFreeLoc', 'input', function () { state.freeTouched = true; state.freeLoc = this.value.trim(); state.touched.free = true; if (byId('qFreeLoc')) byId('qFreeLoc').value = state.freeLoc; if (byId('gFreeLoc')) byId('gFreeLoc').value = state.freeLoc; });
-  onById('fFreeTime', 'input', function () { state.freeTouched = true; state.freeTime = this.value.trim(); state.touched.free = true; if (byId('qFreeTime')) byId('qFreeTime').value = state.freeTime; if (byId('gFreeTime')) byId('gFreeTime').value = state.freeTime; });
-  onById('fFreeIsolate', 'change', function () { state.freeTouched = true; state.freeIsolate = !!this.checked; state.touched.free = true; if (byId('qFreeIsolate')) byId('qFreeIsolate').checked = state.freeIsolate; if (byId('gFreeIsolate')) byId('gFreeIsolate').checked = state.freeIsolate; if (state.freeIsolate) clearScope('guide'); renderAll(); });
-  onById('fName', 'input', function () { state.freeTouched = true; state.name = this.value; if (byId('qName')) byId('qName').value = state.name; if (byId('gName')) byId('gName').value = state.name; renderFreeWorldTrack(); });
+  onById('fFreeWorld', 'input', function () { state.freeTouched = true; state.freeWorld = this.value.trim(); state.touched.free = true; if (byId('qFreeWorld')) byId('qFreeWorld').value = state.freeWorld; if (byId('gFreeWorld')) byId('gFreeWorld').value = state.freeWorld; renderFreeWorldTrack(); scheduleFormAutoSave(); });
+  onById('fFreeWorldDesc', 'input', function () { state.freeTouched = true; state.freeWorldDesc = this.value.trim(); state.touched.free = true; if (byId('qFreeWorldDesc')) byId('qFreeWorldDesc').value = this.value; if (byId('gFreeWorldDesc')) byId('gFreeWorldDesc').value = this.value; scheduleFormAutoSave(); });
+  onById('fFreeLoc', 'input', function () { state.freeTouched = true; state.freeLoc = this.value.trim(); state.touched.free = true; if (byId('qFreeLoc')) byId('qFreeLoc').value = state.freeLoc; if (byId('gFreeLoc')) byId('gFreeLoc').value = state.freeLoc; scheduleFormAutoSave(); });
+  onById('fFreeTime', 'input', function () { state.freeTouched = true; state.freeTime = this.value.trim(); state.touched.free = true; if (byId('qFreeTime')) byId('qFreeTime').value = state.freeTime; if (byId('gFreeTime')) byId('gFreeTime').value = state.freeTime; scheduleFormAutoSave(); });
+  onById('fFreeIsolate', 'change', function () { state.freeTouched = true; state.freeIsolate = !!this.checked; state.touched.free = true; if (byId('qFreeIsolate')) byId('qFreeIsolate').checked = state.freeIsolate; if (byId('gFreeIsolate')) byId('gFreeIsolate').checked = state.freeIsolate; renderAll(); });
+  onById('fName', 'input', function () { state.freeTouched = true; state.name = this.value; if (byId('qName')) byId('qName').value = state.name; if (byId('gName')) byId('gName').value = state.name; renderFreeWorldTrack(); scheduleFormAutoSave(); });
   onById('fRandName', 'click', function () { state.freeTouched = true; state.name = DATA.names[Math.floor(Math.random() * DATA.names.length)]; syncInputsFromState(); renderAll(); });
-  onById('fIdent', 'input', function () { state.freeTouched = true; state.idCustom = this.value.trim(); if (byId('qIdentCustom')) byId('qIdentCustom').value = state.idCustom; if (byId('gIdentCustom')) byId('gIdentCustom').value = state.idCustom; });
+  onById('fIdent', 'input', function () { state.freeTouched = true; state.idCustom = this.value.trim(); if (byId('qIdentCustom')) byId('qIdentCustom').value = state.idCustom; if (byId('gIdentCustom')) byId('gIdentCustom').value = state.idCustom; scheduleFormAutoSave(); });
   function renderFreePresetBanner() {
     var el = byId('fPresetBanner');
     if (!el) return;
@@ -5115,13 +5442,16 @@ function __skyShowFatal(msg) {
       state.touched.traits = tLines.length > 0;
     } else if (part === 'gear') {
       var gLines = splitFreeLines(state.aiGearWish, /[（(][^）)]*[·・]/);
+      var slotKwRe = /(武器|武具|兵器|剑|刀|枪|弓|杖|铳|匕|戟|斧|锤|伞|刃|矛|鞭|镰|防具|护甲|盾|铠|袍|甲|衣|披风|斗篷|大衣|外套|饰品|首饰|挂坠|吊坠|戒指|指环|手环|怀表|项链|耳环|发饰|徽章|佩|坠|戒|环|表)/;
       state.gearItems = gLines.map(function (ln) {
-        var m = ln.match(/^(.+?)[（(]\s*([白绿蓝紫橙金红])\s*[·・]\s*(武器|防具|饰品|消耗|剧情)\s*(?:[:：]\s*([\s\S]*?))?\s*[）)]\s*$/);
+        var m = ln.match(/^(.+?)[（(]\s*([白绿蓝紫橙金红])\s*[·・]\s*(武器|防具|饰品|装备|消耗|剧情)\s*(?:[:：]\s*([\s\S]*?))?\s*[）)]\s*$/);
         if (m) {
           var desc = String(m[4] || '').trim();
           return { name: m[1].trim(), q: m[2], cat: m[3], desc: desc, qty: 1, isCustom: !desc };
         }
-        return { name: ln, q: '蓝', cat: '装备', desc: '', qty: 1, isCustom: true };
+        var parsedG = parseGearInput(ln);
+        var inferredCat = slotKwRe.test(ln) ? (parsedG.类型 || '装备') : '装备';
+        return { name: parsedG.名称 || ln, q: parsedG.品质 || '蓝', cat: inferredCat, desc: parsedG.说明 || '', qty: 1, isCustom: true };
       });
       state.gearTouched = gLines.length > 0;
       state.touched.gear = gLines.length > 0;
@@ -5146,7 +5476,7 @@ function __skyShowFatal(msg) {
   }
   onById('fPresetBanner', 'click', function (e) {
     if (!e.target.closest('#btnFreeClearPreset')) return;
-    clearScope('aiAll');
+    clearScope('freePresetKeepWorld');
     state.freePowerTitle = '';
     state.bloodCustomName = '';
     state.skills = emptyMovesForRank(state.rank);
@@ -5155,14 +5485,13 @@ function __skyShowFatal(msg) {
     state.freeTouched = true;
     syncInputsFromState();
     renderAll();
-    if (window.__skyDraftCabin && typeof window.__skyDraftCabin.syncFromState === 'function') window.__skyDraftCabin.syncFromState({ forceKit: true });
-    if (typeof setBanner === 'function') setBanner('已清空预设，当前为纯手搓模式（保留世界设定、主角姓名与阶位）。', 'ok', '已清空预设');
+    if (typeof showRestoreToast === 'function') showRestoreToast('已清空预设，当前为纯手搓模式（保留世界观、5项世界设定、语域风味锁、开场情境、主角姓名与阶位）。');
   });
-  onById('fPowerTitle', 'input', function () { state.freeTouched = true; state.freePowerTitle = this.value.trim(); detachFreePreset('combat'); renderFreeWorldTrack(); });
+  onById('fPowerTitle', 'input', function () { state.freeTouched = true; state.freePowerTitle = this.value.trim(); detachFreePreset('combat'); renderFreeWorldTrack(); scheduleFormAutoSave(); });
   onById('fRank', 'change', function () { state.freeTouched = true; applyRankChange(this.value); });
-  onById('fBlood', 'input', function () { state.freeTouched = true; state.bloodMode = 'custom'; state.bloodline = ''; state.bloodCustomName = this.value.trim(); state.touched.blood = true; detachFreePreset('combat'); if (byId('qBloodCustom')) byId('qBloodCustom').value = state.bloodCustomName; if (byId('gBloodCustomName')) byId('gBloodCustomName').value = state.bloodCustomName; });
-  onById('fTraits', 'input', function () { state.freeTouched = true; state.aiTraitsWish = this.value; syncFreeTextToBuildState('traits'); if (byId('gAiTraitsWish')) byId('gAiTraitsWish').value = state.aiTraitsWish; });
-  onById('fSkills', 'input', function () { state.freeTouched = true; state.aiMovesWish = this.value; syncFreeTextToBuildState('moves'); if (byId('gAiMovesWish')) byId('gAiMovesWish').value = state.aiMovesWish; scheduleFSkillsHealth(); });
+  onById('fBlood', 'input', function () { state.freeTouched = true; state.bloodMode = 'custom'; state.bloodline = ''; state.bloodCustomName = this.value.trim(); state.touched.blood = true; detachFreePreset('combat'); if (byId('qBloodCustom')) byId('qBloodCustom').value = state.bloodCustomName; if (byId('gBloodCustomName')) byId('gBloodCustomName').value = state.bloodCustomName; scheduleFormAutoSave(); });
+  onById('fTraits', 'input', function () { state.freeTouched = true; state.aiTraitsWish = this.value; syncFreeTextToBuildState('traits'); if (byId('gAiTraitsWish')) byId('gAiTraitsWish').value = state.aiTraitsWish; scheduleFormAutoSave(); });
+  onById('fSkills', 'input', function () { state.freeTouched = true; state.aiMovesWish = this.value; syncFreeTextToBuildState('moves'); if (byId('gAiMovesWish')) byId('gAiMovesWish').value = state.aiMovesWish; scheduleFSkillsHealth(); scheduleFormAutoSave(); });
   onById('fSkillsHealth', 'click', function (e) {
     var btn = e.target.closest('[data-skfix-line]');
     if (!btn) return;
@@ -5182,8 +5511,8 @@ function __skyShowFatal(msg) {
       renderFSkillsHealth();
     }
   });
-  onById('fGear', 'input', function () { state.freeTouched = true; state.aiGearWish = this.value; syncFreeTextToBuildState('gear'); if (byId('gAiGearWish')) byId('gAiGearWish').value = state.aiGearWish; });
-  onById('fCustomOpen', 'input', function () { state.freeTouched = true; state.customOpening = this.value.trim(); if (byId('qCustomOpen')) byId('qCustomOpen').value = state.customOpening; if (byId('gCustomOpen')) byId('gCustomOpen').value = state.customOpening; });
+  onById('fGear', 'input', function () { state.freeTouched = true; state.aiGearWish = this.value; syncFreeTextToBuildState('gear'); if (byId('gAiGearWish')) byId('gAiGearWish').value = state.aiGearWish; scheduleFormAutoSave(); });
+  onById('fCustomOpen', 'input', function () { state.freeTouched = true; state.customOpening = this.value.trim(); if (byId('qCustomOpen')) byId('qCustomOpen').value = state.customOpening; if (byId('gCustomOpen')) byId('gCustomOpen').value = state.customOpening; scheduleFormAutoSave(); });
   function bindBidirectionalField(ids, stateKey, isFreeTouch) {
     ids.forEach(function (id) {
       var el = byId(id);
@@ -5195,6 +5524,7 @@ function __skyShowFatal(msg) {
           if (otherId !== id && byId(otherId) && byId(otherId).value !== this.value) byId(otherId).value = this.value;
         }, this);
         if (window.__skyDraftCabin && typeof window.__skyDraftCabin.syncFromState === 'function') window.__skyDraftCabin.syncFromState();
+        scheduleFormAutoSave();
       });
     });
   }
@@ -5233,12 +5563,17 @@ function __skyShowFatal(msg) {
     syncFormModalViewport(byId('presetIoModal'));
     syncFormModalViewport(byId('buildShareModal'));
   }
-  if (window.visualViewport && !window._njFormVvBound) {
-    window._njFormVvBound = true;
-    window.visualViewport.addEventListener('resize', syncAllOpenModals);
-    window.visualViewport.addEventListener('scroll', syncAllOpenModals);
+  if (window.visualViewport) {
+    try {
+      window.visualViewport.addEventListener('resize', syncAllOpenModals);
+      window.visualViewport.addEventListener('scroll', syncAllOpenModals);
+      _addCleanup(function () {
+        try { window.visualViewport.removeEventListener('resize', syncAllOpenModals); } catch (e) { if (typeof console !== 'undefined' && console.warn) console.warn('[vvOff]', e); }
+        try { window.visualViewport.removeEventListener('scroll', syncAllOpenModals); } catch (e) { if (typeof console !== 'undefined' && console.warn) console.warn('[vvOff]', e); }
+      });
+    } catch (e) { if (typeof console !== 'undefined' && console.warn) console.warn('[vvOn]', e); }
   }
-  window.addEventListener('resize', syncAllOpenModals);
+  _onWin('resize', syncAllOpenModals);
   onById('btnHelp', 'click', function () { var m = byId('helpModal'); m.classList.remove('hidden'); syncFormModalViewport(m); });
   onById('btnHelpClose', 'click', function () { byId('helpModal').classList.add('hidden'); });
   var helpModalTabs = byId('helpModalTabs');
@@ -5415,9 +5750,17 @@ function __skyShowFatal(msg) {
   }
   function encodeBuildShareCode(opts) {
     var cfg = opts || {};
+    if (window.__skyDraftCabin) {
+      if (typeof window.__skyDraftCabin.flushInputSync === 'function') window.__skyDraftCabin.flushInputSync({ skipRender: true });
+      var cabInst = typeof window.__skyDraftCabin.getCabin === 'function' ? window.__skyDraftCabin.getCabin() : null;
+      if (cabInst && cabInst.open && cabInst.draft && !state._step4KitEdited && typeof window.__skyDraftCabin.syncDraftBackToState === 'function') {
+        window.__skyDraftCabin.syncDraftBackToState(cabInst.draft, 'hero', { skipRender: true });
+      }
+    }
     var slotCnt = Math.max(1, rankNum(state.rank));
+    var moveLen = Math.max(slotCnt, Array.isArray(state.skills) ? state.skills.length : 0);
     var sk = [];
-    for (var i = 0; i < slotCnt; i++) {
+    for (var i = 0; i < moveLen; i++) {
       var nm = String((state.skills && state.skills[i]) || '').trim();
       var ef = String((state.skillEffects && state.skillEffects[i]) || '').trim();
       if (nm || ef) sk.push([nm, ef]);
@@ -5441,7 +5784,7 @@ function __skyShowFatal(msg) {
     if (state.combatChassis && state.combatChassis !== 'free') payloadObj.ch = state.combatChassis;
     if (state.ensembleName) payloadObj.en = String(state.ensembleName).trim().slice(0, 36);
     var inn = (state.innateTraits || []).slice(0, 3).filter(Boolean);
-    var acq = (state.acquiredTraits || []).slice(0, slotCnt).filter(Boolean);
+    var acq = (state.acquiredTraits || []).filter(Boolean);
     if (inn.length || acq.length) payloadObj.tr = { in: inn, ac: acq };
     if (cfg.includeFx !== false) {
       var matchedFx = collectMatchedFxBindings(state.skills, state.skillEffects, state.ensembleName);
@@ -5478,6 +5821,9 @@ function __skyShowFatal(msg) {
     var validRanks = Array.isArray(DATA.ranks) ? DATA.ranks.map(function (r) { return Array.isArray(r) ? r[0] : String(r); }) : [];
     var reqRank = parsedData.r ? String(parsedData.r).trim() : '';
     state.rank = (reqRank && validRanks.indexOf(reqRank) >= 0) ? reqRank : '三阶·锐锋';
+    state.combatLevel = recJobLevel(state.rank);
+    state.lifeLevel = recJobLevel(state.rank);
+    state.sealedSlots = Math.min(Number(state.sealedSlots) || 0, Math.max(0, rankNum(state.rank) - 2));
     state.phase = parsedData.p ? String(parsedData.p).trim().slice(0, 24) : '无相';
     if (parsedData.n) { state.name = String(parsedData.n).trim().slice(0, 32); state.touched.name = true; }
     state.combatName = parsedData.j ? String(parsedData.j).trim().slice(0, 48) : '';
@@ -5498,7 +5844,7 @@ function __skyShowFatal(msg) {
     var nextSkills = [], nextEffects = [];
     for (var i = 0; i < Math.max(slotCnt, rawSk.length); i++) {
       var pair = rawSk[i];
-      if (Array.isArray(pair)) { nextSkills.push(String(pair[0] || '').slice(0, 64)); nextEffects.push(String(pair[1] || '').slice(0, 240)); }
+      if (Array.isArray(pair)) { nextSkills.push(String(pair[0] || '').slice(0, 120)); nextEffects.push(String(pair[1] || '').slice(0, 1200)); }
       else { nextSkills.push(''); nextEffects.push(''); }
     }
     state.skills = nextSkills;
@@ -5506,12 +5852,14 @@ function __skyShowFatal(msg) {
     state.ensembleName = parsedData.en ? String(parsedData.en).trim().slice(0, 48) : '';
     state.touched.moves = true;
     if (parsedData.tr && typeof parsedData.tr === 'object' && !Array.isArray(parsedData.tr)) {
-      state.innateTraits = Array.isArray(parsedData.tr.in) ? parsedData.tr.in.slice(0, 3).map(function (x) { return String(x || '').trim().slice(0, 64); }).filter(Boolean) : [];
-      state.acquiredTraits = Array.isArray(parsedData.tr.ac) ? parsedData.tr.ac.slice(0, slotCnt).map(function (x) { return String(x || '').trim().slice(0, 64); }).filter(Boolean) : [];
+      state.innateTraits = Array.isArray(parsedData.tr.in) ? parsedData.tr.in.slice(0, 3).map(function (x) { return String(x || '').trim().slice(0, 400); }).filter(Boolean) : [];
+      state.acquiredTraits = Array.isArray(parsedData.tr.ac) ? parsedData.tr.ac.slice(0, Math.max(slotCnt, 12)).map(function (x) { return String(x || '').trim().slice(0, 400); }).filter(Boolean) : [];
     } else {
       state.innateTraits = [];
       state.acquiredTraits = [];
     }
+    clampCustomBloodMods();
+    clampCashForRank();
     var fxImported = 0;
     if (parsedData.fx) {
       var fxApi = resolveHostObject('ChordFxComposer');
@@ -5531,7 +5879,8 @@ function __skyShowFatal(msg) {
     }
     syncInputsFromState();
     renderAll();
-    if (window.__skyDraftCabin && typeof window.__skyDraftCabin.syncFromState === 'function') window.__skyDraftCabin.syncFromState({ forceKit: true });
+    if (window.__skyDraftCabin && typeof window.__skyDraftCabin.syncFromState === 'function') window.__skyDraftCabin.syncFromState({ forceKit: true, preserveGear: true });
+    saveFormAutoDraftNow();
     return { title: parsedData.t || state.combatName || '流派', rank: state.rank, phase: state.phase, moveCnt: rawSk.length, fxImported: fxImported };
   }
   function buildDirectTrialMoves() {
@@ -5595,7 +5944,7 @@ function __skyShowFatal(msg) {
     var iso = isFreeIsolated();
     var raceTs = activeRaceTraits();
     var allTraits = [].concat(raceTs || [], (state.innateTraits || []).slice(0, 3), (state.acquiredTraits || []).slice(0, Math.max(1, rankNum(state.rank)))).filter(Boolean);
-    var equips = (state.gearItems || []).filter(function (it) { return it && (it.cat === '武器' || it.cat === '防具' || it.cat === '饰品'); }).map(function (it) {
+    var equips = (state.gearItems || []).filter(function (it) { return it && (it.cat === '武器' || it.cat === '防具' || it.cat === '饰品' || it.cat === '装备'); }).map(function (it) {
       return { 名称: it.name, 品质: it.q, 类型: it.cat, 说明: it.desc || '' };
     });
     var draftPayload = {
@@ -5777,20 +6126,20 @@ function __skyShowFatal(msg) {
   onById('gModeRow', 'click', function (e) { var b = e.target.closest('[data-md]'); if (b) applyModeChange(b.dataset.md); });
   onById('gLineGrid', 'click', function (e) { var b = e.target.closest('[data-ln]'); if (b) { state.line = b.dataset.ln; renderAll(); } });
   onById('gPlayGrid', 'click', function (e) { var b = e.target.closest('[data-pi]'); if (b) { state.playIdx = Number(b.dataset.pi); state.partner = DATA.plays[state.playIdx].partner; renderAll(); } });
-  onById('gPartner', 'input', function () { state.partner = this.value.trim(); });
-  onById('gSan', 'input', function () { state.san = Number(this.value) || 100; });
-  onById('gHeart', 'input', function () { state.heart = Number(this.value) || 20; });
-  onById('gFreeWorld', 'input', function () { state.freeWorld = this.value.trim(); state.touched.free = true; byId('qFreeWorld').value = state.freeWorld; applySkin(); });
-  onById('gFreeLoc', 'input', function () { state.freeLoc = this.value.trim(); state.touched.free = true; byId('qFreeLoc').value = state.freeLoc; });
-  onById('gFreeTime', 'input', function () { state.freeTime = this.value.trim(); state.touched.free = true; byId('qFreeTime').value = state.freeTime; });
-  onById('gFreeWorldDesc', 'input', function () { state.freeWorldDesc = this.value.trim(); state.touched.free = true; if (byId('qFreeWorldDesc')) byId('qFreeWorldDesc').value = this.value; });
-  onById('gFreeIsolate', 'change', function () { state.freeIsolate = !!this.checked; state.touched.free = true; if (byId('qFreeIsolate')) byId('qFreeIsolate').checked = state.freeIsolate; if (state.mode === 'free' && state.freeIsolate) clearScope('guide'); renderAll(); });
+  onById('gPartner', 'input', function () { state.partner = this.value.trim(); scheduleFormAutoSave(); });
+  onById('gSan', 'input', function () { var raw = String(this.value || '').trim(); if (raw !== '') { var n = Number(raw); if (Number.isFinite(n)) state.san = Math.max(0, Math.min(100, Math.round(n))); } scheduleFormAutoSave(); });
+  onById('gHeart', 'input', function () { var raw = String(this.value || '').trim(); if (raw !== '') { var n = Number(raw); if (Number.isFinite(n)) state.heart = Math.max(0, Math.min(100, Math.round(n))); } scheduleFormAutoSave(); });
+  onById('gFreeWorld', 'input', function () { state.freeWorld = this.value.trim(); state.touched.free = true; byId('qFreeWorld').value = state.freeWorld; applySkin(); scheduleFormAutoSave(); });
+  onById('gFreeLoc', 'input', function () { state.freeLoc = this.value.trim(); state.touched.free = true; byId('qFreeLoc').value = state.freeLoc; scheduleFormAutoSave(); });
+  onById('gFreeTime', 'input', function () { state.freeTime = this.value.trim(); state.touched.free = true; byId('qFreeTime').value = state.freeTime; scheduleFormAutoSave(); });
+  onById('gFreeWorldDesc', 'input', function () { state.freeWorldDesc = this.value.trim(); state.touched.free = true; if (byId('qFreeWorldDesc')) byId('qFreeWorldDesc').value = this.value; scheduleFormAutoSave(); });
+  onById('gFreeIsolate', 'change', function () { state.freeIsolate = !!this.checked; state.touched.free = true; if (byId('qFreeIsolate')) byId('qFreeIsolate').checked = state.freeIsolate; renderAll(); });
   onById('gDistrict', 'click', function (e) { var b = e.target.closest('[data-dn]'); if (b) applyDistrictChange(b.dataset.dn); });
   onById('gLoc', 'click', function (e) { var b = e.target.closest('[data-li]'); if (!b) return; state.locIdx = Number(b.dataset.li); state.locCustom = ''; byId('gLocCustom').value = ''; renderAll(); });
-  onById('gLocCustom', 'input', function () { state.locCustom = this.value.trim(); });
+  onById('gLocCustom', 'input', function () { state.locCustom = this.value.trim(); scheduleFormAutoSave(); });
   onById('gIdent', 'click', function (e) { var b = e.target.closest('[data-ii]'); if (!b) return; state.idIdx = Number(b.dataset.ii); state.idCustom = ''; syncInputsFromState(); renderAll(); });
-  onById('gIdentCustom', 'input', function () { state.idCustom = this.value.trim(); byId('qIdentCustom').value = state.idCustom; });
-  onById('gGuideList', 'click', function (e) { var b = e.target.closest('[data-gn]'); if (!b) return; clearScope('guideRel'); state.guide = b.dataset.gn; state.guideExpr = '微笑'; renderAll(); });
+  onById('gIdentCustom', 'input', function () { state.idCustom = this.value.trim(); byId('qIdentCustom').value = state.idCustom; scheduleFormAutoSave(); });
+  onById('gGuideList', 'click', function (e) { var b = e.target.closest('[data-gn]'); if (!b) return; clearScope('guideRel'); state.guide = b.dataset.gn; state.guideExpr = '微笑'; state.touched.guide = true; renderAll(); });
   onById('stageExprs', 'click', function (e) { var b = e.target.closest('[data-ex]'); if (b) { state.guideExpr = b.dataset.ex; renderStage(); } });
   var sugMenu = byId('gGuideSug');
   onById('gGuideSearch', 'input', function () {
@@ -5800,13 +6149,13 @@ function __skyShowFatal(msg) {
     sugMenu.innerHTML = hits.map(function (n) { return '<div class="sug-item" data-sn="' + esc(n) + '"><span>' + esc(n) + '</span><span class="sec-note">' + esc(ROSTER_DIST[n] || '') + '</span></div>'; }).join('');
     sugMenu.classList.remove('hidden');
   });
-  sugMenu.addEventListener('click', function (e) { var it = e.target.closest('[data-sn]'); if (!it) return; clearScope('guideRel'); state.guide = it.dataset.sn; state.guideExpr = '微笑'; byId('gGuideSearch').value = state.guide; sugMenu.classList.add('hidden'); renderAll(); });
-  onById('btnSetGuide', 'click', function () { var v = byId('gGuideSearch').value.trim(); if (!v) return; clearScope('guideRel'); state.guide = v; state.guideExpr = '微笑'; sugMenu.classList.add('hidden'); renderAll(); });
-  onById('btnNoGuide', 'click', function () { clearScope('guide'); renderAll(); });
-  onById('gGuideRelPills', 'click', function (e) { var b = e.target.closest('[data-grel]'); if (!b) return; state.guideRel = b.dataset.grel || ''; state.guideFav = Math.max(0, Math.min(100, Number(b.dataset.gfav) || 5)); renderGuideRelBox(); renderDossier(); });
-  onById('gGuideRelCustom', 'input', function () { state.guideRel = this.value.trim(); renderDossier(); });
-  onById('gGuideFav', 'input', function () { var n = Number(this.value); if (!isNaN(n)) state.guideFav = Math.max(0, Math.min(100, Math.round(n))); });
-  onById('gName', 'input', function () { state.name = this.value; byId('qName').value = state.name; syncAvatarThumbs(); syncQuickSummary(); renderDossier(); });
+  sugMenu.addEventListener('click', function (e) { var it = e.target.closest('[data-sn]'); if (!it) return; clearScope('guideRel'); state.guide = it.dataset.sn; state.guideExpr = '微笑'; state.touched.guide = true; byId('gGuideSearch').value = state.guide; sugMenu.classList.add('hidden'); renderAll(); });
+  onById('btnSetGuide', 'click', function () { var v = byId('gGuideSearch').value.trim(); if (!v) return; clearScope('guideRel'); state.guide = v; state.guideExpr = '微笑'; state.touched.guide = true; sugMenu.classList.add('hidden'); renderAll(); });
+  onById('btnNoGuide', 'click', function () { clearScope('guide'); state.touched.guide = true; renderAll(); });
+  onById('gGuideRelPills', 'click', function (e) { var b = e.target.closest('[data-grel]'); if (!b) return; state.guideRel = b.dataset.grel || ''; state.guideFav = Math.max(0, Math.min(100, Number(b.dataset.gfav) || 5)); renderGuideRelBox(); renderDossier(); scheduleFormAutoSave(); });
+  onById('gGuideRelCustom', 'input', function () { state.guideRel = this.value.trim(); renderDossier(); scheduleFormAutoSave(); });
+  onById('gGuideFav', 'input', function () { var n = Number(this.value); if (!isNaN(n)) state.guideFav = Math.max(0, Math.min(100, Math.round(n))); scheduleFormAutoSave(); });
+  onById('gName', 'input', function () { state.name = this.value; byId('qName').value = state.name; syncAvatarThumbs(); syncQuickSummary(); renderDossier(); scheduleFormAutoSave(); });
   onById('gRandName', 'click', function () { state.name = DATA.names[Math.floor(Math.random() * DATA.names.length)]; syncInputsFromState(); renderAll(); });
   ['q', 'f', 'g'].forEach(function (pfx) {
     var bar = byId(pfx + 'GenderPills');
@@ -5815,7 +6164,7 @@ function __skyShowFatal(msg) {
       if (!b) return;
       var gVal = b.dataset.gender || '';
       state.gender = (state.gender === gVal) ? '' : gVal;
-      if (typeof scheduleFormAutoDraft === 'function') scheduleFormAutoDraft();
+      scheduleFormAutoSave();
       if (pfx === 'f') state.freeTouched = true;
       syncGenderUI();
       if (state.gender === '自定义') { var ci = byId(pfx + 'GenderCustom'); if (ci) ci.focus(); }
@@ -5826,7 +6175,7 @@ function __skyShowFatal(msg) {
     if (inp) inp.addEventListener('input', function () {
       state.gender = '自定义';
       state.genderCustom = this.value;
-      if (typeof scheduleFormAutoDraft === 'function') scheduleFormAutoDraft();
+      scheduleFormAutoSave();
       if (pfx === 'f') state.freeTouched = true;
       syncGenderUI();
       syncQuickSummary(); renderDossier();
@@ -5912,19 +6261,19 @@ function __skyShowFatal(msg) {
     if (d > 0 && customBloodNet() + d > 2) return;
     if (d < 0 && (Number(state.stats[k]) || 10) + next < 5) return;
     state.bloodCustomMods[k] = next; state.touched.blood = true;
-    renderBloodSection(); renderStats(); renderDossier();
+    renderBloodSection(); renderStats(); renderDossier(); scheduleFormAutoSave();
   });
-  onById('btnResetBloodMods', 'click', function () { state.bloodCustomMods = { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 }; renderBloodSection(); renderStats(); renderDossier(); });
-  onById('gBloodCustomName', 'input', function () { state.bloodMode = 'custom'; state.bloodline = ''; state.bloodCustomName = this.value.trim(); state.touched.blood = true; byId('qBloodCustom').value = state.bloodCustomName; byId('bloodNote').textContent = '自拟血脉：' + (state.bloodCustomName || '未填') + '（' + curBloodMod().text + '）'; renderDossier(); });
-  onById('gBloodCustomTrait', 'input', function () { state.bloodCustomTrait = this.value.trim(); state.touched.blood = true; });
+  onById('btnResetBloodMods', 'click', function () { state.bloodCustomMods = { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 }; renderBloodSection(); renderStats(); renderDossier(); scheduleFormAutoSave(); });
+  onById('gBloodCustomName', 'input', function () { state.bloodMode = 'custom'; state.bloodline = ''; state.bloodCustomName = this.value.trim(); state.touched.blood = true; byId('qBloodCustom').value = state.bloodCustomName; byId('bloodNote').textContent = '自拟血脉：' + (state.bloodCustomName || '未填') + '（' + curBloodMod().text + '）'; renderDossier(); scheduleFormAutoSave(); });
+  onById('gBloodCustomTrait', 'input', function () { state.bloodCustomTrait = this.value.trim(); state.touched.blood = true; scheduleFormAutoSave(); });
   onById('gCombatGrid', 'click', function (e) {
     var b = e.target.closest('[data-cid]'); if (!b) return;
     applyCombatSelection(b.dataset.cid);
     if (b.dataset.cid === 'custom' && byId('gCombatName')) byId('gCombatName').focus();
   });
-  onById('gCombatName', 'input', function () { state.combatName = this.value.trim(); state.touched.combat = true; byId('qCombatName').value = state.combatName; renderDossier(); });
-  onById('gCombatLevel', 'change', function () { state.combatLevel = this.value; renderDossier(); });
-  onById('gCombatSkill', 'input', function () { state.combatSkill = this.value.trim(); state.touched.combat = true; });
+  onById('gCombatName', 'input', function () { state.combatName = this.value.trim(); state.touched.combat = true; byId('qCombatName').value = state.combatName; renderDossier(); scheduleFormAutoSave(); });
+  onById('gCombatLevel', 'change', function () { state.combatLevel = this.value; renderDossier(); scheduleFormAutoSave(); });
+  onById('gCombatSkill', 'input', function () { state.combatSkill = this.value.trim(); state.touched.combat = true; scheduleFormAutoSave(); });
   onById('gChassisRow', 'click', function (e) { var b = e.target.closest('[data-ch]'); if (b) { state.combatChassis = b.dataset.ch; renderStep1(); } });
   onById('gCombatCatRow', 'click', function (e) { var b = e.target.closest('[data-ccat]'); if (b) { state.combatCat = b.dataset.ccat; renderStep1(); } });
   onById('gCombatSearch', 'input', function () { state.combatQ = this.value; renderStep1(); });
@@ -5951,9 +6300,10 @@ function __skyShowFatal(msg) {
     if (byId('qLifeName')) byId('qLifeName').value = v;
     renderDossier();
     if (window.__skyDraftCabin && typeof window.__skyDraftCabin.syncFromState === 'function') window.__skyDraftCabin.syncFromState();
+    scheduleFormAutoSave();
   });
-  onById('gLifeLevel', 'change', function () { state.lifeLevel = this.value; renderDossier(); });
-  onById('gLifeCmd', 'input', function () { state.lifeCmd = this.value.trim(); state.touched.life = true; });
+  onById('gLifeLevel', 'change', function () { state.lifeLevel = this.value; renderDossier(); scheduleFormAutoSave(); });
+  onById('gLifeCmd', 'input', function () { state.lifeCmd = this.value.trim(); state.touched.life = true; scheduleFormAutoSave(); });
   onById('gStats', 'click', function (e) {
     var b = e.target.closest('[data-sk]'); if (!b) return;
     var k = b.dataset.sk, d = Number(b.dataset.d), cur = state.stats[k];
@@ -5961,12 +6311,12 @@ function __skyShowFatal(msg) {
     var mod = curBloodMod()[k] || 0, minBase = Math.max(5, 5 - mod);
     var delta = d > 0 ? Math.min(d, rem) : (cur <= minBase ? 0 : Math.max(d, minBase - cur));
     if (!delta) return;
-    state.stats[k] = cur + delta; state.touched.stats = true; renderStats(); renderDossier();
+    state.stats[k] = cur + delta; state.touched.stats = true; renderStats(); renderDossier(); scheduleFormAutoSave();
   });
   onById('gApplyInspStats', 'click', function () {
     var c = DATA.combatStarts.find(function (x) { return x.id === state.combatId; });
     state.stats = c ? scaleStatsForRank(c.stats, state.rank) : balancedStatsForRank(state.rank);
-    clampCustomBloodMods(); renderStats(); renderDossier();
+    clampCustomBloodMods(); renderStats(); renderDossier(); scheduleFormAutoSave();
   });
   onById('btnRestoreJobMoves', 'click', function () {
     var c = DATA.combatStarts.find(function (x) { return x.id === state.combatId; });
@@ -5975,6 +6325,8 @@ function __skyShowFatal(msg) {
     state.skillEffects = defaultMoveEffects(state.rank, c);
     state.ensembleName = COMBAT_ENSEMBLES[c.id] || '';
     state.touched.moves = false;
+    state._step4KitEdited = true;
+    scheduleFormAutoSave();
     renderAll();
   });
   onById('btnAddMoveSlot', 'click', function () {
@@ -5986,6 +6338,7 @@ function __skyShowFatal(msg) {
     state.touched.moves = true;
     renderMovesSection();
     syncMovesMetaAndDossier();
+    scheduleFormAutoSave();
   });
   function bindMechBoardClick(el) {
     if (!el) return;
@@ -6004,7 +6357,7 @@ function __skyShowFatal(msg) {
   }
   bindMechBoardClick(byId('fMechBoard'));
   bindMechBoardClick(byId('gMechBoard'));
-  onById('btnClearMoves', 'click', function () { clearScope('moves'); renderAll(); });
+  onById('btnClearMoves', 'click', function () { clearScope('moves'); state._step4KitEdited = true; renderAll(); });
   function syncMovesMetaAndDossier() {
     var slotCnt = Math.max(1, rankNum(state.rank), Array.isArray(state.skills) ? state.skills.length : 0);
     var filledCnt = (state.skills || []).slice(0, slotCnt).filter(function (x) { return String(x || '').trim().length > 0; }).length;
@@ -6024,8 +6377,10 @@ function __skyShowFatal(msg) {
         if (curEfF) { if (!state.skillEffects) state.skillEffects = []; state.skillEffects[miFix] = resF.fixedLine; }
         else { if (!state.skills) state.skills = []; state.skills[miFix] = resF.fixedLine; }
         state.touched.moves = true;
+        state._step4KitEdited = true;
         renderMovesSection();
         syncMovesMetaAndDossier();
+        scheduleFormAutoSave();
       }
       return;
     }
@@ -6230,8 +6585,8 @@ function __skyShowFatal(msg) {
     if (ds.mvmechTurn != null) { _mvUiState.mechTurn['mv:' + ds.mvmechTurn] = e.target.value; return; }
     if (ds.mvsubNum != null) { _mvUiState.mechNum['mvsub:' + ds.mvsubNum] = e.target.value; return; }
     if (ds.mvsubTurn != null) { _mvUiState.mechTurn['mvsub:' + ds.mvsubTurn] = e.target.value; return; }
-    if (e.target.dataset.mv != null) { var mvI = Number(e.target.dataset.mv); state.skills[mvI] = e.target.value.trim(); state.touched.moves = true; scheduleMoveSlotHealth(mvI); }
-    if (e.target.dataset.mve != null) { var mveI = Number(e.target.dataset.mve); state.skillEffects[mveI] = e.target.value.trim(); state.touched.moves = true; scheduleMoveSlotHealth(mveI); }
+    if (e.target.dataset.mv != null) { var mvI = Number(e.target.dataset.mv); state.skills[mvI] = e.target.value.trim(); state.touched.moves = true; state._step4KitEdited = true; scheduleMoveSlotHealth(mvI); }
+    if (e.target.dataset.mve != null) { var mveI = Number(e.target.dataset.mve); state.skillEffects[mveI] = e.target.value.trim(); state.touched.moves = true; state._step4KitEdited = true; scheduleMoveSlotHealth(mveI); }
     if (e.target.dataset.mvsubField) {
       var mi = Number(e.target.dataset.mi), si = Number(e.target.dataset.si), fld = e.target.dataset.mvsubField;
       var grp = parseSubGroupEffect(state.skillEffects[mi] || '');
@@ -6239,6 +6594,7 @@ function __skyShowFatal(msg) {
         grp.subs[si][fld] = e.target.value;
         state.skillEffects[mi] = serializeSubGroupEffect(grp, { rawExtra: fld === 'extra' });
         state.touched.moves = true;
+        state._step4KitEdited = true;
         var slot = e.target.closest('[data-mvslot]');
         var ta = slot && slot.querySelector('textarea[data-mve]');
         if (ta) ta.value = state.skillEffects[mi];
@@ -6247,10 +6603,11 @@ function __skyShowFatal(msg) {
       }
     }
     syncMovesMetaAndDossier();
+    scheduleFormAutoSave();
   });
-  onById('gEnsemble', 'input', function () { state.ensembleName = this.value.trim(); state.touched.moves = true; renderDossier(); });
+  onById('gEnsemble', 'input', function () { state.ensembleName = this.value.trim(); state.touched.moves = true; state._step4KitEdited = true; renderDossier(); scheduleFormAutoSave(); });
   onById('btnAllTraits', 'click', function () { state.showAllTraits = !state.showAllTraits; state.traitTab = '区'; renderTraitsStep(); });
-  onById('btnClearTraits', 'click', function () { clearScope('traits'); renderAll(); });
+  onById('btnClearTraits', 'click', function () { clearScope('traits'); state._step4KitEdited = true; renderAll(); });
   onById('btnTargetInnate', 'click', function () { state.traitMode = 'innate'; renderTraitsStep(); });
   onById('btnTargetAcquired', 'click', function () { state.traitMode = 'acquired'; renderTraitsStep(); });
   onById('gTraitSlotSel', 'change', function () { state.traitMode = this.value; renderTraitsStep(); });
@@ -6263,6 +6620,7 @@ function __skyShowFatal(msg) {
     if (b.dataset.tdesc) byId('gTraitPreview').textContent = b.dataset.tdesc;
     var v = b.dataset.tfull, iInn = state.innateTraits.indexOf(v), iAcq = state.acquiredTraits.indexOf(v);
     state.touched.traits = true;
+    state._step4KitEdited = true;
     if (iInn >= 0) { state.innateTraits.splice(iInn, 1); renderAll(); return; }
     if (iAcq >= 0) { state.acquiredTraits.splice(iAcq, 1); renderAll(); return; }
     if (state.traitMode === 'innate') {
@@ -6288,6 +6646,7 @@ function __skyShowFatal(msg) {
     var lv = byId('gTraitTier').value || 'Ⅱ', slot = byId('gTraitSlotSel').value || state.traitMode;
     var entry = '[' + lv + '] ' + v;
     state.touched.traits = true;
+    state._step4KitEdited = true;
     if (slot === 'acquired') {
       if (state.acquiredTraits.length >= rankNum(state.rank)) { byId('gTraitPreview').textContent = '⚠ 后天特质已满(' + state.acquiredTraits.length + '/' + rankNum(state.rank) + ')，请先移除或升阶。'; return; }
       state.acquiredTraits.push(entry);
@@ -6373,7 +6732,7 @@ function __skyShowFatal(msg) {
     });
     onById('gTraitCustom', 'input', renderTraitMechChips);
   }
-  document.addEventListener('click', function (e) {
+  _onDoc('click', function (e) {
     var pBtn = e.target && e.target.closest ? e.target.closest('[data-mech-num-preset]') : null;
     if (!pBtn) return;
     var sk = pBtn.dataset.mechNumPreset || '';
@@ -6393,7 +6752,7 @@ function __skyShowFatal(msg) {
       }
     }
   });
-  document.addEventListener('input', function (e) {
+  _onDoc('input', function (e) {
     var sInp = e.target && e.target.closest ? e.target.closest('.mv-mech-search') : null;
     if (!sInp) return;
     if (sInp.dataset && sInp.dataset.mechSkey) _mvUiState.mechSearch[sInp.dataset.mechSkey] = sInp.value;
@@ -6419,26 +6778,26 @@ function __skyShowFatal(msg) {
     var inp = byId(pair[0]), btn = byId(pair[1]);
     if (inp && btn) inp.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); btn.click(); } });
   });
-  onById('gPickedTraits', 'click', function (e) { var b = e.target.closest('[data-rmtr]'); if (b) { state.innateTraits.splice(Number(b.dataset.rmtr), 1); renderAll(); } });
-  onById('gPickedAcquired', 'click', function (e) { var b = e.target.closest('[data-rmacq]'); if (b) { state.acquiredTraits.splice(Number(b.dataset.rmacq), 1); renderAll(); } });
+  onById('gPickedTraits', 'click', function (e) { var b = e.target.closest('[data-rmtr]'); if (b) { state.innateTraits.splice(Number(b.dataset.rmtr), 1); state._step4KitEdited = true; renderAll(); } });
+  onById('gPickedAcquired', 'click', function (e) { var b = e.target.closest('[data-rmacq]'); if (b) { state.acquiredTraits.splice(Number(b.dataset.rmacq), 1); state._step4KitEdited = true; renderAll(); } });
   onById('gGrowthArchRow', 'click', function (e) { var b = e.target.closest('[data-arch]'); if (!b) return; state.growthArch = b.dataset.arch; if (state.growthArch === 'focus' && state.sealedSlots === 0 && rankNum(state.rank) > 2) state.sealedSlots = 1; if (state.growthArch !== 'focus') state.sealedSlots = 0; renderAll(); });
-  onById('btnSealMinus', 'click', function () { state.sealedSlots = Math.max(0, state.sealedSlots - 1); renderAdvSelf(); });
-  onById('btnSealPlus', 'click', function () { state.sealedSlots = Math.min(Math.max(0, rankNum(state.rank) - 2), state.sealedSlots + 1); renderAdvSelf(); });
-  onById('gSubLifeDir', 'input', function () { state.subLifeDir = this.value.trim(); });
-  onById('gPrivateStash', 'input', function () { state.privateStash = this.value.trim(); state.touched.stash = !!state.privateStash; });
-  onById('gVowPresets', 'click', function (e) { var b = e.target.closest('[data-vowex]'); if (!b || state.vows.length >= 2) return; var ex = VOW_EXAMPLES[Number(b.dataset.vowex)]; if (ex && state.vows.indexOf(ex) < 0) state.vows.push(ex); renderAdvSelf(); });
-  onById('btnAddVow', 'click', function () { var v = byId('gVowInput').value.trim(); if (!v || state.vows.length >= 2) return; state.vows.push(v); byId('gVowInput').value = ''; renderAdvSelf(); });
-  onById('gPickedVows', 'click', function (e) { var b = e.target.closest('[data-rmvow]'); if (b) { state.vows.splice(Number(b.dataset.rmvow), 1); renderAdvSelf(); } });
-  onById('btnBindShadow', 'click', function () { var sel = byId('gShadowTraitSel'), desc = byId('gShadowDesc').value.trim(), trig = byId('gShadowTrig').value.trim() || '理智<40 / 队友倒下 / 同位体共鸣'; if (!sel || !sel.value || !desc) return; var sp = sel.value.split(':'), arr = sp[0] === 'acquired' ? state.acquiredTraits : state.innateTraits, idx = Number(sp[1]); if (!arr[idx]) return; var base = String(arr[idx]).replace(/[｜|]\s*里相\[[^\]]*\]/g, '').replace(/[｜|]\s*触发\[[^\]]*\]/g, ''); arr[idx] = base + '｜里相[' + desc.replace(/[\[\]]/g, '') + ']｜触发[' + trig.replace(/[\[\]]/g, '') + ']'; byId('gShadowDesc').value = ''; renderTraitsStep(); });
+  onById('btnSealMinus', 'click', function () { state.sealedSlots = Math.max(0, state.sealedSlots - 1); renderAdvSelf(); scheduleFormAutoSave(); });
+  onById('btnSealPlus', 'click', function () { state.sealedSlots = Math.min(Math.max(0, rankNum(state.rank) - 2), state.sealedSlots + 1); renderAdvSelf(); scheduleFormAutoSave(); });
+  onById('gSubLifeDir', 'input', function () { state.subLifeDir = this.value.trim(); scheduleFormAutoSave(); });
+  onById('gPrivateStash', 'input', function () { state.privateStash = this.value.trim(); state.touched.stash = !!state.privateStash; scheduleFormAutoSave(); });
+  onById('gVowPresets', 'click', function (e) { var b = e.target.closest('[data-vowex]'); if (!b || state.vows.length >= 2) return; var ex = VOW_EXAMPLES[Number(b.dataset.vowex)]; if (ex && state.vows.indexOf(ex) < 0) state.vows.push(ex); renderAdvSelf(); scheduleFormAutoSave(); });
+  onById('btnAddVow', 'click', function () { var v = byId('gVowInput').value.trim(); if (!v || state.vows.length >= 2) return; state.vows.push(v); byId('gVowInput').value = ''; renderAdvSelf(); scheduleFormAutoSave(); });
+  onById('gPickedVows', 'click', function (e) { var b = e.target.closest('[data-rmvow]'); if (b) { state.vows.splice(Number(b.dataset.rmvow), 1); renderAdvSelf(); scheduleFormAutoSave(); } });
+  onById('btnBindShadow', 'click', function () { var sel = byId('gShadowTraitSel'), desc = byId('gShadowDesc').value.trim(), trig = byId('gShadowTrig').value.trim() || '理智<40 / 队友倒下 / 同位体共鸣'; if (!sel || !sel.value || !desc) return; var sp = sel.value.split(':'), arr = sp[0] === 'acquired' ? state.acquiredTraits : state.innateTraits, idx = Number(sp[1]); if (!arr[idx]) return; var base = String(arr[idx]).replace(/[｜|]\s*里相\[[^\]]*\]/g, '').replace(/[｜|]\s*触发\[[^\]]*\]/g, ''); arr[idx] = base + '｜里相[' + desc.replace(/[\[\]]/g, '') + ']｜触发[' + trig.replace(/[\[\]]/g, '') + ']'; byId('gShadowDesc').value = ''; renderTraitsStep(); scheduleFormAutoSave(); });
   onById('btnApplyJobGear', 'click', function () {
     if (state.combatId === 'custom') {
       state.gearItems = ['w_asauchi', 'm_senzu'].map(function (id) { return makeCatalogItem(id, 1); }).filter(Boolean);
     } else {
       state.gearItems = defaultGearForJob(state.combatId, state.rank);
     }
-    state.gearTouched = true; state.touched.gear = true; clampCashForRank(); renderAll();
+    state.gearTouched = true; state.touched.gear = true; state._step4KitEdited = true; clampCashForRank(); renderAll();
   });
-  onById('btnClearGear', 'click', function () { clearScope('gear'); renderAll(); });
+  onById('btnClearGear', 'click', function () { clearScope('gear'); state._step4KitEdited = true; renderAll(); });
   onById('btnAutoTrimGear', 'click', autoTrimGear);
   onById('btnCashDec', 'click', function () { state.cashPts = Math.max(0, (Number(state.cashPts) || 0) - 1); renderAll(); });
   onById('btnCashInc', 'click', function () { var v = validateGearBudget(); if (v.remain > 0 && state.cashPts < 10) { state.cashPts++; renderAll(); } });
@@ -6448,7 +6807,7 @@ function __skyShowFatal(msg) {
   onById('gGearCatalog', 'click', function (e) {
     var b = e.target.closest('[data-gid]'); if (!b || b.disabled) return;
     var id = b.dataset.gid, idx = state.gearItems.findIndex(function (x) { return x.id === id; });
-    state.gearTouched = true; state.touched.gear = true;
+    state.gearTouched = true; state.touched.gear = true; state._step4KitEdited = true;
     if (idx >= 0) {
       if (state.gearItems[idx].cat === '消耗' && state.gearItems[idx].qty < 5) state.gearItems[idx].qty++;
       else state.gearItems.splice(idx, 1);
@@ -6461,7 +6820,7 @@ function __skyShowFatal(msg) {
     }
     clampCashForRank(); renderAll();
   });
-  onById('gPickedGear', 'click', function (e) { var b = e.target.closest('[data-rmgear]'); if (!b) return; state.gearTouched = true; state.touched.gear = true; state.gearItems.splice(Number(b.dataset.rmgear), 1); renderAll(); });
+  onById('gPickedGear', 'click', function (e) { var b = e.target.closest('[data-rmgear]'); if (!b) return; state.gearTouched = true; state.touched.gear = true; state._step4KitEdited = true; state.gearItems.splice(Number(b.dataset.rmgear), 1); renderAll(); });
   ['gCustGearCat', 'gCustGearQual', 'gCustGearQty'].forEach(function (id) { onById(id, 'change', renderGearStep); });
   onById('btnAddCustGear', 'click', function () {
     var nm = byId('gCustGearName').value.trim(); if (!nm) return;
@@ -6472,15 +6831,15 @@ function __skyShowFatal(msg) {
       qty = 1;
       state.gearItems = state.gearItems.filter(function (x) { return x.cat !== cat; });
     }
-    state.gearTouched = true; state.touched.gear = true;
+    state.gearTouched = true; state.touched.gear = true; state._step4KitEdited = true;
     state.gearItems.push({ id: 'cust_' + Date.now(), name: nm, cat: cat, q: q, qty: qty, desc: desc, isCustom: true });
     byId('gCustGearName').value = ''; byId('gCustGearDesc').value = ''; byId('gCustGearQty').value = '1';
     clampCashForRank(); renderAll();
   });
-  onById('gAppear', 'input', function () { state.appearance = this.value.trim(); syncAdvSubTabBadges(); });
-  onById('gPerson', 'input', function () { state.personality = this.value.trim(); syncAdvSubTabBadges(); });
-  onById('gBg', 'input', function () { state.background = this.value.trim(); syncAdvSubTabBadges(); });
-  onById('gKnot', 'input', function () { state.knot = this.value.trim(); syncAdvSubTabBadges(); });
+  onById('gAppear', 'input', function () { state.appearance = this.value.trim(); syncAdvSubTabBadges(); scheduleFormAutoSave(); });
+  onById('gPerson', 'input', function () { state.personality = this.value.trim(); syncAdvSubTabBadges(); scheduleFormAutoSave(); });
+  onById('gBg', 'input', function () { state.background = this.value.trim(); syncAdvSubTabBadges(); scheduleFormAutoSave(); });
+  onById('gKnot', 'input', function () { state.knot = this.value.trim(); syncAdvSubTabBadges(); scheduleFormAutoSave(); });
   function syncPaceChange(val) {
     state.pace = val || '自动';
     setV('gPace', state.pace); setV('qPace', state.pace); setV('fPace', state.pace);
@@ -6496,16 +6855,17 @@ function __skyShowFatal(msg) {
       h.textContent = tips[state.pace] || tips['自动'];
     }
     if (typeof renderDossier === 'function') renderDossier();
+    scheduleFormAutoSave();
   }
   ['gPace', 'qPace', 'fPace'].forEach(function (pid) {
     onById(pid, 'change', function () { syncPaceChange(this.value); });
   });
-  onById('gCustomOpen', 'input', function () { state.customOpening = this.value.trim(); byId('qCustomOpen').value = state.customOpening; syncAdvSubTabBadges(); });
-  onById('gAiGlobalWish', 'input', function () { state.aiGlobalWish = this.value.trim(); byId('qAiGlobalWish').value = state.aiGlobalWish; syncAdvSubTabBadges(); });
-  onById('gAiAutoFill', 'change', function () { state.aiAutoFill = !!this.checked; byId('qAiAutoFill').checked = state.aiAutoFill; });
-  onById('gAiMovesWish', 'input', function () { state.aiMovesWish = this.value.trim(); });
-  onById('gAiTraitsWish', 'input', function () { state.aiTraitsWish = this.value.trim(); });
-  onById('gAiGearWish', 'input', function () { state.aiGearWish = this.value.trim(); });
+  onById('gCustomOpen', 'input', function () { state.customOpening = this.value.trim(); byId('qCustomOpen').value = state.customOpening; syncAdvSubTabBadges(); scheduleFormAutoSave(); });
+  onById('gAiGlobalWish', 'input', function () { state.aiGlobalWish = this.value.trim(); byId('qAiGlobalWish').value = state.aiGlobalWish; syncAdvSubTabBadges(); scheduleFormAutoSave(); });
+  onById('gAiAutoFill', 'change', function () { state.aiAutoFill = !!this.checked; byId('qAiAutoFill').checked = state.aiAutoFill; scheduleFormAutoSave(); });
+  onById('gAiMovesWish', 'input', function () { state.aiMovesWish = this.value.trim(); scheduleFormAutoSave(); });
+  onById('gAiTraitsWish', 'input', function () { state.aiTraitsWish = this.value.trim(); scheduleFormAutoSave(); });
+  onById('gAiGearWish', 'input', function () { state.aiGearWish = this.value.trim(); scheduleFormAutoSave(); });
   try { var av = readHeroAvatarStorage(); if (av) state.avatarDataUrl = av; } catch (e) {}
   if (IS_ELYSIUM_SINGLE) {
     var setElysiumTone = function (tone) {
@@ -7054,7 +7414,7 @@ function __skyShowFatal(msg) {
           extraNotes: (function () {
             var presentNames = Object.keys((r && r.present) || {});
             var guideLine = '';
-            if (state.guide) {
+            if (state.guide && !iso) {
               var gRel = String(state.guideRel || '').trim() || '初识同行';
               var gFav = Math.max(0, Math.min(100, Number(state.guideFav) || 5));
               guideLine = state.guide + '（关系：' + gRel + '｜好感 ' + gFav + '）';
@@ -9326,7 +9686,7 @@ function __skyShowFatal(msg) {
         var branchRule = iso ? (DRAFT_PROMPTS.branchA || '') : (DRAFT_PROMPTS.branchB || '');
         var _rSnap = buildPayload();
         var _presentKeys = Object.keys((_rSnap && _rSnap.present) || {});
-        var _partnerStr = state.guide
+        var _partnerStr = (!iso && state.guide)
           ? (state.guide + '（关系：' + (String(state.guideRel || '').trim() || '初识同行') + '｜好感 ' + Math.max(0, Math.min(100, Number(state.guideFav) || 5)) + '）')
           : (_presentKeys.length ? ('在场：' + _presentKeys.join('、')) : '');
         var _pickedSkillNames = Array.isArray(state.skills) ? state.skills.map(function (x) { return String(x || '').trim(); }).filter(function (x) { return x && x.indexOf('【空槽') < 0; }) : [];
@@ -10681,15 +11041,20 @@ function __skyShowFatal(msg) {
       function buildMergedPayloadFromDraft() {
         var r = buildPayload();
         var d = cabin.draft || buildCleanDraftShell();
-        var rawEra = d.world.era || (r.world && r.world.纪年日期) || '';
+        var seedDirty = Boolean(cabin.draft && (!cabin.seedHash || cabin.seedHash !== computeSeedHash() || state._step4KitEdited));
+        var preferStateWorld = seedDirty && !cabin.lockedIds['section:world'];
+        var preferStateHero = seedDirty && !cabin.lockedIds['section:hero'];
+        var rawEra = preferStateWorld
+          ? ((r.world && r.world.纪年日期) || d.world.era || '')
+          : (d.world.era || (r.world && r.world.纪年日期) || '');
         var splitTime = splitEraAndTimeSlot(rawEra, r.world && r.world.时间段);
         r.world = Object.assign({}, r.world || {}, {
-          当前大区: d.world.name || (r.world && r.world.当前大区) || '',
-          具体地点: d.world.startLocation || (r.world && r.world.具体地点) || '',
+          当前大区: preferStateWorld ? ((r.world && r.world.当前大区) || d.world.name || '') : (d.world.name || (r.world && r.world.当前大区) || ''),
+          具体地点: preferStateWorld ? ((r.world && r.world.具体地点) || d.world.startLocation || '') : (d.world.startLocation || (r.world && r.world.具体地点) || ''),
           纪年日期: splitTime.date,
           时间段: splitTime.time || (r.world && r.world.时间段) || '',
-          本土战力封顶: d.world.ceilingRank || '',
-          货币锚点: d.world.currencyLabel || '',
+          本土战力封顶: preferStateWorld ? (state.worldCeilingRank || d.world.ceilingRank || '') : (d.world.ceilingRank || ''),
+          货币锚点: preferStateWorld ? (state.worldCurrency || d.world.currencyLabel || '') : (d.world.currencyLabel || ''),
           世界法则: Array.isArray(d.world.laws) ? d.world.laws : [],
           日历节点: Array.isArray(d.world.calendarNodes) ? d.world.calendarNodes.map(function (cn, idx) {
             if (!cn || typeof cn !== 'object') return null;
@@ -10719,15 +11084,15 @@ function __skyShowFatal(msg) {
           if (r.world.当前大区) r.world.激活大区 = [r.world.当前大区];
         }
         r.hero = Object.assign({}, r.hero || {}, {
-          姓名: d.hero.name,
-          称号: d.hero.title,
-          阶位: d.hero.rank,
-          身份: d.hero.identity,
-          血脉: d.hero.bloodline,
+          姓名: preferStateHero ? ((r.hero && r.hero.姓名) || d.hero.name) : d.hero.name,
+          称号: preferStateHero ? (state.freePowerTitle || (r.hero && r.hero.称号) || d.hero.title) : d.hero.title,
+          阶位: preferStateHero ? ((r.hero && r.hero.阶位) || d.hero.rank) : d.hero.rank,
+          身份: preferStateHero ? ((r.hero && r.hero.身份) || d.hero.identity) : d.hero.identity,
+          血脉: preferStateHero ? ((r.hero && r.hero.血脉) || d.hero.bloodline) : d.hero.bloodline,
           概念权能: d.hero.conceptPower || '',
-          外貌: d.hero.appearance,
-          性格: d.hero.personality,
-          执念: d.hero.obsession,
+          外貌: preferStateHero ? ((r.hero && r.hero.外貌) || d.hero.appearance) : d.hero.appearance,
+          性格: preferStateHero ? ((r.hero && r.hero.性格) || d.hero.personality) : d.hero.personality,
+          执念: preferStateHero ? ((r.hero && r.hero.执念) || d.hero.obsession) : d.hero.obsession,
           核心循环: d.hero.coreLoop,
           连携闭环: (d.kit && d.kit.synergyLoop) || d.hero.synergyLoop || '',
           团队联动: (d.kit && (d.kit.teamSynergy || d.kit.teamEnvHooks)) || d.hero.teamSynergy || ''
@@ -10735,7 +11100,7 @@ function __skyShowFatal(msg) {
         if (d.isolated) r.hero.声望 = {};
         if (r.jobSystem && r.jobSystem.战斗职业) {
           if (!r.jobSystem.战斗职业.职名 || r.jobSystem.战斗职业.职名 === '待确立') {
-            var derivedCombat = deriveShortJobTitle(d.hero.title, d.hero.identity, d.hero.bloodline);
+            var derivedCombat = deriveShortJobTitle(r.hero.称号, r.hero.身份, r.hero.血脉);
             if (derivedCombat) r.jobSystem.战斗职业.职名 = derivedCombat;
           }
           if (r.jobSystem.生活职业 && (!r.jobSystem.生活职业.职名 || r.jobSystem.生活职业.职名 === '待确立')) {
@@ -10780,12 +11145,13 @@ function __skyShowFatal(msg) {
           else mAcq.push(line);
         });
         if (!r.hero.专长与特质) r.hero.专长与特质 = { 种族特质: [], 先天气质: [], 后天特质: [] };
-        if (mRace.length) r.hero.专长与特质.种族特质 = mRace;
-        if (mInn.length) {
-          r.hero.专长与特质.先天气质 = mInn.slice(0, 3);
+        var canOverwriteEmptyKit = (cabin.heroStatus === 'ready' || cabin.heroEdited);
+        if (validTraits.length > 0 || canOverwriteEmptyKit) {
+          r.hero.专长与特质.种族特质 = mRace.length ? mRace : (validTraits.length === 0 ? [] : r.hero.专长与特质.种族特质);
           if (mInn.length > 3) mAcq = mInn.slice(3).concat(mAcq);
+          r.hero.专长与特质.先天气质 = mInn.slice(0, 3);
+          r.hero.专长与特质.后天特质 = mAcq;
         }
-        if (mAcq.length) r.hero.专长与特质.后天特质 = mAcq;
         r.team.主角.先天特质 = validTraits.map(function (t) {
           return { 名称: t.name, 等级: t.level, 类型: t.kind, 战: t.combat, 生: t.life, 代价: t.cost, rawExtra: t.rawExtra || '' };
         });
@@ -10854,7 +11220,7 @@ function __skyShowFatal(msg) {
         if (!r.bag) r.bag = {};
         var draftGearList = (d.kit.gear || []).filter(function (g) { return g && g.name; });
         if (r.bag.装备 && typeof r.bag.装备 === 'object') delete r.bag.装备;
-        if (draftGearList.length > 0) {
+        if (draftGearList.length > 0 || canOverwriteEmptyKit) {
           Object.keys(r.bag).forEach(function (k) {
             if (r.bag[k] && r.bag[k].类别 === '装备') delete r.bag[k];
           });
@@ -11054,7 +11420,7 @@ function __skyShowFatal(msg) {
           setBanner('⏳ 当前正在生成或提交中，请稍候或点击上方「🛑 强制中止/解锁」后再试。', 'warn', '处理中');
           return;
         }
-        if (_cabinInputTimer || _cabinPendingScope) flushCabinInputSync({ skipRender: true });
+        flushCabinInputSync({ skipRender: true });
         var mySubmitToken = ++_submitToken;
         var safeReceiptId = typeof optReceiptId === 'string' ? optReceiptId : '';
         var safePreviewId = typeof optPreviewId === 'string' ? optPreviewId : '';
@@ -11080,10 +11446,48 @@ function __skyShowFatal(msg) {
           setProgress(25);
           setBanner('步骤 1/3：正在同步写入双蓝灯世界书（[世界档案] 与 [档案] 主角人设）…', '', '写入世界书');
           var d = cabin.draft || buildCleanDraftShell();
+          var isDirtyAtCommit = Boolean(cabin.draft && (!cabin.seedHash || cabin.seedHash !== computeSeedHash() || state._step4KitEdited));
+          if (isDirtyAtCommit) {
+            var curSeed = getEffectiveSeed();
+            d.isolated = Boolean(curSeed.isolated);
+            if (!cabin.lockedIds['section:world'] && d.world) {
+              if (curSeed.worldName) d.world.name = curSeed.worldName;
+              if (curSeed.startTime) d.world.era = curSeed.startTime;
+              if (curSeed.startLoc) d.world.startLocation = curSeed.startLoc;
+              if (curSeed.worldDesc) d.world.summary = curSeed.worldDesc;
+              if (curSeed.worldCeilingRank) d.world.ceilingRank = curSeed.worldCeilingRank;
+              if (curSeed.worldCurrency) d.world.currencyLabel = curSeed.worldCurrency;
+              if (curSeed.worldAtmosphere) d.world.atmosphere = curSeed.worldAtmosphere;
+              if (curSeed.worldPowerSystem) d.world.powerSystem = curSeed.worldPowerSystem;
+              if (curSeed.worldFactions) d.world.factions = curSeed.worldFactions;
+            }
+            if (!cabin.lockedIds['section:hero'] && d.hero) {
+              if (curSeed.heroName) d.hero.name = curSeed.heroName;
+              if (curSeed.heroPowerTitle) d.hero.title = curSeed.heroPowerTitle;
+              if (curSeed.heroRank) d.hero.rank = curSeed.heroRank;
+              if (curSeed.heroIdentity) d.hero.identity = curSeed.heroIdentity;
+              if (curSeed.heroBloodline) d.hero.bloodline = curSeed.heroBloodline;
+              if (curSeed.heroAppearance) d.hero.appearance = curSeed.heroAppearance;
+              if (curSeed.heroPersonality) d.hero.personality = curSeed.heroPersonality;
+              if (curSeed.heroObsession) d.hero.obsession = curSeed.heroObsession;
+            }
+            if (state._step4KitEdited) {
+              var freshKit = buildCleanDraftShell(curSeed);
+              if (!d.kit || typeof d.kit !== 'object') d.kit = { synergyLoop: '', teamSynergy: '', teamEnvHooks: '', traits: [], moves: [], ensemble: null, gear: [] };
+              if (!cabin.lockedIds['section:traits']) d.kit.traits = freshKit.kit.traits;
+              if (!cabin.lockedIds['section:moves']) d.kit.moves = freshKit.kit.moves;
+              if (!cabin.lockedIds['ensemble']) d.kit.ensemble = freshKit.kit.ensemble;
+              if (!cabin.lockedIds['section:gear']) d.kit.gear = freshKit.kit.gear;
+            }
+          }
           var r = buildMergedPayloadFromDraft();
+          if (isDirtyAtCommit) {
+            cabin.seedHash = computeSeedHash();
+            state._step4KitEdited = false;
+          }
           var launchPrompt = buildMinimalOpeningLaunchPrompt(d);
           setProgress(50);
-          Promise.resolve(upsertDualBlueLightEntries(d)).catch(function () {}).then(function () {
+          Promise.resolve(upsertDualBlueLightEntries(d)).catch(function (e) { if (typeof console !== 'undefined' && console.warn) console.warn('[blueLight]', e); }).then(function () {
             setProgress(80);
             setBanner('步骤 2/3：正在原子写入 MVU stat_data 并发送首楼开演指令…', 'ok', '原子提交');
             return Promise.resolve(writeVarsSafe(r));
@@ -11285,6 +11689,7 @@ function __skyShowFatal(msg) {
         var sd = seed || getEffectiveSeed();
         var d = cabin.draft;
         var forceKit = Boolean(opts && opts.forceKit);
+        var preserveGear = Boolean(opts && opts.preserveGear);
         d.isolated = Boolean(sd.isolated);
         if (!cabin.lockedIds['section:world']) {
           d.world.name = sd.worldName || '';
@@ -11307,13 +11712,13 @@ function __skyShowFatal(msg) {
           d.hero.personality = sd.heroPersonality || '';
           d.hero.obsession = sd.heroObsession || '';
         }
-        if (forceKit || !cabin.heroEdited) {
+        if (forceKit || (!cabin.heroEdited && cabin.heroStatus !== 'ready')) {
           var fresh = buildCleanDraftShell(sd);
           if (!d.kit || typeof d.kit !== 'object') d.kit = { synergyLoop: '', teamSynergy: '', teamEnvHooks: '', traits: [], moves: [], ensemble: null, gear: [] };
           if (!cabin.lockedIds['section:traits']) d.kit.traits = fresh.kit.traits;
           if (!cabin.lockedIds['section:moves']) d.kit.moves = fresh.kit.moves;
           if (!cabin.lockedIds['ensemble']) d.kit.ensemble = fresh.kit.ensemble;
-          if (!cabin.lockedIds['section:gear']) d.kit.gear = fresh.kit.gear;
+          if (!cabin.lockedIds['section:gear'] && !preserveGear) d.kit.gear = fresh.kit.gear;
         }
       }
       function syncDraftBackToState(d, scope, opts) {
@@ -11354,18 +11759,142 @@ function __skyShowFatal(msg) {
             if (matchedRk) { state.rank = matchedRk[0]; touchedAny = true; }
           }
           var bl = String(d.hero.bloodline || '').trim();
-          if (bl) { state.bloodCustomName = bl; touchedAny = true; }
+          if (bl) {
+            var matchedBl = (typeof DATA !== 'undefined' && Array.isArray(DATA.bloodlines))
+              ? DATA.bloodlines.find(function (b) { return b && (b.id === bl || b.title === bl || b.name === bl); })
+              : null;
+            if (matchedBl && state.bloodMode === 'preset') {
+              state.bloodline = matchedBl.id;
+            } else {
+              state.bloodMode = 'custom';
+              state.bloodline = '';
+              state.bloodCustomName = bl;
+            }
+            touchedAny = true;
+          }
           setIf(state, 'appearance', d.hero.appearance);
           setIf(state, 'personality', d.hero.personality);
           setIf(state, 'knot', d.hero.obsession);
         }
-        if (doHero && d.kit && d.kit.ensemble && d.kit.ensemble.name) {
-          setIf(state, 'ensembleName', d.kit.ensemble.name);
+        var allowEmptyKit = Boolean(doHero && (cabin.heroStatus === 'ready' || cabin.heroEdited || (opts && opts.allowEmptyKit)));
+        if (doHero && d.kit && typeof d.kit === 'object') {
+          var ensObj = (d.kit.ensemble && d.kit.ensemble.name) ? d.kit.ensemble : null;
+          var ensNameNorm = ensObj ? stripEnsemblePrefix(ensObj.name) : '';
+          var rawMoves = Array.isArray(d.kit.moves) ? d.kit.moves : [];
+          var hasAnyMoves = rawMoves.some(function (m) { return m && String(m.name || '').trim(); });
+          if (hasAnyMoves || allowEmptyKit) {
+            var outSkills = [];
+            var outEffects = [];
+            rawMoves.forEach(function (m) {
+              if (!m || !String(m.name || '').trim()) return;
+              var mName = String(m.name || '').trim();
+              var mNameClean = stripEnsemblePrefix(mName);
+              var isMoveEns = /^ens/i.test(String(m.id || '')) || /合奏/.test(String(m.slot || '')) || (ensNameNorm && mNameClean === ensNameNorm);
+              if (isMoveEns) {
+                if (!ensObj) { ensObj = m; ensNameNorm = mNameClean; }
+                return;
+              }
+              var body = String(m.contract || m.mechanism || '').trim();
+              var sg = parseDraftSubSkillGroup(body, mName);
+              if (sg) {
+                outSkills.push(mName);
+                outEffects.push(sg.normalized.replace(/消耗[:：]\s*(\d+)/g, '消耗 $1'));
+                return;
+              }
+              var meta = [];
+              var cleanPhase = cleanUnbalancedEdgeBrackets(m.phase);
+              var rawCostStr = cleanUnbalancedEdgeBrackets(m.cost);
+              var costNumMatch = String(rawCostStr || '').match(/\d+/);
+              var cleanCostNum = costNumMatch ? costNumMatch[0] : '';
+              var cleanRange = cleanUnbalancedEdgeBrackets(m.range);
+              var bodyNormalized = body.replace(/消耗[:：]\s*(\d+)/g, '消耗 $1');
+              if (cleanPhase && !/(?:^|[|｜]\s*)(?:相性[:：]?|炽|霜|岚|岩|霆|潮|灵|蚀|无相)(?:\s*[|｜]|$)/.test(bodyNormalized)) meta.push('相性:' + cleanPhase);
+              if (cleanCostNum && !/(?:消耗\s*\d+|\d+\s*费)/.test(bodyNormalized)) meta.push('消耗 ' + cleanCostNum);
+              if (cleanRange && bodyNormalized.indexOf('射程') < 0) meta.push('射程:' + cleanRange);
+              var bodyFirst = bodyNormalized.split(/[|｜]/)[0].replace(/^(?:【[^】]+】|\[[^\]]+\]|(?:引子|间奏|变奏|终曲|合奏|高阶)[·:：])\s*/, '').trim();
+              var hasLead = Boolean(mNameClean && (bodyFirst === mNameClean || bodyFirst.indexOf(mNameClean) === 0));
+              var bodyTail = hasLead ? bodyNormalized.replace(/^[^|｜]+[|｜]\s*/, '').trim() : bodyNormalized;
+              var effLine = (meta.length ? meta.join(' | ') : '') + (meta.length && bodyTail ? ' | ' : '') + bodyTail;
+              outSkills.push(mName);
+              outEffects.push(effLine);
+            });
+            var targetSlots = Math.max(1, rankNum(state.rank), outSkills.length);
+            while (outSkills.length < targetSlots) { outSkills.push(''); outEffects.push(''); }
+            state.skills = outSkills;
+            state.skillEffects = outEffects;
+            state.touched.moves = outSkills.some(Boolean);
+            touchedAny = true;
+          }
+          if (ensObj && ensObj.name) {
+            setIf(state, 'ensembleName', stripEnsemblePrefix(ensObj.name) || ensObj.name);
+          } else if (allowEmptyKit) {
+            state.ensembleName = '';
+          }
+          var validTraits = (Array.isArray(d.kit.traits) ? d.kit.traits : []).filter(function (t) { return t && String(t.name || '').trim(); });
+          if (validTraits.length > 0 || allowEmptyKit) {
+            var raceLines = [], innLines = [], acqLines = [], otherLines = [];
+            var stripEdgePipes = function (x) { return String(x || '').replace(/^\s*[|｜\s]+|[|｜\s]+\s*$/g, '').trim(); };
+            validTraits.forEach(function (t) {
+              var parts = ['[' + (t.level || 'Ⅱ') + (t.kind ? '·' + t.kind : '') + '] ' + String(t.name).trim()];
+              var combatText = stripEdgePipes(t.combat);
+              var extraText = stripEdgePipes(t.rawExtra);
+              if (extraText && combatText.indexOf(extraText) < 0) combatText = (combatText ? combatText + ' ' : '') + extraText;
+              if (combatText) parts.push('【战】' + combatText);
+              var lifeText = stripEdgePipes(t.life);
+              if (lifeText) parts.push('【生】' + lifeText);
+              var costTxt = stripEdgePipes(t.cost);
+              if (costTxt && combatText.indexOf(costTxt) < 0) parts.push('代价：' + costTxt);
+              var line = parts.join('｜');
+              var kd = String(t.kind || '');
+              if (/血脉|种族/.test(kd)) raceLines.push(line);
+              else if (/先天|天生|命格/.test(kd)) innLines.push(line);
+              else if (/后天|习得|觉醒|历练/.test(kd)) acqLines.push(line);
+              else otherLines.push(line);
+            });
+            if (raceLines.length) state.bloodCustomTrait = raceLines.join('；');
+            else if (allowEmptyKit) state.bloodCustomTrait = '';
+            var finalInn = [];
+            var overflowAcq = [];
+            innLines.concat(otherLines).forEach(function (ln) {
+              if (finalInn.length < 3) finalInn.push(ln);
+              else overflowAcq.push(ln);
+            });
+            state.innateTraits = finalInn;
+            state.acquiredTraits = overflowAcq.concat(acqLines);
+            state.touched.traits = (state.innateTraits.length + state.acquiredTraits.length) > 0;
+            touchedAny = true;
+          }
+          var validGear = (Array.isArray(d.kit.gear) ? d.kit.gear : []).filter(function (g) { return g && String(g.name || '').trim(); });
+          if (validGear.length > 0 || allowEmptyKit) {
+            var knownCats = ['武器', '防具', '饰品', '装备', '消耗', '剧情', '奇物'];
+            var slotKwRe2 = /(武器|武具|兵器|剑|刀|枪|弓|杖|铳|匕|戟|斧|锤|伞|刃|矛|鞭|镰|防具|护甲|盾|铠|袍|甲|衣|披风|斗篷|大衣|外套|饰品|首饰|挂坠|吊坠|戒指|指环|手环|怀表|项链|耳环|发饰|徽章|佩|坠|戒|环|表)/;
+            state.gearItems = validGear.map(function (g, idx) {
+              var gName = String(g.name || '').trim();
+              var normQ = normalizeGearQuality(g.quality, '蓝');
+              var rawSlot = String(g.slot || '').trim();
+              var cat = knownCats.indexOf(rawSlot) >= 0 ? rawSlot : '';
+              if (!cat) {
+                var probe = gName + (rawSlot ? (' ' + rawSlot) : '');
+                var parsed = parseGearInput(probe);
+                cat = slotKwRe2.test(probe) ? (parsed.类型 || '装备') : '装备';
+              }
+              var qty = Math.max(1, Math.min(99, Math.round(Number(g.qty) || 1)));
+              var desc = String(g.passive || g.lore || '').trim();
+              return { id: g.id || ('drm_g_' + idx), name: gName, q: normQ, cat: cat, qty: qty, desc: desc, isCustom: true };
+            });
+            state.gearTouched = state.gearItems.length > 0;
+            state.touched.gear = state.gearItems.length > 0;
+            clampCashForRank();
+            touchedAny = true;
+          }
         }
         if (touchedAny) {
           state.freeTouched = true;
           if (state.touched) state.touched.free = true;
         }
+        state._step4KitEdited = false;
+        cabin.seedHash = computeSeedHash();
+        if (typeof scheduleFormAutoSave === 'function') scheduleFormAutoSave();
         if (opts && opts.skipRender) return;
         syncInputsFromState();
         if (typeof renderAllNow === 'function') try { renderAllNow(); } catch (e) {}
@@ -11404,6 +11933,7 @@ function __skyShowFatal(msg) {
         scrollIntoViewIfNeeded(pane);
       }
       function returnToSourceStep() {
+        flushCabinInputSync({ skipRender: true });
         syncDraftBackToState(cabin.draft);
         cabin.open = false;
         stopStopwatch();
@@ -11418,6 +11948,7 @@ function __skyShowFatal(msg) {
         }
       }
       function goNextOverviewFromCabin() {
+        flushCabinInputSync({ skipRender: true });
         syncDraftBackToState(cabin.draft);
         cabin.open = false;
         stopStopwatch();
@@ -11996,7 +12527,7 @@ function __skyShowFatal(msg) {
         });
         return out;
       }
-      function applyCabinPresetPackage(pkg) {
+      function applyCabinPresetPackage(pkg, opts) {
         if (!pkg || typeof pkg !== 'object' || Array.isArray(pkg) || !pkg.draft || typeof pkg.draft !== 'object' || Array.isArray(pkg.draft)) {
           setBanner('⚠️ 预设包格式无效：缺少有效的 draft 对象（请导入由本定稿舱导出的 JSON）。', 'err', '导入失败');
           return false;
@@ -12013,12 +12544,21 @@ function __skyShowFatal(msg) {
         if (pkg.isolated !== undefined) cabin.draft.isolated = Boolean(pkg.isolated);
         if (!isHeroOnly && typeof pkg.rawWorld === 'string') cabin.rawWorld = pkg.rawWorld;
         if (typeof pkg.rawHero === 'string') cabin.rawHero = pkg.rawHero;
+        if (!isHeroOnly && pkg.lockedIds && typeof pkg.lockedIds === 'object' && !Array.isArray(pkg.lockedIds)) {
+          var safeLks = {};
+          Object.keys(pkg.lockedIds).forEach(function (lk) {
+            if (lk !== '__proto__' && lk !== 'constructor' && lk !== 'prototype' && Object.prototype.hasOwnProperty.call(pkg.lockedIds, lk)) safeLks[lk] = Boolean(pkg.lockedIds[lk]);
+          });
+          cabin.lockedIds = safeLks;
+        }
         cabin.worldStatus = hasDraftContent('world') ? 'ready' : (pkg.worldStatus || 'idle');
         cabin.heroStatus = pkg.heroStatus || (hasDraftContent('hero') ? 'ready' : 'idle');
         cabin.phase = 'ready';
         cabin.edited = true;
-        if (typeof pkg.toneLock === 'string' && typeof setToneLock === 'function') setToneLock(pkg.toneLock);
-        syncDraftBackToState(cabin.draft, isHeroOnly ? 'hero' : 'all');
+        if (!isHeroOnly && typeof pkg.toneLock === 'string' && typeof setToneLock === 'function') setToneLock(pkg.toneLock);
+        if (!(opts && opts.skipStateSync)) {
+          syncDraftBackToState(cabin.draft, isHeroOnly ? 'hero' : 'all');
+        }
         cabin.seedHash = computeSeedHash();
         renderCabinBody();
         if (typeof saveCabinAutoDraft === 'function') saveCabinAutoDraft();
@@ -12389,12 +12929,27 @@ function __skyShowFatal(msg) {
         isSeedDirty: function () { return Boolean(cabin.draft && cabin.seedHash && cabin.seedHash !== computeSeedHash()); },
         syncFromState: function (opts) {
           var forceKit = Boolean(opts && opts.forceKit);
+          var preserveGear = Boolean(opts && opts.preserveGear);
           if (cabin.draft && (cabin.phase === 'manual' || forceKit)) {
-            syncSeedIntoDraft(getEffectiveSeed(), { forceKit: forceKit });
+            syncSeedIntoDraft(getEffectiveSeed(), { forceKit: forceKit, preserveGear: preserveGear });
             cabin.seedHash = computeSeedHash();
             if (byId('drmDirtyBanner')) byId('drmDirtyBanner').classList.add('hidden');
             if (cabin.open) renderCabinBody();
           }
+        },
+        isOpen: function () { return Boolean(cabin.open); },
+        flushInputSync: function (opts) { flushCabinInputSync(opts); },
+        clearHeroKitForPreset: function () {
+          if (!cabin.draft) return;
+          var fresh = buildCleanDraftShell(getEffectiveSeed());
+          cabin.draft.hero = fresh.hero;
+          cabin.draft.kit = fresh.kit;
+          cabin.rawHero = '';
+          cabin.heroStatus = 'idle';
+          cabin.heroEdited = false;
+          cabin.seedHash = computeSeedHash();
+          if (typeof saveCabinAutoDraft === 'function') saveCabinAutoDraft();
+          if (cabin.open) renderCabinBody();
         },
         markHidden: function () { cabin.open = false; stopStopwatch(); },
         getDraft: function () { return cabin.draft; },
@@ -12534,6 +13089,11 @@ function __skyShowFatal(msg) {
         cabin.customHookNote = '';
         cabin.seedHash = '';
         cabin.viewMode = 'form';
+        try {
+          var stg = getAutoSaveStore();
+          if (stg) stg.removeItem(CABIN_AUTOSAVE_KEY);
+          if (window.localStorage && window.localStorage !== stg) window.localStorage.removeItem(CABIN_AUTOSAVE_KEY);
+        } catch (e) {}
         if (byId('cabinPane')) byId('cabinPane').classList.add('hidden');
       }
     })();
