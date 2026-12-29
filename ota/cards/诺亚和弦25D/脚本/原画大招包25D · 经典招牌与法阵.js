@@ -144,6 +144,20 @@ function ultbShimBoardApi(boardApi, isSigil, vec25d) {
   return shim;
 }
 
+var ULTB_SAFE_DATA_IMG_RE = /^data:image\/(?:png|jpe?g|webp|gif|avif);base64,[A-Za-z0-9+/=]+$/i;
+var ULTB_UNSAFE_CHARS_RE = /[\s\x00-\x1f\x7f"'<>]/;
+var ULTB_SVG_URL_RE = /\.svg(?:[?#].*)?$/i;
+
+function ultbSanitizePortraitUrl(raw) {
+  var s = String(raw || '').trim();
+  if (!s || ULTB_UNSAFE_CHARS_RE.test(s)) return '';
+  if (/^data:image\/svg\+xml/i.test(s) || /^(?:javascript|vbscript|file|blob):/i.test(s)) return '';
+  if (/^data:/i.test(s)) return ULTB_SAFE_DATA_IMG_RE.test(s) ? s : '';
+  if (/^https?:\/\/[^/]/i.test(s)) return ULTB_SVG_URL_RE.test(s) ? '' : s;
+  if (s.charAt(0) === '/' && s.charAt(1) !== '/' && s.charAt(1) !== '\\') return ULTB_SVG_URL_RE.test(s) ? '' : s;
+  return '';
+}
+
 function ultbWrapRecipe(id, fn, juice) {
   var isSigil = !!ULTB_SIGIL_SET[id];
   function ultbAdaptedRecipe(ctx, boardApi, t, opts) {
@@ -153,6 +167,7 @@ function ultbWrapRecipe(id, fn, juice) {
     var cache = opts && typeof opts === 'object' ? opts.__ultbCache : null;
     if (!cache || cache.boardApi !== boardApi || cache.id !== id || cache.camRev !== camRev) {
       var safeOpts = opts && typeof opts === 'object' ? Object.assign({}, opts) : {};
+      safeOpts.portraitUrl = ultbSanitizePortraitUrl(safeOpts.portraitUrl);
       if (id === 'gravity_vortex' && !safeOpts.toCells && safeOpts.targets) safeOpts.toCells = safeOpts.targets;
       var vec = ultbCalcVec25d(boardApi, safeOpts);
       safeOpts.vec25d = vec;
