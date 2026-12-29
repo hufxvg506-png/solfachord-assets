@@ -1,11 +1,11 @@
 {
   "schema_version": "2.0",
   "card": "诺亚和弦25D",
-  "version": "v0.11",
+  "version": "v0.12",
   "channel": "beta",
   "manifest_path": "beta/manifest.json",
-  "generated_at_utc": "2026-12-28T22:00:29.593014+00:00",
-  "generated_at_local": "2026-12-29T06:00:29.593014+08:00",
+  "generated_at_utc": "2026-12-29T11:43:40.668396+00:00",
+  "generated_at_local": "2026-12-29T19:43:40.668396+08:00",
   "core_ota_assets": [
     "boot_shell.js",
     "community_auth.js",
@@ -13,7 +13,7 @@
     "updater_core.js"
   ],
   "asset_count": 48,
-  "total_bytes": 11554566,
+  "total_bytes": 11649893,
   "sources": [
     {
       "id": "primary_placeholder",
@@ -8517,8 +8517,8 @@
       "name": "状态栏界面",
       "source": "regex_file",
       "path": "cards/诺亚和弦25D/正则/状态栏界面.html",
-      "sha256": "80a5669b8f9b0fc1107b161cda256aee188da17e17663e99fc2909301a9e4d9d",
-      "bytes": 337743
+      "sha256": "0e50cfd4e722b2cc36e6bba8c5ad2f900d31f64e2f0f2b1af768fc1a51ae96a3",
+      "bytes": 342250
     },
     "file:羁绊突破美化.html": {
       "id": "file:羁绊突破美化.html",
@@ -8538,28 +8538,28 @@
     }
   },
   "changelog": [
-    "更新至 诺亚和弦25D v0.11（beta 通道）",
+    "更新至 诺亚和弦25D v0.12（beta 通道）",
     "同步最新官方系统世界书条目、默认初始变量模板与正则界面资源",
     "更新仅覆盖官方系统资源，绝不影响你的聊天记录、自建世界书与当前存档变量"
   ],
   "plainNotes": [
-    "更新至 诺亚和弦25D v0.11（beta 通道）",
+    "更新至 诺亚和弦25D v0.12（beta 通道）",
     "同步最新官方系统世界书条目、默认初始变量模板与正则界面资源",
     "更新仅覆盖官方系统资源，绝不影响你的聊天记录、自建世界书与当前存档变量"
   ],
   "artifact": {
-    "version": "v0.11",
-    "filename": "诺亚和弦25D v0.11.png",
-    "path": "cards/诺亚和弦25D/成品/诺亚和弦25D v0.11.png",
-    "size": 54826609,
-    "bytes": 54826609,
-    "sha256": "8ba973adc2c5e71590091759c0a74c6d63db7088ee704b375753da4814293c25",
-    "mtime_utc": "2026-12-28T21:59:02.928575+00:00",
+    "version": "v0.12",
+    "filename": "诺亚和弦25D v0.12.png",
+    "path": "cards/诺亚和弦25D/成品/诺亚和弦25D v0.12.png",
+    "size": 55074633,
+    "bytes": 55074633,
+    "sha256": "d26e00b326bb3601cad656276c507dae7f9090b52696299d3672cf9ba2ac07ee",
+    "mtime_utc": "2026-12-29T11:35:58.029095+00:00",
     "manual_only": true
   },
   "assets": {
     "script:主角人设归档_写世界书": {
-      "version": "v0.11",
+      "version": "v0.12",
       "sha256": "afa7bd67f58c343a8af456c34d3dc291dbab25c288624460b9030da47a84cab5",
       "size": 70130,
       "url": "cards/诺亚和弦25D/脚本/主角人设归档_写世界书.js",
@@ -8571,7 +8571,7 @@
       "mtime_utc": "2026-12-20T12:27:56.206875+00:00"
     },
     "script:人物生成与调试器 · 人物捏调": {
-      "version": "v0.11",
+      "version": "v0.12",
       "sha256": "f60c3b852f231e3dd9cc82e8775a475e0576f67a22ffd4eacc4e3328fd7ababc",
       "size": 429461,
       "url": "cards/诺亚和弦25D/脚本/人物生成与调试器 · 人物捏调.js",
@@ -8583,7 +8583,7 @@
       "mtime_utc": "2026-12-24T22:38:38.736448+00:00"
     },
     "script:全局氛围音乐 · 留声机": {
-      "version": "v0.11",
+      "version": "v0.12",
       "sha256": "e7fdda2e69f9bda2fbe794133c6bc25230549abfd51a112ef4001efdec123a80",
       "size": 206311,
       "url": "cards/诺亚和弦25D/脚本/全局氛围音乐 · 留声机.js",
@@ -8595,7 +8595,7 @@
       "mtime_utc": "2026-12-24T21:55:28.604442+00:00"
     },
     "script:判定_卡片动画": {
-      "version": "v0.11",
+      "version": "v0.12",
       "sha256": "5e9ea402c401a350f94373fda162acdfd65f079895ca5b442fedf1b286139c20",
       "size": 27541,
       "url": "cards/诺亚和弦25D/脚本/判定_卡片动画.js",
@@ -8607,31 +8607,31 @@
       "mtime_utc": "2026-12-20T10:42:53.097685+00:00"
     },
     "script:原画大招包25D · 东方魔法与电影终结": {
-      "version": "v0.11",
-      "sha256": "d8082681e6136da068ac22d9b3666c8ed46b7c9d80461d333498ef4081d7100d",
-      "size": 335684,
+      "version": "v0.12",
+      "sha256": "3ba59d9f18e6cb5149bbf1c591cb84a162749944eb9315aedbc3a12cbc720715",
+      "size": 336523,
       "url": "cards/诺亚和弦25D/脚本/原画大招包25D · 东方魔法与电影终结.js",
       "critical": false,
       "deps": [],
       "path": "cards/诺亚和弦25D/脚本/原画大招包25D · 东方魔法与电影终结.js",
       "category": "script",
-      "bytes": 335684,
-      "mtime_utc": "2026-12-24T20:29:11.512341+00:00"
+      "bytes": 336523,
+      "mtime_utc": "2026-12-29T11:07:47.605339+00:00"
     },
     "script:原画大招包25D · 经典招牌与法阵": {
-      "version": "v0.11",
-      "sha256": "3306c8effda330bf244e769dad5852165836b6e6272d940785f4d74748c2d36f",
-      "size": 288786,
+      "version": "v0.12",
+      "sha256": "1570eca0ff68c481c5156b1df219058edf39cf4a719c04cbf06918ae5654e1be",
+      "size": 289565,
       "url": "cards/诺亚和弦25D/脚本/原画大招包25D · 经典招牌与法阵.js",
       "critical": false,
       "deps": [],
       "path": "cards/诺亚和弦25D/脚本/原画大招包25D · 经典招牌与法阵.js",
       "category": "script",
-      "bytes": 288786,
-      "mtime_utc": "2026-12-25T23:31:54.019024+00:00"
+      "bytes": 289565,
+      "mtime_utc": "2026-12-29T11:35:26.770840+00:00"
     },
     "script:原画特效垫片25D · 一维兼容桥": {
-      "version": "v0.11",
+      "version": "v0.12",
       "sha256": "0ade2c7ae92a2ca675b1c68326b2a4a9ee08f1b7dfc88c2fd008b4c67857b48c",
       "size": 76613,
       "url": "cards/诺亚和弦25D/脚本/原画特效垫片25D · 一维兼容桥.js",
@@ -8643,19 +8643,19 @@
       "mtime_utc": "2026-12-25T23:31:53.914111+00:00"
     },
     "script:和弦交互战斗25D · 活沙盒战盘": {
-      "version": "v0.11",
-      "sha256": "ae63d978c359cd82cf64a061db41b53af43dc9a0f8aa7277cff61d56c1c71436",
-      "size": 2427840,
+      "version": "v0.12",
+      "sha256": "f12a7b449d8bb28909d017c9966984e3ce1c5ce75315659bd88b978498ee3483",
+      "size": 2431793,
       "url": "cards/诺亚和弦25D/脚本/和弦交互战斗25D · 活沙盒战盘.js",
       "critical": false,
       "deps": [],
       "path": "cards/诺亚和弦25D/脚本/和弦交互战斗25D · 活沙盒战盘.js",
       "category": "script",
-      "bytes": 2427840,
-      "mtime_utc": "2026-12-28T21:58:44.716350+00:00"
+      "bytes": 2431793,
+      "mtime_utc": "2026-12-29T11:35:41.868950+00:00"
     },
     "script:和弦运行时守护 · 机械账结算": {
-      "version": "v0.11",
+      "version": "v0.12",
       "sha256": "5ead093dde68df304013d13cb1d5ffcd2e656fd1dbcc0c598e1fe7fc60f05868",
       "size": 120336,
       "url": "cards/诺亚和弦25D/脚本/和弦运行时守护 · 机械账结算.js",
@@ -8667,55 +8667,55 @@
       "mtime_utc": "2026-12-26T15:02:01.584933+00:00"
     },
     "script:大区 · 极乐霓虹界": {
-      "version": "v0.11",
-      "sha256": "9a45f8fce325107280d132b3145482ce55a65c974f55390318199742418efa8b",
-      "size": 772075,
+      "version": "v0.12",
+      "sha256": "8c3006286b39f7086ea2a0c7676d02d91452e69b148391261bb490b58bde1abb",
+      "size": 773842,
       "url": "cards/诺亚和弦25D/脚本/大区 · 极乐霓虹界.js",
       "critical": false,
       "deps": [],
       "path": "cards/诺亚和弦25D/脚本/大区 · 极乐霓虹界.js",
       "category": "script",
-      "bytes": 772075,
-      "mtime_utc": "2026-12-20T12:31:17.780817+00:00"
+      "bytes": 773842,
+      "mtime_utc": "2026-12-29T11:06:27.414515+00:00"
     },
     "script:大区 · 高天神原区": {
-      "version": "v0.11",
-      "sha256": "9a7b2aa71f9405e36dab7f27eed1b381565eb90100a010f47a9e3e8902fdde35",
-      "size": 360826,
+      "version": "v0.12",
+      "sha256": "26d728d91b73c7555f31c222a499ecf048f9478cb8c9c52d00079cf3923b264b",
+      "size": 357328,
       "url": "cards/诺亚和弦25D/脚本/大区 · 高天神原区.js",
       "critical": false,
       "deps": [],
       "path": "cards/诺亚和弦25D/脚本/大区 · 高天神原区.js",
       "category": "script",
-      "bytes": 360826,
-      "mtime_utc": "2026-12-26T15:01:32.940931+00:00"
+      "bytes": 357328,
+      "mtime_utc": "2026-12-29T11:06:27.823512+00:00"
     },
     "script:开局调律舱 · 核心引擎": {
-      "version": "v0.11",
-      "sha256": "d7afd4718210cbb355c9bd9a9f7152ef7fcafea8bed4602941a594d0efde88bf",
-      "size": 1252776,
+      "version": "v0.12",
+      "sha256": "54806c7906b66d7abfcc3b67e3530d4648aee9311f283c2aad6f007b012004d7",
+      "size": 1257542,
       "url": "cards/诺亚和弦25D/脚本/开局调律舱 · 核心引擎.js",
       "critical": false,
       "deps": [],
       "path": "cards/诺亚和弦25D/脚本/开局调律舱 · 核心引擎.js",
       "category": "script",
-      "bytes": 1252776,
-      "mtime_utc": "2026-12-28T21:09:28.587914+00:00"
+      "bytes": 1257542,
+      "mtime_utc": "2026-12-29T11:24:35.725510+00:00"
     },
     "script:战术辅助25D · 战报快捷键与结算": {
-      "version": "v0.11",
-      "sha256": "3f838c83d1615cd3a257479f7f8a707e7dc8016670fa4a26423374673a7ca3ea",
-      "size": 133702,
+      "version": "v0.12",
+      "sha256": "075edabd29a87bab104d150a8ede48d0bbf08b941c0fc1f70238827906cc059b",
+      "size": 134841,
       "url": "cards/诺亚和弦25D/脚本/战术辅助25D · 战报快捷键与结算.js",
       "critical": false,
       "deps": [],
       "path": "cards/诺亚和弦25D/脚本/战术辅助25D · 战报快捷键与结算.js",
       "category": "script",
-      "bytes": 133702,
-      "mtime_utc": "2026-12-25T06:54:33.722158+00:00"
+      "bytes": 134841,
+      "mtime_utc": "2026-12-29T11:07:47.422629+00:00"
     },
     "script:拼好效25D · 特效工坊": {
-      "version": "v0.11",
+      "version": "v0.12",
       "sha256": "19ed38f75a7423c2c3b08a33bbe1a796576eb617285356608ec625fffbdbfe53",
       "size": 761106,
       "url": "cards/诺亚和弦25D/脚本/拼好效25D · 特效工坊.js",
@@ -8727,7 +8727,7 @@
       "mtime_utc": "2026-12-24T21:58:57.635933+00:00"
     },
     "script:渲染瘦身守护（防卡顿）": {
-      "version": "v0.11",
+      "version": "v0.12",
       "sha256": "37118e9aecbae38d38d402557831308df3783e830be05da28a45cbf0817e794c",
       "size": 18767,
       "url": "cards/诺亚和弦25D/脚本/渲染瘦身守护（防卡顿）.js",
@@ -8739,19 +8739,19 @@
       "mtime_utc": "2026-12-20T10:42:51.877444+00:00"
     },
     "script:演出卡片共享样式 · 十区换皮": {
-      "version": "v0.11",
-      "sha256": "6297fcf1359f4f2a1d0b0e08074da14ca79290a86751d2876c6c141b84b8a6ed",
-      "size": 274142,
+      "version": "v0.12",
+      "sha256": "3414b895c16324622b938f8e2e8e2e018e735cb339be127f0a52b94ebf76b1d7",
+      "size": 300475,
       "url": "cards/诺亚和弦25D/脚本/演出卡片共享样式 · 十区换皮.js",
       "critical": false,
       "deps": [],
       "path": "cards/诺亚和弦25D/脚本/演出卡片共享样式 · 十区换皮.js",
       "category": "script",
-      "bytes": 274142,
-      "mtime_utc": "2026-12-24T21:55:28.537937+00:00"
+      "bytes": 300475,
+      "mtime_utc": "2026-12-29T11:25:34.934262+00:00"
     },
     "script:特效扩展包25D · 奇幻东方与状态光环": {
-      "version": "v0.11",
+      "version": "v0.12",
       "sha256": "0a0dd0669bf0519710ef53006d379b9be341fe8d317d1093e7d2d619d5c02a5b",
       "size": 39395,
       "url": "cards/诺亚和弦25D/脚本/特效扩展包25D · 奇幻东方与状态光环.js",
@@ -8763,7 +8763,7 @@
       "mtime_utc": "2026-12-24T22:47:56.881855+00:00"
     },
     "script:特效扩展包25D · 高达原画": {
-      "version": "v0.11",
+      "version": "v0.12",
       "sha256": "0905c70f9ece895a41b784f5e82986717bde19cf9ad7b0088fcbf36172bb1483",
       "size": 222065,
       "url": "cards/诺亚和弦25D/脚本/特效扩展包25D · 高达原画.js",
@@ -8775,19 +8775,19 @@
       "mtime_utc": "2026-12-24T23:06:18.778205+00:00"
     },
     "script:诺亚剧院 · 正文沉浸全屏壳": {
-      "version": "v0.11",
-      "sha256": "1a171352fec34186338797a94a3c1cfac9d55bd7d5be5fce63252936f834ff49",
-      "size": 435471,
+      "version": "v0.12",
+      "sha256": "7773ae92c797bfc2da8de029e773e9d108c579637b04d563dfd6e4381557cc34",
+      "size": 438456,
       "url": "cards/诺亚和弦25D/脚本/诺亚剧院 · 正文沉浸全屏壳.js",
       "critical": false,
       "deps": [],
       "path": "cards/诺亚和弦25D/脚本/诺亚剧院 · 正文沉浸全屏壳.js",
       "category": "script",
-      "bytes": 435471,
-      "mtime_utc": "2026-12-24T21:59:25.454197+00:00"
+      "bytes": 438456,
+      "mtime_utc": "2026-12-29T11:24:33.205753+00:00"
     },
     "script:诺亚在线更新 · 热更中心": {
-      "version": "v0.11",
+      "version": "v0.12",
       "sha256": "9cec0e716901cbf37fb381fec7ee2211b13d7a07c7798eb4cb6ebc975d0fe0b9",
       "size": 574895,
       "url": "cards/诺亚和弦25D/脚本/诺亚在线更新 · 热更中心.js",
@@ -8799,7 +8799,7 @@
       "mtime_utc": "2026-12-26T15:48:48.250492+00:00"
     },
     "script:诺亚悬浮坞 · 统一入口收纳": {
-      "version": "v0.11",
+      "version": "v0.12",
       "sha256": "ffa005a84d8c20c9905bd70ce419b4c988e0b9c70ebdcb5195a246edf59f24e1",
       "size": 106812,
       "url": "cards/诺亚和弦25D/脚本/诺亚悬浮坞 · 统一入口收纳.js",
@@ -8811,31 +8811,31 @@
       "mtime_utc": "2026-12-26T08:54:53.165315+00:00"
     },
     "script:诺亚终端 · 随身小手机": {
-      "version": "v0.11",
-      "sha256": "1dc599071badba9b2edf9686c7432d9e211a397503481acf5bd22a964c4c0004",
-      "size": 540460,
+      "version": "v0.12",
+      "sha256": "7ce6e104aab4cbb7d8b035d937d3bc71bf34c85cc1d64cb4b9848fe4f3fe4848",
+      "size": 546979,
       "url": "cards/诺亚和弦25D/脚本/诺亚终端 · 随身小手机.js",
       "critical": false,
       "deps": [],
       "path": "cards/诺亚和弦25D/脚本/诺亚终端 · 随身小手机.js",
       "category": "script",
-      "bytes": 540460,
-      "mtime_utc": "2026-12-27T21:24:17.355990+00:00"
+      "bytes": 546979,
+      "mtime_utc": "2026-12-29T11:24:28.552860+00:00"
     },
     "script:诺亚美术资产25D · 贴图立绘": {
-      "version": "v0.11",
-      "sha256": "db2353013ddd2728e78dbd1581c4d89a9e07e6667919fabe96eadcbc8592b8e5",
-      "size": 69330,
+      "version": "v0.12",
+      "sha256": "7bda471c417d8a8e6e171a16f0a00fb26bf77d246ecc990c1619d92c967440ef",
+      "size": 72178,
       "url": "cards/诺亚和弦25D/脚本/诺亚美术资产25D · 贴图立绘.js",
       "critical": false,
       "deps": [],
       "path": "cards/诺亚和弦25D/脚本/诺亚美术资产25D · 贴图立绘.js",
       "category": "script",
-      "bytes": 69330,
-      "mtime_utc": "2026-12-24T22:24:11.411532+00:00"
+      "bytes": 72178,
+      "mtime_utc": "2026-12-29T11:07:46.030427+00:00"
     },
     "script:诺亚规则扩展25D · 流派词条": {
-      "version": "v0.11",
+      "version": "v0.12",
       "sha256": "b3c501c29eec4142389c3cb0ef16cf342a1505e7de779e50afbcbd91dbf0719f",
       "size": 26811,
       "url": "cards/诺亚和弦25D/脚本/诺亚规则扩展25D · 流派词条.js",
@@ -8847,19 +8847,19 @@
       "mtime_utc": "2026-12-24T22:22:11.069074+00:00"
     },
     "script:调律大本营 · 双页操作台": {
-      "version": "v0.11",
-      "sha256": "92ef2fe1be8cd5d76f478b6a74983e1bb8d5d47108f84614c705981e212b0eac",
-      "size": 831706,
+      "version": "v0.12",
+      "sha256": "297f52f86c73c2f986912eb51a7926ac736b1f5ec67d3559dfee324042eb3a9e",
+      "size": 874096,
       "url": "cards/诺亚和弦25D/脚本/调律大本营 · 双页操作台.js",
       "critical": false,
       "deps": [],
       "path": "cards/诺亚和弦25D/脚本/调律大本营 · 双页操作台.js",
       "category": "script",
-      "bytes": 831706,
-      "mtime_utc": "2026-12-25T02:14:53.808249+00:00"
+      "bytes": 874096,
+      "mtime_utc": "2026-12-29T11:26:19.725498+00:00"
     },
     "script:调律音效25D · WebAudio": {
-      "version": "v0.11",
+      "version": "v0.12",
       "sha256": "6196f667d5bd325721570e07e47fb5ab471e0d7c99446acdf0204b2614e11a31",
       "size": 40917,
       "url": "cards/诺亚和弦25D/脚本/调律音效25D · WebAudio.js",
@@ -8871,7 +8871,7 @@
       "mtime_utc": "2026-12-24T22:24:11.589931+00:00"
     },
     "regex_html:主角人设归档美化": {
-      "version": "v0.11",
+      "version": "v0.12",
       "sha256": "3d039124029bbe5b28fedf66ed01a1bc35764d45202b1ae39dd0c0ba5e42e702",
       "size": 581,
       "url": "cards/诺亚和弦25D/正则/主角人设归档美化.html",
@@ -8883,7 +8883,7 @@
       "mtime_utc": "2026-12-11T10:23:23.189502+00:00"
     },
     "regex_html:修罗场对峙美化": {
-      "version": "v0.11",
+      "version": "v0.12",
       "sha256": "a4e24bc1852e66a8c27f165f4c7d8648269835396fe25041a566f864de5b5c46",
       "size": 631,
       "url": "cards/诺亚和弦25D/正则/修罗场对峙美化.html",
@@ -8895,7 +8895,7 @@
       "mtime_utc": "2026-12-20T01:08:17.536772+00:00"
     },
     "regex_html:原创人物归档美化": {
-      "version": "v0.11",
+      "version": "v0.12",
       "sha256": "17556cbc11d61ac5e4e8fdb85d331e1471a2a905829e83bb6507ba7be409d956",
       "size": 898,
       "url": "cards/诺亚和弦25D/正则/原创人物归档美化.html",
@@ -8907,7 +8907,7 @@
       "mtime_utc": "2026-12-14T22:55:42.056115+00:00"
     },
     "regex_html:变量更新中美化": {
-      "version": "v0.11",
+      "version": "v0.12",
       "sha256": "a86c4230807964820c2c3acff8984af7b0460ebed83dbad9a585f232da52873d",
       "size": 693,
       "url": "cards/诺亚和弦25D/正则/变量更新中美化.html",
@@ -8919,7 +8919,7 @@
       "mtime_utc": "2026-12-20T11:08:50.155072+00:00"
     },
     "regex_html:变量更新美化": {
-      "version": "v0.11",
+      "version": "v0.12",
       "sha256": "f531e8b182190b5cd0ab1ba11f1cf33bd3fc959ed69b8ef6bdf747e59534863a",
       "size": 319,
       "url": "cards/诺亚和弦25D/正则/变量更新美化.html",
@@ -8931,7 +8931,7 @@
       "mtime_utc": "2026-12-11T10:23:23.183497+00:00"
     },
     "regex_html:大招奥义美化": {
-      "version": "v0.11",
+      "version": "v0.12",
       "sha256": "dcd8733669e5f7759803c50cd85bbf9069ae7b3e90ac963bb9d5588a3df85a4c",
       "size": 629,
       "url": "cards/诺亚和弦25D/正则/大招奥义美化.html",
@@ -8943,7 +8943,7 @@
       "mtime_utc": "2026-12-20T11:08:50.144062+00:00"
     },
     "regex_html:开局表单界面": {
-      "version": "v0.11",
+      "version": "v0.12",
       "sha256": "b6f8dc6f5d9f4e477d3a951a21457c9763275c5eec71423d3050aaca28ec09b6",
       "size": 179291,
       "url": "cards/诺亚和弦25D/正则/开局表单界面.html",
@@ -8955,7 +8955,7 @@
       "mtime_utc": "2026-12-22T08:08:41.976634+00:00"
     },
     "regex_html:战报票据美化": {
-      "version": "v0.11",
+      "version": "v0.12",
       "sha256": "6f5616f61ae7353d20efd77bf1c3047448e1ca26202143a257448d5b542ab066",
       "size": 1082,
       "url": "cards/诺亚和弦25D/正则/战报票据美化.html",
@@ -8967,7 +8967,7 @@
       "mtime_utc": "2026-12-24T13:18:54.855065+00:00"
     },
     "regex_html:正文对话美化": {
-      "version": "v0.11",
+      "version": "v0.12",
       "sha256": "8607b9450a2689b187d6ca5f98d4680f98fc7c39647837e86aff52a6a3e657fa",
       "size": 686,
       "url": "cards/诺亚和弦25D/正则/正文对话美化.html",
@@ -8979,7 +8979,7 @@
       "mtime_utc": "2026-12-20T05:33:47.252323+00:00"
     },
     "regex_html:正文时辰解包美化": {
-      "version": "v0.11",
+      "version": "v0.12",
       "sha256": "babff1a20a92577e92e9d4117844fd6d28e388b95fa7dcffe38ff23528d9e087",
       "size": 46,
       "url": "cards/诺亚和弦25D/正则/正文时辰解包美化.html",
@@ -8991,19 +8991,19 @@
       "mtime_utc": "2026-12-20T01:08:17.547587+00:00"
     },
     "regex_html:状态栏界面": {
-      "version": "v0.11",
-      "sha256": "80a5669b8f9b0fc1107b161cda256aee188da17e17663e99fc2909301a9e4d9d",
-      "size": 337743,
+      "version": "v0.12",
+      "sha256": "0e50cfd4e722b2cc36e6bba8c5ad2f900d31f64e2f0f2b1af768fc1a51ae96a3",
+      "size": 342250,
       "url": "cards/诺亚和弦25D/正则/状态栏界面.html",
       "critical": false,
       "deps": [],
       "path": "cards/诺亚和弦25D/正则/状态栏界面.html",
       "category": "regex_html",
-      "bytes": 337743,
-      "mtime_utc": "2026-12-27T20:51:58.671189+00:00"
+      "bytes": 342250,
+      "mtime_utc": "2026-12-29T11:24:14.038577+00:00"
     },
     "regex_html:羁绊突破美化": {
-      "version": "v0.11",
+      "version": "v0.12",
       "sha256": "0eaf72afb69b86a56bd8a41d90a6925a6b5200dd499e988b09628e8548af1044",
       "size": 832,
       "url": "cards/诺亚和弦25D/正则/羁绊突破美化.html",
@@ -9015,7 +9015,7 @@
       "mtime_utc": "2026-12-20T11:08:50.148448+00:00"
     },
     "regex_html:自定义世界观归档美化": {
-      "version": "v0.11",
+      "version": "v0.12",
       "sha256": "43d157e757463dc21a8f6c64c84678c3ff1489d5a91439cb416cb79ba5a13970",
       "size": 749,
       "url": "cards/诺亚和弦25D/正则/自定义世界观归档美化.html",
@@ -9027,7 +9027,7 @@
       "mtime_utc": "2026-12-17T06:23:57.084752+00:00"
     },
     "ota_base:boot_shell.js": {
-      "version": "v0.11",
+      "version": "v0.12",
       "sha256": "cd6bb6da8c2c420b81e9de661776d587e9ad7f67f516e24025bb581f8c1e564b",
       "size": 10149,
       "url": "组件/诺亚在线更新底座/boot_shell.js",
@@ -9039,7 +9039,7 @@
       "mtime_utc": "2026-12-21T18:03:42.461629+00:00"
     },
     "ota_base:community_auth.js": {
-      "version": "v0.11",
+      "version": "v0.12",
       "sha256": "2154c08c16f8b78bd00d51e300762ececc2128e9202bb748bde0a32d226fd8e6",
       "size": 87892,
       "url": "组件/诺亚在线更新底座/community_auth.js",
@@ -9051,7 +9051,7 @@
       "mtime_utc": "2026-12-22T08:36:34.460227+00:00"
     },
     "ota_base:local_card_importer.js": {
-      "version": "v0.11",
+      "version": "v0.12",
       "sha256": "46aec397ea706cd7560efc5ed22d72fc8e73aa70febd31ed4575264501260d85",
       "size": 36787,
       "url": "组件/诺亚在线更新底座/local_card_importer.js",
@@ -9063,7 +9063,7 @@
       "mtime_utc": "2026-12-22T03:00:11.443259+00:00"
     },
     "ota_base:mvu_migrator.js": {
-      "version": "v0.11",
+      "version": "v0.12",
       "sha256": "a9243737290a005238b7d397917fd216066d2fb8f558d66b80b6acd1fe8a05b4",
       "size": 27431,
       "url": "组件/诺亚在线更新底座/mvu_migrator.js",
@@ -9075,7 +9075,7 @@
       "mtime_utc": "2026-12-21T19:51:54.918816+00:00"
     },
     "ota_base:oauth_bridge.html": {
-      "version": "v0.11",
+      "version": "v0.12",
       "sha256": "6a9b6e675fb5486bfb7226b8a61c55634e2e51bef26ce7381a2fa032e20243e6",
       "size": 1951,
       "url": "组件/诺亚在线更新底座/oauth_bridge.html",
@@ -9087,7 +9087,7 @@
       "mtime_utc": "2026-12-22T08:22:30.299956+00:00"
     },
     "ota_base:oauth_callback.html": {
-      "version": "v0.11",
+      "version": "v0.12",
       "sha256": "360b188e455774cf7b3a5fe6162a6bb5a2920266d03338c59b6e4331814e3c5b",
       "size": 6558,
       "url": "组件/诺亚在线更新底座/oauth_callback.html",
@@ -9099,7 +9099,7 @@
       "mtime_utc": "2026-12-22T08:35:02.393997+00:00"
     },
     "ota_base:th_api_adapter.js": {
-      "version": "v0.11",
+      "version": "v0.12",
       "sha256": "95409e1be6f1ad8688c5e6e122a92324f861b11845c3d7a0564ee035f6253f94",
       "size": 70414,
       "url": "组件/诺亚在线更新底座/th_api_adapter.js",
@@ -9111,7 +9111,7 @@
       "mtime_utc": "2026-12-22T03:03:20.667176+00:00"
     },
     "ota_base:updater_core.js": {
-      "version": "v0.11",
+      "version": "v0.12",
       "sha256": "47fdb8394c6c5132ffcc5a64eecba0b94d4c9ffbf13f5d70a94e2d2bee72f629",
       "size": 131850,
       "url": "组件/诺亚在线更新底座/updater_core.js",
@@ -9123,7 +9123,7 @@
       "mtime_utc": "2026-12-23T14:12:31.066230+00:00"
     },
     "ota_base:updater_ui.js": {
-      "version": "v0.11",
+      "version": "v0.12",
       "sha256": "f9d125414eadc55d5de93f427d090c57218fa39271f09ddbbd137c457f4cab59",
       "size": 213396,
       "url": "组件/诺亚在线更新底座/updater_ui.js",
@@ -9136,8 +9136,8 @@
     }
   },
   "bundle": {
-    "filename": "诺亚和弦25D_v0.11_beta_ota.zip",
-    "bytes": 3140662,
-    "sha256": "370c5671e21862d3ef58def94a9517e50edbae2f7d9b4c282c80af215f90932a"
+    "filename": "诺亚和弦25D_v0.12_beta_ota.zip",
+    "bytes": 3164069,
+    "sha256": "37f114f7af6ad800fefefebd067fcf54949278dc1cbb730b8cf4c050a521cea7"
   }
 }
