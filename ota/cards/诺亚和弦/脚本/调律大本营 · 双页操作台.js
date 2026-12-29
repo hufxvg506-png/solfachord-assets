@@ -98,6 +98,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
   const STYLE_ID = 'nj-camp-style-v2';
   const OVERLAY_ID = 'nj-camp-overlay';
   const SUBMODAL_ID = 'nj-camp-submodal';
+  const NPC_AVATAR_MODAL_ID = 'nj-npc-avatar-modal';
   let _campCleaned = false;
   const _boundCampEvents = [];
 
@@ -3764,6 +3765,28 @@ if(typeof module!==U&&module.exports)module.exports=api;
 .nj-exp-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 6px; border-top: 1px solid var(--nj-line-soft); }
 .nj-exp-msg { font-size: 12px; padding: 5px 8px; border-radius: 3px; background: var(--nj-chip); border-left: 2.5px solid var(--nj-ok); color: var(--nj-ink); line-height: 1.45; }
 .nj-exp-msg.is-warn { border-left-color: var(--nj-warn); }
+.nj-nav-backdrop { position: fixed; inset: 0; top: var(--nj-vp-top, 0px); left: var(--nj-vp-left, 0px); width: var(--nj-vp-w, 100vw); height: var(--nj-vp-h, 100dvh); z-index: 99996; background: rgba(14, 14, 20, 0.72); display: flex; align-items: center; justify-content: center; padding: 12px; box-sizing: border-box; }
+.nj-nav-backdrop.nj-hidden { display: none !important; }
+.nj-nav-dialog { width: min(460px, 100%); max-height: 100%; overflow-y: auto; background: var(--nj-paper, #f7f4ec); color: var(--nj-ink, #1f1b16); border: 1px solid var(--nj-deep, #5d4a30); border-top: 3px solid var(--nj-acc, #b68a3c); border-radius: 4px; padding: 14px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42); font-family: var(--nj-sans, sans-serif); font-size: 13px; }
+.nj-nav-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--nj-line-soft, rgba(120, 105, 85, 0.28)); font-family: var(--nj-serif, serif); font-size: 15px; font-weight: 700; color: var(--nj-deep, #3b2f1e); }
+.nj-nav-preview-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border: 1px solid var(--nj-line-soft, rgba(120, 105, 85, 0.28)); border-radius: 4px; background: var(--nj-bg, #fdfbf6); }
+.nj-nav-thumb { position: relative; width: 72px; height: 72px; flex-shrink: 0; border: 1px solid var(--nj-line, #b8aa90); border-radius: 4px; background: var(--nj-chip, #ece5d5); overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.nj-nav-thumb-ch { font-family: var(--nj-serif, serif); font-size: 28px; font-weight: 700; color: var(--nj-deep, #3b2f1e); }
+.nj-nav-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 20%; }
+.nj-nav-meta { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.nj-nav-warn { padding: 8px 10px; border-radius: 4px; border: 1px solid #d49b1a; border-left: 4px solid #c68600; background: #fff7df; color: #4a3200; font-size: 12px; line-height: 1.5; display: flex; flex-direction: column; gap: 6px; }
+.nj-nav-warn-chk { display: flex; align-items: flex-start; gap: 6px; font-weight: 700; cursor: pointer; }
+.nj-nav-warn-chk input { margin-top: 2px; cursor: pointer; }
+.nj-nav-field { display: flex; flex-direction: column; gap: 5px; }
+.nj-nav-field-lbl { font-size: 12px; font-weight: 700; color: var(--nj-deep, #3b2f1e); }
+.nj-nav-url-row { display: flex; gap: 6px; align-items: center; }
+.nj-nav-url-row input { flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid var(--nj-line, #b8aa90); border-radius: 3px; background: var(--nj-bg, #fff); color: var(--nj-ink, #1f1b16); font-size: 12.5px; }
+.nj-nav-msg { font-size: 12px; padding: 6px 9px; border-radius: 3px; border-left: 3px solid var(--nj-main, #6d5532); background: var(--nj-chip, #ece5d5); color: var(--nj-ink, #1f1b16); line-height: 1.45; }
+.nj-nav-msg.is-ok { border-left-color: var(--nj-ok, #2e7d32); }
+.nj-nav-msg.is-warn { border-left-color: #c68600; background: #fff7df; color: #4a3200; }
+.nj-nav-msg.is-err { border-left-color: #c62828; background: #fdecec; color: #6e1111; }
+.nj-nav-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; padding-top: 8px; border-top: 1px solid var(--nj-line-soft, rgba(120, 105, 85, 0.28)); }
+.nj-nav-acts .nj-btn { min-height: 34px; padding: 5px 10px; }
 .nj-mv-row-hd { display: flex; align-items: stretch; gap: 4px; }
 .nj-mv-row-hd .nj-mv-btn { flex: 1 1 auto; min-width: 0; }
 .nj-mv-fix-btn { flex-shrink: 0; align-self: center; margin-right: 5px; }
@@ -4304,62 +4327,179 @@ if(typeof module!==U&&module.exports)module.exports=api;
   }
 
   const HERO_AVATAR_KEY = 'st_chord_opening_avatar_v1';
+  const NPC_AVATAR_KEY = 'st_chord_npc_avatars_v1';
+  const AVATAR_MAX_FILE_BYTES = 10 * 1024 * 1024;
+  const NPC_AVATAR_MAX_BYTES = 32 * 1024;
+  const NPC_AVATAR_TOTAL_MAX_BYTES = 1572864;
+  const NPC_AVATAR_MAX_COUNT = 60;
+  const HERO_AVATAR_MAX_BYTES = 32 * 1024;
+  const NPC_AVATAR_PROBE_TIMEOUT_MS = 7000;
+
+  function isForbiddenProtoKey(k) {
+    return k === '__proto__' || k === 'constructor' || k === 'prototype';
+  }
+
+  function normalizeNpcName(name) {
+    let s = String(name == null ? '' : name).trim();
+    try { if (s && typeof s.normalize === 'function') s = s.normalize('NFC'); } catch (_) {}
+    return s;
+  }
+
+  function isSafeDataImageUrl(u) {
+    const s = String(u == null ? '' : u).trim();
+    if (!s) return false;
+    return /^data:image\/(?!svg(?:\+xml)?\b)(?:png|jpe?g|webp|gif|avif);base64,/i.test(s);
+  }
+
+  function isSafeAvatarSrc(u) {
+    const s = String(u == null ? '' : u).trim();
+    if (!s) return false;
+    if (/^https?:\/\//i.test(s)) return !/\.svg(?:[?#]|$)/i.test(s);
+    return isSafeDataImageUrl(s);
+  }
+
+  function utf8ByteLength(str) {
+    const s = String(str || '');
+    try {
+      if (typeof TextEncoder === 'function') return new TextEncoder().encode(s).length;
+    } catch (_) {}
+    return unescape(encodeURIComponent(s)).length;
+  }
+
   function readHeroAvatar() {
     try {
       const v = P.localStorage && P.localStorage.getItem(HERO_AVATAR_KEY);
-      if (typeof v === 'string' && v.indexOf('data:image/') === 0) return v;
+      if (isSafeDataImageUrl(v)) return v;
     } catch (e) {}
     try {
       if (window !== P && window.localStorage) {
         const v2 = window.localStorage.getItem(HERO_AVATAR_KEY);
-        if (typeof v2 === 'string' && v2.indexOf('data:image/') === 0) return v2;
+        if (isSafeDataImageUrl(v2)) return v2;
       }
     } catch (e) {}
     return '';
   }
 
-  function compressHeroAvatar(file, cb) {
-    if (!file || typeof cb !== 'function') return;
+  function compressAvatarFileUnified(file, opts, cb) {
+    if (typeof cb !== 'function') return;
+    const o = opts || {};
+    const maxSide = Number(o.maxSide) > 0 ? Number(o.maxSide) : 256;
+    const maxBytes = Number(o.maxBytes) > 0 ? Number(o.maxBytes) : NPC_AVATAR_MAX_BYTES;
+    if (!file) { cb({ ok: false, code: 'AVATAR_NO_FILE', error: '未选择图片文件。' }); return; }
+    const fName = String(file.name || '').toLowerCase();
+    const fType = String(file.type || '').toLowerCase();
+    if (fType.indexOf('svg') >= 0 || /\.svg$/i.test(fName)) {
+      cb({ ok: false, code: 'AVATAR_SVG_FORBIDDEN', error: '出于安全策略，禁止上传 SVG 格式图片，请使用 JPG/PNG/WebP。' });
+      return;
+    }
+    if (typeof file.size === 'number' && file.size > AVATAR_MAX_FILE_BYTES) {
+      cb({ ok: false, code: 'AVATAR_FILE_TOO_LARGE', error: '原图超过 10MB 上限，请裁剪或更换较小图片。' });
+      return;
+    }
+    const hostAssets = P && P.ChordHost && P.ChordHost.assets;
+    if (hostAssets && typeof hostAssets.compressAvatarFile === 'function') {
+      try {
+        let settled = false;
+        const done = (res) => {
+          if (settled) return;
+          settled = true;
+          if (typeof res === 'string') {
+            if (isSafeDataImageUrl(res) && utf8ByteLength(res) <= maxBytes) cb({ ok: true, dataUrl: res, bytes: utf8ByteLength(res) });
+            else cb({ ok: false, code: 'AVATAR_COMPRESS_INVALID', error: '图片压缩后格式非法或仍超出体积上限。' });
+            return;
+          }
+          if (res && res.ok && isSafeDataImageUrl(res.dataUrl) && utf8ByteLength(res.dataUrl) <= maxBytes) {
+            cb({ ok: true, dataUrl: res.dataUrl, bytes: utf8ByteLength(res.dataUrl) });
+          } else {
+            cb({ ok: false, code: (res && res.code) || 'AVATAR_COMPRESS_FAIL', error: (res && (res.error || res.message || res.code)) || '图片压缩失败，请更换 JPG/PNG/WebP 图片重试。' });
+          }
+        };
+        const ret = hostAssets.compressAvatarFile(file, { maxSide, maxDim: maxSide, maxBytes }, done);
+        if (ret && typeof ret.then === 'function') {
+          ret.then(done, err => done({ ok: false, code: 'AVATAR_COMPRESS_ERR', error: (err && err.message) || '图片压缩异常，请重试。' }));
+        } else if (ret !== undefined) {
+          done(ret);
+        }
+        return;
+      } catch (_) {}
+    }
     const ReaderCtor = (P && typeof P.FileReader === 'function') ? P.FileReader : (typeof FileReader === 'function' ? FileReader : null);
-    if (!ReaderCtor) { cb(''); return; }
+    const ImgCtor = (P && typeof P.Image === 'function') ? P.Image : (typeof Image === 'function' ? Image : null);
+    if (!ReaderCtor || !ImgCtor) {
+      cb({ ok: false, code: 'AVATAR_ENV_UNSUPPORTED', error: '当前浏览器环境不支持本地图片处理。' });
+      return;
+    }
     const rd = new ReaderCtor();
     rd.onload = function (ev) {
       const rawUrl = ev && ev.target && ev.target.result ? String(ev.target.result) : '';
-      if (!rawUrl) { cb(''); return; }
-      const ImgCtor = (P && typeof P.Image === 'function') ? P.Image : (typeof Image === 'function' ? Image : null);
-      if (!ImgCtor) { cb(''); return; }
+      if (!isSafeDataImageUrl(rawUrl)) {
+        cb({ ok: false, code: 'AVATAR_TYPE_REJECTED', error: '仅支持 JPG/PNG/WebP/GIF 光栅图片（禁止 SVG）。' });
+        return;
+      }
       const img = new ImgCtor();
       img.onload = function () {
+        const canvas = doc.createElement('canvas');
         try {
-          const iw = img.naturalWidth || img.width || 320;
-          const ih = img.naturalHeight || img.height || 320;
+          const iw = img.naturalWidth || img.width || maxSide;
+          const ih = img.naturalHeight || img.height || maxSide;
           const side = Math.max(1, Math.min(iw, ih));
           const sx = Math.floor((iw - side) / 2);
           const sy = Math.floor((ih - side) / 2);
-          const dim = Math.max(1, Math.min(320, side));
-          const canvas = doc.createElement('canvas');
-          canvas.width = dim;
-          canvas.height = dim;
+          let dim = Math.max(1, Math.min(maxSide, side));
           const ctx = canvas.getContext('2d');
-          if (!ctx) { cb(''); return; }
-          ctx.fillStyle = '#FFFFFF';
-          ctx.fillRect(0, 0, dim, dim);
-          ctx.drawImage(img, sx, sy, side, side, 0, 0, dim, dim);
-          const out = canvas.toDataURL('image/jpeg', 0.82);
-          cb((typeof out === 'string' && out.indexOf('data:image/') === 0) ? out : '');
+          if (!ctx) { cb({ ok: false, code: 'AVATAR_CANVAS_FAIL', error: '无法初始化画布，请重试。' }); return; }
+          const mimes = ['image/webp', 'image/jpeg'];
+          const quals = [0.82, 0.68, 0.52, 0.40];
+          let best = '';
+          let bestBytes = Infinity;
+          for (let scaleTry = 0; scaleTry < 2 && !best; scaleTry++) {
+            canvas.width = dim;
+            canvas.height = dim;
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, dim, dim);
+            ctx.drawImage(img, sx, sy, side, side, 0, 0, dim, dim);
+            for (let m = 0; m < mimes.length; m++) {
+              for (let q = 0; q < quals.length; q++) {
+                let out = '';
+                try { out = canvas.toDataURL(mimes[m], quals[q]); } catch (_) { out = ''; }
+                if (!isSafeDataImageUrl(out)) continue;
+                const b = utf8ByteLength(out);
+                if (b <= maxBytes && b < bestBytes) {
+                  best = out;
+                  bestBytes = b;
+                  break;
+                }
+              }
+              if (best) break;
+            }
+            if (!best) dim = Math.max(64, Math.floor(dim * 0.75));
+          }
+          if (best) cb({ ok: true, dataUrl: best, bytes: bestBytes });
+          else cb({ ok: false, code: 'AVATAR_EXCEEDS_LIMIT', error: '压缩后仍超出 ' + Math.round(maxBytes / 1024) + 'KiB 上限，请更换更简洁的图片。' });
         } catch (err) {
-          cb('');
+          cb({ ok: false, code: 'AVATAR_DRAW_ERR', error: '图片解码或压缩失败，请更换常见 JPG/PNG/WebP 图片。' });
+        } finally {
+          try { canvas.width = 0; canvas.height = 0; } catch (_) {}
         }
       };
-      img.onerror = function () { cb(''); };
+      img.onerror = function () { cb({ ok: false, code: 'AVATAR_DECODE_FAIL', error: '无法解析该图片文件，请更换常见 JPG/PNG/WebP 图片重试。' }); };
       img.src = rawUrl;
     };
-    rd.onerror = function () { cb(''); };
+    rd.onerror = function () { cb({ ok: false, code: 'AVATAR_READ_FAIL', error: '读取本地文件失败，请重试。' }); };
     rd.readAsDataURL(file);
   }
 
+  function compressHeroAvatar(file, cb) {
+    if (!file || typeof cb !== 'function') return;
+    compressAvatarFileUnified(file, { maxSide: 320, maxBytes: HERO_AVATAR_MAX_BYTES }, res => {
+      cb(res && res.ok ? res.dataUrl : '', res && !res.ok ? (res.error || res.message || res.code || '') : '');
+    });
+  }
+
   function saveHeroAvatar(dataUrl) {
-    const val = (typeof dataUrl === 'string' && dataUrl.indexOf('data:image/') === 0) ? dataUrl : '';
+    const raw = typeof dataUrl === 'string' ? dataUrl.trim() : '';
+    const val = (raw && isSafeDataImageUrl(raw) && utf8ByteLength(raw) <= HERO_AVATAR_MAX_BYTES) ? raw : '';
+    if (raw && !val) return false;
     let ok = false;
     try {
       if (P.localStorage) {
@@ -4385,6 +4525,638 @@ if(typeof module!==U&&module.exports)module.exports=api;
     if (window !== P) emitTo(window);
     if (state.open) render();
     return ok;
+  }
+
+  function isOfficialBuiltinNpc(name) {
+    const nm = normalizeNpcName(name);
+    if (!nm || isForbiddenProtoKey(nm)) return false;
+    try {
+      const aApi = P && P.ChordHost && P.ChordHost.assets;
+      if (aApi && typeof aApi.isBuiltinChar === 'function') return Boolean(aApi.isBuiltinChar(nm));
+      if (aApi && typeof aApi.isBuiltinNpc === 'function') return Boolean(aApi.isBuiltinNpc(nm));
+    } catch (_) {}
+    try {
+      if (P && P.ChordDiff) {
+        if (typeof P.ChordDiff.isBuiltinChar === 'function') return Boolean(P.ChordDiff.isBuiltinChar(nm));
+        if (typeof P.ChordDiff.isBuiltinNpc === 'function') return Boolean(P.ChordDiff.isBuiltinNpc(nm));
+        if (P.ChordDiff.MAN && typeof P.ChordDiff.MAN === 'object' && Object.prototype.hasOwnProperty.call(P.ChordDiff.MAN, nm)) return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function readNpcAvatarStoreRaw() {
+    let raw = '';
+    try { raw = (P && P.localStorage ? P.localStorage.getItem(NPC_AVATAR_KEY) : '') || ''; } catch (_) {}
+    if (!raw) {
+      try { if (window !== P && window.localStorage) raw = window.localStorage.getItem(NPC_AVATAR_KEY) || ''; } catch (_) {}
+    }
+    const cleanItems = (src) => {
+      const safe = Object.create(null);
+      if (!src || typeof src !== 'object' || Array.isArray(src)) return safe;
+      Object.keys(src).forEach(k => {
+        if (!k || isForbiddenProtoKey(k)) return;
+        safe[k] = src[k];
+      });
+      return safe;
+    };
+    if (!raw) return { version: 1, items: Object.create(null) };
+    try {
+      const obj = JSON.parse(raw);
+      if (obj && typeof obj === 'object' && obj.items && typeof obj.items === 'object') return { version: 1, items: cleanItems(obj.items) };
+      if (obj && typeof obj === 'object') return { version: 1, items: cleanItems(obj) };
+    } catch (_) {}
+    return { version: 1, items: Object.create(null) };
+  }
+
+  function readNpcAvatarValue(name) {
+    const nm = normalizeNpcName(name);
+    if (!nm || isForbiddenProtoKey(nm)) return '';
+    try {
+      const aApi = P && P.ChordHost && P.ChordHost.assets;
+      if (aApi && typeof aApi.getNpcAvatar === 'function') {
+        const r = aApi.getNpcAvatar(nm);
+        const u = (r && typeof r === 'object') ? (r.url || r.dataUrl || r.src || '') : r;
+        if (isSafeAvatarSrc(u)) return String(u).trim();
+      }
+    } catch (_) {}
+    try {
+      if (P && P.ChordDiff && typeof P.ChordDiff.getNpcAvatar === 'function') {
+        const r2 = P.ChordDiff.getNpcAvatar(nm);
+        const u2 = (r2 && typeof r2 === 'object') ? (r2.url || r2.dataUrl || r2.src || '') : r2;
+        if (isSafeAvatarSrc(u2)) return String(u2).trim();
+      }
+    } catch (_) {}
+    const store = readNpcAvatarStoreRaw();
+    if (Object.prototype.hasOwnProperty.call(store.items, nm)) {
+      const ent = store.items[nm];
+      const u3 = (ent && typeof ent === 'object') ? (ent.url || ent.dataUrl || ent.src || '') : ent;
+      if (isSafeAvatarSrc(u3)) return String(u3).trim();
+    }
+    return '';
+  }
+
+  function listAllNpcAvatarsSafe() {
+    const out = {};
+    const acceptEntry = (rawKey, ent) => {
+      const isObj = ent && typeof ent === 'object';
+      const nm = normalizeNpcName(isObj ? (ent.name || ent.rawName || ent.key || rawKey) : rawKey);
+      if (!nm || isForbiddenProtoKey(nm)) return;
+      const u = isObj ? (ent.url || ent.dataUrl || ent.src || '') : ent;
+      if (isSafeAvatarSrc(u) && utf8ByteLength(u) <= NPC_AVATAR_MAX_BYTES) out[nm] = String(u).trim();
+    };
+    try {
+      const aApi = P && P.ChordHost && P.ChordHost.assets;
+      if (aApi && typeof aApi.listNpcAvatars === 'function') {
+        const res = aApi.listNpcAvatars();
+        const src = (res && typeof res === 'object' && !Array.isArray(res) && res.items && typeof res.items === 'object') ? res.items : res;
+        if (Array.isArray(src)) {
+          src.forEach(ent => { if (ent && typeof ent === 'object') acceptEntry('', ent); });
+          return out;
+        }
+        if (src && typeof src === 'object') {
+          Object.keys(src).forEach(k => { if (!isForbiddenProtoKey(k)) acceptEntry(k, src[k]); });
+          return out;
+        }
+      }
+    } catch (_) {}
+    const store = readNpcAvatarStoreRaw();
+    Object.keys(store.items || {}).forEach(k => {
+      if (!isForbiddenProtoKey(k)) acceptEntry(k, store.items[k]);
+    });
+    return out;
+  }
+
+  function emitNpcAvatarUpdated(name, action) {
+    const emitTo = (win) => {
+      if (!win || typeof win.dispatchEvent !== 'function') return;
+      const Ctor = win.CustomEvent || CustomEvent;
+      try { win.dispatchEvent(new Ctor('nj:npc-avatar-updated', { detail: { name: name || '', action: action || 'set' } })); } catch (_) {}
+    };
+    emitTo(P);
+    if (window !== P) emitTo(window);
+  }
+
+  function saveNpcAvatarValue(name, val, opts) {
+    const nm = normalizeNpcName(name);
+    const cleanVal = String(val == null ? '' : val).trim();
+    const o = opts || {};
+    if (!nm || isForbiddenProtoKey(nm)) return { ok: false, code: 'AVATAR_EMPTY_NAME', error: '角色名无效，无法保存。' };
+    if (!isSafeAvatarSrc(cleanVal)) return { ok: false, code: 'AVATAR_INVALID_SRC', error: '头像地址不合法或包含被禁止的 SVG/脚本协议。' };
+    if (utf8ByteLength(cleanVal) > NPC_AVATAR_MAX_BYTES) {
+      return { ok: false, code: 'AVATAR_EXCEEDS_32K', error: '单条头像超出 32KiB 上限，无法保存。' };
+    }
+    const callOpts = { allowBuiltinOverride: Boolean(o.allowBuiltinOverride) };
+    try {
+      const aApi = P && P.ChordHost && P.ChordHost.assets;
+      if (aApi && typeof aApi.setNpcAvatar === 'function') {
+        const res = aApi.setNpcAvatar(nm, cleanVal, callOpts);
+        if (res && typeof res === 'object') return res;
+        return { ok: Boolean(res), evicted: [] };
+      }
+    } catch (err) {
+      return { ok: false, code: 'AVATAR_HOST_ERR', error: (err && err.message) || '宿主资产模块写入失败。' };
+    }
+    try {
+      if (P && P.ChordDiff && typeof P.ChordDiff.setNpcAvatar === 'function') {
+        const res2 = P.ChordDiff.setNpcAvatar(nm, cleanVal, callOpts);
+        if (res2 && typeof res2 === 'object') return res2;
+        return { ok: Boolean(res2), evicted: [] };
+      }
+    } catch (err) {
+      return { ok: false, code: 'AVATAR_DIFF_ERR', error: (err && err.message) || '立绘模块写入失败。' };
+    }
+    if (isOfficialBuiltinNpc(nm) && !callOpts.allowBuiltinOverride) {
+      return { ok: false, code: 'AVATAR_BUILTIN_CONFIRM_REQUIRED', error: '该角色为官方原卡角色，需确认覆写后再保存。' };
+    }
+    const store = readNpcAvatarStoreRaw();
+    const items = store.items || {};
+    items[nm] = { url: cleanVal, updatedAt: Date.now() };
+    const evicted = [];
+    const pruneLru = () => {
+      const keys = Object.keys(items);
+      keys.sort((a, b) => {
+        const ta = Number(items[a] && items[a].updatedAt) || 0;
+        const tb = Number(items[b] && items[b].updatedAt) || 0;
+        return ta - tb;
+      });
+      while (keys.length > NPC_AVATAR_MAX_COUNT || utf8ByteLength(JSON.stringify({ version: 1, items })) > NPC_AVATAR_TOTAL_MAX_BYTES) {
+        const oldest = keys.shift();
+        if (!oldest || oldest === nm) break;
+        delete items[oldest];
+        evicted.push(oldest);
+      }
+    };
+    pruneLru();
+    const serialized = JSON.stringify({ version: 1, items });
+    let saved = false;
+    let quotaErr = '';
+    try {
+      if (P.localStorage) { P.localStorage.setItem(NPC_AVATAR_KEY, serialized); saved = true; }
+    } catch (err) { quotaErr = (err && err.name === 'QuotaExceededError') ? '浏览器 localStorage 配额已满，请清理部分旧头像或缓存后重试。' : ((err && err.message) || '写入 localStorage 失败。'); }
+    if (!saved) {
+      try {
+        if (window !== P && window.localStorage) { window.localStorage.setItem(NPC_AVATAR_KEY, serialized); saved = true; }
+      } catch (err2) { if (!quotaErr) quotaErr = (err2 && err2.message) || '写入本地存储失败。'; }
+    }
+    if (!saved) return { ok: false, code: 'AVATAR_STORAGE_QUOTA', error: quotaErr || '无法写入本地存储。' };
+    emitNpcAvatarUpdated(nm, 'set');
+    return { ok: true, evicted };
+  }
+
+  function clearNpcAvatarValue(name) {
+    const nm = normalizeNpcName(name);
+    if (!nm || isForbiddenProtoKey(nm)) return { ok: false, code: 'AVATAR_EMPTY_NAME', error: '角色名无效。' };
+    try {
+      const aApi = P && P.ChordHost && P.ChordHost.assets;
+      if (aApi && typeof aApi.clearNpcAvatar === 'function') {
+        const res = aApi.clearNpcAvatar(nm);
+        return (res && typeof res === 'object') ? res : { ok: Boolean(res) };
+      }
+    } catch (err) {
+      return { ok: false, code: 'AVATAR_CLEAR_ERR', error: (err && err.message) || '清除失败。' };
+    }
+    try {
+      if (P && P.ChordDiff && typeof P.ChordDiff.clearNpcAvatar === 'function') {
+        const res2 = P.ChordDiff.clearNpcAvatar(nm);
+        return (res2 && typeof res2 === 'object') ? res2 : { ok: Boolean(res2) };
+      }
+    } catch (err) {
+      return { ok: false, code: 'AVATAR_CLEAR_ERR', error: (err && err.message) || '清除失败。' };
+    }
+    const store = readNpcAvatarStoreRaw();
+    const items = store.items || {};
+    delete items[nm];
+    try {
+      if (P.localStorage) P.localStorage.setItem(NPC_AVATAR_KEY, JSON.stringify({ version: 1, items }));
+    } catch (err) {
+      return { ok: false, code: 'AVATAR_CLEAR_STORAGE_ERR', error: (err && err.message) || '写入本地存储失败。' };
+    }
+    try { if (window !== P && window.localStorage) window.localStorage.setItem(NPC_AVATAR_KEY, JSON.stringify({ version: 1, items })); } catch (_) {}
+    emitNpcAvatarUpdated(nm, 'clear');
+    return { ok: true };
+  }
+
+  const npcAvState = {
+    open: false,
+    name: '',
+    triggerEl: null,
+    urlInput: '',
+    previewSrc: '',
+    pendingVal: '',
+    pendingKind: '',
+    existingCustom: '',
+    isOfficial: false,
+    overrideConfirmed: false,
+    busy: false,
+    busyText: '',
+    statusMsg: '',
+    statusKind: '',
+    reqId: 0
+  };
+
+  function getDefaultNpcPreviewUrl(name) {
+    const nm = normalizeNpcName(name);
+    if (!nm) return '';
+    try {
+      if (P && P.ChordDiff && typeof P.ChordDiff.url === 'function') {
+        const r = P.ChordDiff.url(nm, '微笑') || {};
+        const cand = r.fallback || r.primary || '';
+        if (isSafeAvatarSrc(cand)) return cand;
+      }
+    } catch (_) {}
+    return '';
+  }
+
+  function ensureNpcAvatarModalEl() {
+    ensureStyleMounted();
+    let el = doc.getElementById(NPC_AVATAR_MODAL_ID);
+    if (!el) {
+      el = doc.createElement('div');
+      el.id = NPC_AVATAR_MODAL_ID;
+      el.className = 'nj-nav-backdrop nj-hidden';
+      el.setAttribute('role', 'dialog');
+      el.setAttribute('aria-modal', 'true');
+      el.setAttribute('aria-labelledby', 'nj-nav-title');
+      el.addEventListener('error', (ev) => {
+        const img = ev && ev.target;
+        if (img && img.tagName === 'IMG') img.style.display = 'none';
+      }, true);
+      el.addEventListener('click', (ev) => {
+        if (ev.target === el) { closeNpcAvatarModal(); return; }
+        const btn = ev.target && ev.target.closest ? ev.target.closest('[data-nj-nav]') : null;
+        if (!btn || btn.disabled) return;
+        const act = btn.getAttribute('data-nj-nav');
+        if (act === 'close') { closeNpcAvatarModal(); return; }
+        if (act === 'probe-url') { runNpcAvatarUrlProbe(); return; }
+        if (act === 'pick-file') {
+          const fi = el.querySelector('[data-nj-nav-file="1"]');
+          if (fi && !npcAvState.busy) fi.click();
+          return;
+        }
+        if (act === 'save') { commitNpcAvatarModalSave(); return; }
+        if (act === 'clear') { commitNpcAvatarModalClear(); return; }
+      });
+      el.addEventListener('input', (ev) => {
+        const t = ev && ev.target;
+        if (t && t.getAttribute && t.getAttribute('data-nj-nav-url') === '1') {
+          npcAvState.urlInput = String(t.value || '');
+        }
+      });
+      el.addEventListener('change', (ev) => {
+        const t = ev && ev.target;
+        if (!t || !t.getAttribute) return;
+        if (t.getAttribute('data-nj-nav') === 'confirm-override') {
+          npcAvState.overrideConfirmed = Boolean(t.checked);
+          renderNpcAvatarModal();
+          return;
+        }
+        if (t.getAttribute('data-nj-nav-file') === '1') {
+          const f = t.files && t.files[0];
+          try { t.value = ''; } catch (_) {}
+          if (f) runNpcAvatarFilePick(f);
+        }
+      });
+    }
+    const mountRoot = doc.body || doc.documentElement;
+    if (el.parentNode !== mountRoot) mountRoot.appendChild(el);
+    return el;
+  }
+
+  function renderNpcAvatarModal() {
+    if (_campCleaned) return;
+    const el = ensureNpcAvatarModalEl();
+    if (!npcAvState.open) {
+      el.classList.add('nj-hidden');
+      return;
+    }
+    el.classList.remove('nj-hidden');
+    syncOverlayViewport(el);
+    const needWarn = Boolean(npcAvState.isOfficial || npcAvState.existingCustom);
+    const canSave = !npcAvState.busy && Boolean(npcAvState.pendingVal) && (!needWarn || npcAvState.overrideConfirmed);
+    const canClear = !npcAvState.busy && Boolean(npcAvState.existingCustom);
+    const disAttr = npcAvState.busy ? ' disabled' : '';
+    const previewUrl = isSafeAvatarSrc(npcAvState.previewSrc) ? npcAvState.previewSrc : '';
+    const badgeTxt = npcAvState.pendingVal
+      ? '待保存预览'
+      : (npcAvState.existingCustom ? '自定义头像已生效' : (npcAvState.isOfficial ? '官方默认立绘' : '未设自定义头像'));
+    const warnLines = [];
+    if (npcAvState.isOfficial) warnLines.push('⚠️ 「' + esc(npcAvState.name) + '」为官方原卡内置角色，保存后将全局覆写状态栏、气泡与小手机中的立绘显示（随时可一键还原默认）。');
+    if (npcAvState.existingCustom) warnLines.push('⚠️ 「' + esc(npcAvState.name) + '」已有自定义头像，保存将覆盖当前自定义条目。');
+    const msgText = npcAvState.busy ? (npcAvState.busyText || '处理中，请稍候…') : npcAvState.statusMsg;
+    const msgCls = npcAvState.busy ? 'nj-nav-msg' : ('nj-nav-msg' + (npcAvState.statusKind ? (' is-' + npcAvState.statusKind) : ''));
+    el.innerHTML =
+      '<div class="nj-nav-dialog" data-nj-nav-dialog="1">' +
+        '<div class="nj-nav-hd"><span id="nj-nav-title">📷 自定义头像 · ' + esc(npcAvState.name) + '</span><button type="button" class="nj-btn xs" data-nj-nav="close" aria-label="关闭弹窗">×</button></div>' +
+        '<div class="nj-nav-preview-row">' +
+          '<div class="nj-nav-thumb">' +
+            '<span class="nj-nav-thumb-ch">' + esc(npcAvState.name.charAt(0) || '?') + '</span>' +
+            (previewUrl ? ('<img src="' + esc(previewUrl) + '" alt="' + esc(npcAvState.name) + '">') : '') +
+          '</div>' +
+          '<div class="nj-nav-meta">' +
+            '<div><b>' + esc(npcAvState.name) + '</b> <span class="nj-badge">' + esc(badgeTxt) + '</span></div>' +
+            '<div class="nj-muted" style="font-size:11.5px">支持 https 外链（7 秒预检）或本地选图（自动压缩 ≤256px / ≤32KiB，禁 SVG）。</div>' +
+          '</div>' +
+        '</div>' +
+        (needWarn ? (
+          '<div class="nj-nav-warn" role="alert">' +
+            warnLines.map(ln => '<div>' + ln + '</div>').join('') +
+            '<label class="nj-nav-warn-chk"><input type="checkbox" data-nj-nav="confirm-override"' + (npcAvState.overrideConfirmed ? ' checked' : '') + disAttr + '><span>我已了解并确认覆写此角色头像</span></label>' +
+          '</div>'
+        ) : '') +
+        '<div class="nj-nav-field">' +
+          '<label class="nj-nav-field-lbl" for="njNavUrlInput">方式一：粘贴外链图片 URL</label>' +
+          '<div class="nj-nav-url-row">' +
+            '<input id="njNavUrlInput" type="url" data-nj-nav-url="1" value="' + esc(npcAvState.urlInput) + '" placeholder="https://example.com/avatar.webp"' + disAttr + '>' +
+            '<button type="button" class="nj-btn xs" data-nj-nav="probe-url"' + disAttr + '>🔍 预检预览</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="nj-nav-field">' +
+          '<span class="nj-nav-field-lbl">方式二：上传本地图片</span>' +
+          '<div>' +
+            '<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-nj-nav-file="1" style="display:none"' + disAttr + '>' +
+            '<button type="button" class="nj-btn xs" data-nj-nav="pick-file"' + disAttr + '>📁 选择本地图片（≤10MB，自动压缩）</button>' +
+          '</div>' +
+        '</div>' +
+        (msgText ? ('<div class="' + msgCls + '" role="status">' + esc(msgText) + '</div>') : '') +
+        '<div class="nj-nav-acts">' +
+          '<button type="button" class="nj-btn xs" data-nj-nav="clear"' + (canClear ? '' : ' disabled') + '>↩ 清除还原默认</button>' +
+          '<button type="button" class="nj-btn xs" data-nj-nav="close">关闭</button>' +
+          '<button type="button" class="nj-btn xs primary" data-nj-nav="save"' + (canSave ? '' : ' disabled') + '>💾 保存生效</button>' +
+        '</div>' +
+      '</div>';
+  }
+
+  function runNpcAvatarUrlProbe() {
+    const raw = String(npcAvState.urlInput || '').trim();
+    if (!raw) {
+      npcAvState.statusKind = 'err';
+      npcAvState.statusMsg = '请先输入 https:// 图片外链地址。';
+      renderNpcAvatarModal();
+      return;
+    }
+    if (!/^https?:\/\//i.test(raw) || /\.svg(?:[?#]|$)/i.test(raw)) {
+      npcAvState.statusKind = 'err';
+      npcAvState.statusMsg = '仅支持 http(s):// 光栅图片链接（禁止 SVG 与脚本协议）。';
+      renderNpcAvatarModal();
+      return;
+    }
+    const ImgCtor = (P && typeof P.Image === 'function') ? P.Image : (typeof Image === 'function' ? Image : null);
+    if (!ImgCtor) {
+      npcAvState.statusKind = 'err';
+      npcAvState.statusMsg = '当前环境不支持图片预检。';
+      renderNpcAvatarModal();
+      return;
+    }
+    const myReq = ++npcAvState.reqId;
+    npcAvState.busy = true;
+    npcAvState.busyText = '正在预检外链图片（最多 7 秒）…';
+    npcAvState.pendingVal = '';
+    npcAvState.pendingKind = '';
+    renderNpcAvatarModal();
+    let done = false;
+    const img = new ImgCtor();
+    const tid = setTimeout(() => {
+      if (done) return;
+      done = true;
+      try { img.onload = null; img.onerror = null; img.src = ''; } catch (_) {}
+      if (myReq !== npcAvState.reqId || !npcAvState.open) return;
+      npcAvState.busy = false;
+      npcAvState.busyText = '';
+      npcAvState.statusKind = 'err';
+      npcAvState.statusMsg = '外链加载超时（7 秒），请检查链接可访问性或改用本地上传。';
+      renderNpcAvatarModal();
+    }, NPC_AVATAR_PROBE_TIMEOUT_MS);
+    img.onload = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(tid);
+      if (myReq !== npcAvState.reqId || !npcAvState.open) return;
+      npcAvState.busy = false;
+      npcAvState.busyText = '';
+      npcAvState.pendingVal = raw;
+      npcAvState.pendingKind = 'url';
+      npcAvState.previewSrc = raw;
+      npcAvState.statusKind = 'ok';
+      npcAvState.statusMsg = '外链预检通过，点击「保存生效」即可应用。';
+      renderNpcAvatarModal();
+    };
+    img.onerror = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(tid);
+      if (myReq !== npcAvState.reqId || !npcAvState.open) return;
+      npcAvState.busy = false;
+      npcAvState.busyText = '';
+      npcAvState.statusKind = 'err';
+      npcAvState.statusMsg = '外链无法加载（可能 404/防盗链/格式不支持），请更换链接或改用本地上传。';
+      renderNpcAvatarModal();
+    };
+    img.referrerPolicy = 'no-referrer';
+    img.src = raw;
+  }
+
+  function runNpcAvatarFilePick(file) {
+    const myReq = ++npcAvState.reqId;
+    npcAvState.busy = true;
+    npcAvState.busyText = '正在压缩本地图片（≤256px / ≤32KiB）…';
+    npcAvState.pendingVal = '';
+    npcAvState.pendingKind = '';
+    renderNpcAvatarModal();
+    compressAvatarFileUnified(file, { maxSide: 256, maxBytes: NPC_AVATAR_MAX_BYTES }, res => {
+      if (myReq !== npcAvState.reqId || !npcAvState.open) return;
+      npcAvState.busy = false;
+      npcAvState.busyText = '';
+      if (res && res.ok && res.dataUrl) {
+        npcAvState.pendingVal = res.dataUrl;
+        npcAvState.pendingKind = 'file';
+        npcAvState.previewSrc = res.dataUrl;
+        const kb = Math.round(((res.bytes || utf8ByteLength(res.dataUrl)) / 1024) * 10) / 10;
+        npcAvState.statusKind = 'ok';
+        npcAvState.statusMsg = '压缩完成（' + kb + ' KiB），点击「保存生效」即可应用。';
+      } else {
+        npcAvState.statusKind = 'err';
+        npcAvState.statusMsg = (res && res.error) || '图片处理失败，请更换常见 JPG/PNG/WebP 图片重试。';
+      }
+      renderNpcAvatarModal();
+    });
+  }
+
+  function commitNpcAvatarModalSave() {
+    if (npcAvState.busy || !npcAvState.pendingVal) return;
+    const needWarn = Boolean(npcAvState.isOfficial || npcAvState.existingCustom);
+    if (needWarn && !npcAvState.overrideConfirmed) {
+      npcAvState.statusKind = 'warn';
+      npcAvState.statusMsg = '请先勾选上方黄框中的确认覆写选项。';
+      renderNpcAvatarModal();
+      return;
+    }
+    const res = saveNpcAvatarValue(npcAvState.name, npcAvState.pendingVal, { allowBuiltinOverride: true });
+    if (!res || !res.ok) {
+      npcAvState.statusKind = 'err';
+      npcAvState.statusMsg = (res && (res.error || res.message || res.code)) || '保存失败，请检查浏览器存储配额。';
+      renderNpcAvatarModal();
+      return;
+    }
+    npcAvState.existingCustom = npcAvState.pendingVal;
+    npcAvState.previewSrc = npcAvState.pendingVal;
+    npcAvState.pendingVal = '';
+    npcAvState.pendingKind = '';
+    const evList = Array.isArray(res.evicted) ? res.evicted : [];
+    if (evList.length) {
+      npcAvState.statusKind = 'warn';
+      npcAvState.statusMsg = '已保存生效（缓存达到上限，LRU 自动淘汰：' + evList.join('、') + '）。';
+    } else {
+      npcAvState.statusKind = 'ok';
+      npcAvState.statusMsg = '自定义头像已保存并全局生效。';
+    }
+    renderNpcAvatarModal();
+    if (state.open) render();
+  }
+
+  function commitNpcAvatarModalClear() {
+    if (npcAvState.busy || !npcAvState.existingCustom) return;
+    const res = clearNpcAvatarValue(npcAvState.name);
+    if (!res || !res.ok) {
+      npcAvState.statusKind = 'err';
+      npcAvState.statusMsg = (res && (res.error || res.message || res.code)) || '清除失败，请重试。';
+      renderNpcAvatarModal();
+      return;
+    }
+    npcAvState.existingCustom = '';
+    npcAvState.pendingVal = '';
+    npcAvState.pendingKind = '';
+    npcAvState.urlInput = '';
+    npcAvState.overrideConfirmed = false;
+    npcAvState.previewSrc = getDefaultNpcPreviewUrl(npcAvState.name);
+    npcAvState.statusKind = 'ok';
+    npcAvState.statusMsg = '已清除自定义头像，已还原默认显示。';
+    renderNpcAvatarModal();
+    if (state.open) render();
+  }
+
+  function openNpcAvatarModal(name, triggerEl) {
+    if (_campCleaned) return;
+    const nm = normalizeNpcName(name);
+    if (!nm) return;
+    npcAvState.reqId += 1;
+    npcAvState.open = true;
+    npcAvState.name = nm;
+    npcAvState.triggerEl = triggerEl || doc.activeElement || null;
+    npcAvState.existingCustom = readNpcAvatarValue(nm);
+    npcAvState.isOfficial = isOfficialBuiltinNpc(nm);
+    npcAvState.urlInput = /^https?:\/\//i.test(npcAvState.existingCustom) ? npcAvState.existingCustom : '';
+    npcAvState.previewSrc = npcAvState.existingCustom || getDefaultNpcPreviewUrl(nm);
+    npcAvState.pendingVal = '';
+    npcAvState.pendingKind = '';
+    npcAvState.overrideConfirmed = false;
+    npcAvState.busy = false;
+    npcAvState.busyText = '';
+    npcAvState.statusMsg = '';
+    npcAvState.statusKind = '';
+    renderNpcAvatarModal();
+    try {
+      const inp = doc.getElementById('njNavUrlInput');
+      if (inp && typeof inp.focus === 'function') inp.focus();
+    } catch (_) {}
+  }
+
+  function closeNpcAvatarModal() {
+    if (!npcAvState.open) return;
+    npcAvState.reqId += 1;
+    npcAvState.open = false;
+    npcAvState.busy = false;
+    const retEl = npcAvState.triggerEl;
+    npcAvState.triggerEl = null;
+    const el = doc.getElementById(NPC_AVATAR_MODAL_ID);
+    if (el) el.classList.add('nj-hidden');
+    if (retEl && typeof retEl.focus === 'function') {
+      try { if (retEl.isConnected !== false) retEl.focus(); } catch (_) {}
+    }
+  }
+
+  function onNpcAvKeyDown(ev) {
+    if (!npcAvState.open) return;
+    if (ev.key === 'Escape') {
+      ev.preventDefault();
+      closeNpcAvatarModal();
+      return;
+    }
+    if (ev.key === 'Tab') {
+      const el = doc.getElementById(NPC_AVATAR_MODAL_ID);
+      if (!el) return;
+      const focusables = Array.from(el.querySelectorAll('button:not([disabled]), input:not([disabled]):not([type="file"]), [tabindex]:not([tabindex="-1"])'));
+      if (!focusables.length) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (ev.shiftKey && doc.activeElement === first) { ev.preventDefault(); last.focus(); }
+      else if (!ev.shiftKey && doc.activeElement === last) { ev.preventDefault(); first.focus(); }
+    }
+  }
+
+  function onOpenNpcAvatarEvent(ev) {
+    if (_campCleaned) return;
+    const d = ev && ev.detail && typeof ev.detail === 'object' ? ev.detail : {};
+    const nm = normalizeNpcName(d.name);
+    if (nm) {
+      try { d.handled = true; } catch (_) {}
+      try { if (ev && typeof ev.preventDefault === 'function') ev.preventDefault(); } catch (_) {}
+      openNpcAvatarModal(nm, d.triggerEl || null);
+    }
+  }
+
+  function collectSafeAvatarsForExport() {
+    const heroAv = readHeroAvatar();
+    const safeHero = (heroAv && isSafeDataImageUrl(heroAv) && utf8ByteLength(heroAv) <= HERO_AVATAR_MAX_BYTES) ? heroAv : '';
+    const npcMap = listAllNpcAvatarsSafe();
+    const limitedNpc = {};
+    let totalBytes = 0;
+    Object.keys(npcMap).slice(0, NPC_AVATAR_MAX_COUNT).forEach(k => {
+      const v = npcMap[k];
+      const b = utf8ByteLength(v);
+      if (isSafeAvatarSrc(v) && b <= NPC_AVATAR_MAX_BYTES && totalBytes + b <= NPC_AVATAR_TOTAL_MAX_BYTES) {
+        limitedNpc[k] = v;
+        totalBytes += b;
+      }
+    });
+    return { heroAvatar: safeHero, npcAvatars: limitedNpc };
+  }
+
+  function importAvatarsFromJsonText(rawText) {
+    let obj = null;
+    try { obj = JSON.parse(String(rawText || '')); } catch (_) {
+      notifyExportFeedback('导入失败：JSON 格式无法解析。', true);
+      return;
+    }
+    const avBox = (obj && obj.data && obj.data.avatars && typeof obj.data.avatars === 'object')
+      ? obj.data.avatars
+      : ((obj && obj.avatars && typeof obj.avatars === 'object') ? obj.avatars : obj);
+    if (!avBox || typeof avBox !== 'object') {
+      notifyExportFeedback('导入失败：未找到 avatars 数据段。', true);
+      return;
+    }
+    let okHero = 0, okNpc = 0, skipped = 0;
+    if (typeof avBox.heroAvatar === 'string' && avBox.heroAvatar.trim()) {
+      const hv = avBox.heroAvatar.trim();
+      if (isSafeDataImageUrl(hv) && utf8ByteLength(hv) <= HERO_AVATAR_MAX_BYTES && saveHeroAvatar(hv)) okHero = 1;
+      else skipped += 1;
+    }
+    const npcMap = (avBox.npcAvatars && typeof avBox.npcAvatars === 'object') ? avBox.npcAvatars : null;
+    if (npcMap) {
+      Object.keys(npcMap).slice(0, NPC_AVATAR_MAX_COUNT).forEach(k => {
+        const nm = normalizeNpcName(k);
+        const v = String(npcMap[k] == null ? '' : npcMap[k]).trim();
+        if (!nm || isForbiddenProtoKey(nm) || !isSafeAvatarSrc(v) || utf8ByteLength(v) > NPC_AVATAR_MAX_BYTES) { skipped += 1; return; }
+        const res = saveNpcAvatarValue(nm, v, { allowBuiltinOverride: true });
+        if (res && res.ok) okNpc += 1;
+        else skipped += 1;
+      });
+    }
+    if (!okHero && !okNpc) {
+      notifyExportFeedback('未导入任何有效头像（已过滤非法/超限条目 ' + skipped + ' 项）。', true);
+    } else {
+      notifyExportFeedback('头像导入完成：主角 ' + okHero + ' 项，NPC ' + okNpc + ' 项' + (skipped ? ('（跳过非法/超限 ' + skipped + ' 项）') : '') + '。', false);
+    }
   }
 
   function setWaStar(key, info, toggle) {
@@ -4644,7 +5416,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
     manualSkillMsg: '',
     manualSkillDelConfirm: false,
     exportOpen: false,
-    exportCats: { skills: true, equipment: true, traitsJobs: true, team: true, preferences: true },
+    exportCats: { skills: true, equipment: true, traitsJobs: true, team: true, preferences: true, avatars: false },
     exportSkillScope: '__ALL__',
     exportMsg: '',
     exportMsgWarn: false,
@@ -5722,24 +6494,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
     lines.push('玩家修改要求：' + (reqText || (mode === '融技' ? '请将上述选中的技能有机融合，形成机制自洽、数值平衡的新招式。' : '请按上述模式优化并规范化该技能条目。')));
     lines.push('MVU更新约束：请严格沿用当前 MVU 技能字段格式原地更新对应路径（' + targetPath + '），机制条款统一使用「@时机 => 目标.动词(参)」新语法（严禁使用旧版效果[...]写法），每招（含子技能组的每个子招）均必含「描述：...」段，并原样保留已有的【铭刻/嫁接/特效:...】后缀（除非玩家明确要求移除）' + (mode === '融技' ? '，同时明确参与融合的其余技能条目去留（合并替换或保留标注），勿擅动未提及的角色与字段。' : '，勿擅动该角色其他技能及无关字段。'));
     lines.push(fmtExample);
-    let sharedRuleBlock = '';
-    try {
-      const promptCore = (P && P.NoahPromptCore)
-        || (typeof window !== 'undefined' && window && window.top && window.top.NoahPromptCore)
-        || (typeof window !== 'undefined' && window && window.NoahPromptCore)
-        || null;
-      if (promptCore && typeof promptCore.getSharedPrompts === 'function') {
-        const sp = promptCore.getSharedPrompts({ scene: 'camp_skill_fix', mode });
-        if (sp && typeof sp.chordRuleV2 === 'string' && sp.chordRuleV2.trim()) {
-          sharedRuleBlock = sp.chordRuleV2.trim();
-        }
-      }
-    } catch (e) {}
-    if (sharedRuleBlock) {
-      lines.push(sharedRuleBlock);
-    } else {
-      lines.push('常用推荐时机、目标与动词：常用时机推荐 @释放/@命中/@受击/@受击前/@破防/@击杀/@回合开始/@回合结束/@战斗开始（可按解析器支持扩展其他合法时机）；常用目标 己./敌./目标./我方全体./敌方全体./全体./格内全体.；常用动词 护盾(N)/治疗(N%)/回谐能(N)/攻↑(N%,回合)/赋态(灼烧|流血|中毒|麻痹|冻结|易伤|迟缓|眩晕,回合)/破势(N)/击退(N)/伤害(N)。');
-    }
+    lines.push('常用推荐时机、目标与动词：常用时机推荐 @释放/@命中/@受击/@受击前/@破防/@击杀/@回合开始/@回合结束/@战斗开始（可按解析器支持扩展其他合法时机）；常用目标 己./敌./目标./我方全体./敌方全体./全体./格内全体.；常用动词 护盾(N)/治疗(N%)/回谐能(N)/攻↑(N%,回合)/赋态(灼烧|流血|中毒|麻痹|冻结|易伤|迟缓|眩晕,回合)/破势(N)/击退(N)/伤害(N)。');
     return lines.join('\n');
   }
 
@@ -5950,6 +6705,11 @@ if(typeof module!==U&&module.exports)module.exports=api;
       payload.data.preferences = collectFrontendPreferences(settingCtx);
     }
 
+    if (cats.avatars) {
+      payload.categories.push('avatars');
+      payload.data.avatars = collectSafeAvatarsForExport();
+    }
+
     return payload;
   }
 
@@ -6089,6 +6849,14 @@ if(typeof module!==U&&module.exports)module.exports=api;
           lines.push('- `' + k + '` = ' + (vs.length > 160 ? (vs.slice(0, 160) + '…') : vs));
         });
       }
+      lines.push('');
+    }
+    if (payload.data.avatars) {
+      const av = payload.data.avatars;
+      const npcCnt = Object.keys(av.npcAvatars || {}).length;
+      lines.push('## 六、自定义头像（可选）');
+      lines.push('- 主角头像：' + (av.heroAvatar ? '已包含（已压缩安全光栅图）' : '未设置'));
+      lines.push('- 自定义 NPC 头像：' + npcCnt + ' 条（完整数据见 JSON 导出）');
       lines.push('');
     }
     return lines.join('\n').trim();
@@ -6434,7 +7202,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
         if (job) sd['队伍'][name]['职业'] = fmtJob(job, rank);
       }
       if (g && g[0]) {
-        if (!sd['背包'] || typeof sd['背包'] !== 'object' || Array.isArray(sd['背包'])) sd['背包'] = {};
+        sd['背包'] = sd['背包'] || {};
         const b = sd['背包'], bp = '绑定本命武装；', slot = g[1] || '武器';
         const hasOwn = Object.keys(b).some(bn => b[bn] && un(b[bn]['装备者'], '') === name && String(un(b[bn]['效果'], '')).indexOf(bp) === 0);
         const slotBusy = Object.keys(b).some(bn => b[bn] && un(b[bn]['类别'], '') === '装备' && un(b[bn]['装备者'], '') === name && un(b[bn]['部位'], '') === slot);
@@ -6569,6 +7337,8 @@ if(typeof module!==U&&module.exports)module.exports=api;
     if (ov && !ov.classList.contains('nj-hidden')) syncOverlayViewport(ov);
     const sm = doc.getElementById(SUBMODAL_ID);
     if (sm && !sm.classList.contains('nj-hidden')) syncOverlayViewport(sm);
+    const navM = doc.getElementById(NPC_AVATAR_MODAL_ID);
+    if (navM && !navM.classList.contains('nj-hidden')) syncOverlayViewport(navM);
   }
   function syncAllCampViewports() {
     if (!state.open && !subOpen) return;
@@ -7766,10 +8536,13 @@ if(typeof module!==U&&module.exports)module.exports=api;
         const actBtn = (_pMap[n] && !_tMap[n])
           ? '<button type="button" class="nj-btn xs primary" data-nj="invite" data-k="' + esc(n) + '">邀入队</button>'
           : '<button type="button" class="nj-btn xs" data-nj="fill-text" data-tag="打听关于「' + esc(n) + '」的最新动向" data-key="roster_' + esc(n) + '">打听行踪</button>';
+        const avBtn = (kind === 'met')
+          ? ' <button type="button" class="nj-btn xs" data-nj="open-npc-avatar" data-k="' + esc(n) + '" title="设置「' + esc(n) + '」自定义头像">📷 头像</button>'
+          : '';
         return '<div class="nj-rcard ' + (kind === 'met' ? 'is-met' : 'is-local') + '">' +
           '<div class="nj-rcard-top"><b>' + esc(n) + '</b><span class="nj-badge">' + esc(stTag) + '</span></div>' +
           '<div class="nj-muted">' + esc(rTier + ' · ' + rPh + ' · ' + rRole) + '</div>' +
-          '<div>' + actBtn + '</div></div>';
+          '<div>' + actBtn + avBtn + '</div></div>';
       };
       const _silPagerHtml = (_showSilGrid && _silTotalPages > 1)
         ? ('<div class="nj-roster-pager">' +
@@ -8090,6 +8863,12 @@ if(typeof module!==U&&module.exports)module.exports=api;
           label: '大本营与前端偏好',
           badge: prefSnap.campSwitches.length + '开关 · ' + prefLsCnt + '键值',
           sub: '动态汇总已注册开关与本地偏好键值（敏感凭据与大图自动脱敏）'
+        },
+        {
+          id: 'avatars',
+          label: '自定义头像（可选）',
+          badge: (readHeroAvatar() ? '主角+ ' : '') + Object.keys(listAllNpcAvatarsSafe()).length + 'NPC',
+          sub: '可选导出主角与 NPC 自定义头像（自动过滤 SVG 与超限条目，支持下方 JSON 导入）'
         }
       ];
       const selCatCnt = catDefs.filter(c => state.exportCats && state.exportCats[c.id]).length;
@@ -8118,6 +8897,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
             '<button type="button" class="nj-btn xs primary" data-nj="export-run" data-k="download-json">⬇ 下载 JSON 文件</button>' +
             '<button type="button" class="nj-btn xs primary" data-nj="export-run" data-k="copy-json">📋 一键复制 JSON</button>' +
             '<button type="button" class="nj-btn xs" data-nj="export-run" data-k="copy-text">📄 复制易读文本摘要</button>' +
+            '<label class="nj-btn xs" style="cursor:pointer">📥 导入头像 JSON<input type="file" accept="application/json,.json" data-nj-file="import-avatars" style="display:none"></label>' +
           '</div>' +
           (state.exportMsg ? ('<div class="nj-exp-msg' + (state.exportMsgWarn ? ' is-warn' : '') + '">' + esc(state.exportMsg) + '</div>') : '') +
         '</div>' +
@@ -8369,7 +9149,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
       notifyExportFeedback('请至少勾选 1 个导出分类后再执行导出。', true);
       return;
     }
-    const catLabels = { skills: '技能', equipment: '装备', traitsJobs: '特质/职业', team: '队伍', preferences: '本地偏好' };
+    const catLabels = { skills: '技能', equipment: '装备', traitsJobs: '特质/职业', team: '队伍', preferences: '本地偏好', avatars: '自定义头像' };
     const pickedTxt = catKeys.map(ck => catLabels[ck] || ck).join('、');
     const sCtx = buildCampSettingCtx(sd);
     const payload = collectExportPayload(sd, sCtx, { cats, skillScope: state.exportSkillScope });
@@ -8440,15 +9220,25 @@ if(typeof module!==U&&module.exports)module.exports=api;
     if (act === 'open-export') { state.settingsOpen = false; state.exportOpen = true; state.exportMsg = ''; render(); return; }
     if (act === 'close-export') { state.exportOpen = false; render(); return; }
     if (act === 'export-select-all') {
-      state.exportCats = { skills: true, equipment: true, traitsJobs: true, team: true, preferences: true };
+      state.exportCats = { skills: true, equipment: true, traitsJobs: true, team: true, preferences: true, avatars: true };
       state.exportMsg = '';
       render();
       return;
     }
     if (act === 'export-select-none') {
-      state.exportCats = { skills: false, equipment: false, traitsJobs: false, team: false, preferences: false };
+      state.exportCats = { skills: false, equipment: false, traitsJobs: false, team: false, preferences: false, avatars: false };
       state.exportMsg = '';
       render();
+      return;
+    }
+    if (act === 'open-npc-avatar') {
+      const targetName = normalizeNpcName(k || el.getAttribute('data-name'));
+      if (targetName) {
+        try {
+          const Ctor = (P && typeof P.CustomEvent === 'function') ? P.CustomEvent : CustomEvent;
+          P.dispatchEvent(new Ctor('nj:open-npc-avatar-modal', { detail: { name: targetName, triggerEl: el } }));
+        } catch (_) { openNpcAvatarModal(targetName, el); }
+      }
       return;
     }
     const sd = readLatestStat();
@@ -8970,7 +9760,12 @@ if(typeof module!==U&&module.exports)module.exports=api;
       }
       const norm = rawVal ? (rawVal.replace(/\/+$/, '') + '/') : '';
       if (P.ChordHost && P.ChordHost.assets && typeof P.ChordHost.assets.setDiffBase === 'function') {
-        P.ChordHost.assets.setDiffBase(norm);
+        const setRes = P.ChordHost.assets.setDiffBase(norm);
+        if (setRes && typeof setRes === 'object' && setRes.ok === false) {
+          notifyDiff(setRes.error || setRes.message || ('保存镜像源失败（' + (setRes.code || 'INVALID') + '）'), true);
+          render();
+          return;
+        }
       } else {
         try {
           if (norm) P.localStorage.setItem('chord_diff_base', norm);
@@ -9787,14 +10582,32 @@ if(typeof module!==U&&module.exports)module.exports=api;
     if (t && t.getAttribute && t.getAttribute('data-nj-file') === 'hero-avatar') {
       const f = t.files && t.files[0];
       if (f) {
-        compressHeroAvatar(f, out => {
+        compressHeroAvatar(f, (out, errMsg) => {
           if (out) {
             const ok = saveHeroAvatar(out);
-            if (!ok) showSubMsg('浏览器缓存受限', '当前环境禁止写入 localStorage，头像未能持久保存。');
+            if (!ok) showSubMsg('浏览器缓存受限', '当前环境禁止写入 localStorage 或体积超限，头像未能持久保存。');
           } else {
-            showSubMsg('头像处理失败', '无法解析该图片文件，请更换常见 JPG/PNG/WebP 图片重试。');
+            showSubMsg('头像处理失败', errMsg || '无法解析该图片文件，请更换常见 JPG/PNG/WebP 图片重试。');
           }
         });
+      }
+      try { t.value = ''; } catch (err) {}
+      return;
+    }
+    if (t && t.getAttribute && t.getAttribute('data-nj-file') === 'import-avatars') {
+      const f2 = t.files && t.files[0];
+      if (f2) {
+        if (typeof f2.size === 'number' && f2.size > AVATAR_MAX_FILE_BYTES) {
+          notifyExportFeedback('导入失败：JSON 文件超过 10MB 上限。', true);
+        } else {
+          const ReaderCtor = (P && typeof P.FileReader === 'function') ? P.FileReader : (typeof FileReader === 'function' ? FileReader : null);
+          if (ReaderCtor) {
+            const rd = new ReaderCtor();
+            rd.onload = ev => importAvatarsFromJsonText(ev && ev.target ? ev.target.result : '');
+            rd.onerror = () => notifyExportFeedback('读取 JSON 文件失败，请重试。', true);
+            rd.readAsText(f2, 'utf-8');
+          }
+        }
       }
       try { t.value = ''; } catch (err) {}
       return;
@@ -10127,6 +10940,20 @@ if(typeof module!==U&&module.exports)module.exports=api;
   P.addEventListener('nj:open-camp', onOpenEvent);
   P.addEventListener('nj:hero-avatar-updated', onHeroAvatarUpdated);
   if (window !== P) window.addEventListener('nj:hero-avatar-updated', onHeroAvatarUpdated);
+  P.addEventListener('nj:npc-avatar-updated', onHeroAvatarUpdated);
+  if (window !== P) window.addEventListener('nj:npc-avatar-updated', onHeroAvatarUpdated);
+  function onDiffBaseUpdated(ev) {
+    if (_campCleaned) return;
+    const nextUrl = (ev && ev.detail && typeof ev.detail.url === 'string') ? ev.detail.url : '';
+    const inp = doc.getElementById('nj-camp-diff-base-inp');
+    if (inp && doc.activeElement !== inp) inp.value = nextUrl;
+    if (state.open) render();
+  }
+  P.addEventListener('nj:diff-base-updated', onDiffBaseUpdated);
+  if (window !== P) window.addEventListener('nj:diff-base-updated', onDiffBaseUpdated);
+  P.addEventListener('nj:open-npc-avatar-modal', onOpenNpcAvatarEvent);
+  if (window !== P) window.addEventListener('nj:open-npc-avatar-modal', onOpenNpcAvatarEvent);
+  doc.addEventListener('keydown', onNpcAvKeyDown);
   P.addEventListener('nj:battle-overlay-changed', onCampBattleOverlayChanged);
   P.addEventListener('nj:battle-active', onCampBattleOverlayChanged);
   let _unsubCampBattleActiveBus = null;
@@ -10166,6 +10993,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
       if (ov) ov.classList.add('nj-hidden');
       const sm = doc.getElementById(SUBMODAL_ID);
       if (sm) sm.classList.add('nj-hidden');
+      closeNpcAvatarModal();
     } catch (e) {}
     onRefresh();
   }
@@ -10219,6 +11047,14 @@ if(typeof module!==U&&module.exports)module.exports=api;
     try { P.removeEventListener('nj:open-camp', onOpenEvent); } catch (e) {}
     try { P.removeEventListener('nj:hero-avatar-updated', onHeroAvatarUpdated); } catch (e) {}
     try { if (window !== P) window.removeEventListener('nj:hero-avatar-updated', onHeroAvatarUpdated); } catch (e) {}
+    try { P.removeEventListener('nj:npc-avatar-updated', onHeroAvatarUpdated); } catch (e) {}
+    try { if (window !== P) window.removeEventListener('nj:npc-avatar-updated', onHeroAvatarUpdated); } catch (e) {}
+    try { P.removeEventListener('nj:diff-base-updated', onDiffBaseUpdated); } catch (e) {}
+    try { if (window !== P) window.removeEventListener('nj:diff-base-updated', onDiffBaseUpdated); } catch (e) {}
+    try { P.removeEventListener('nj:open-npc-avatar-modal', onOpenNpcAvatarEvent); } catch (e) {}
+    try { if (window !== P) window.removeEventListener('nj:open-npc-avatar-modal', onOpenNpcAvatarEvent); } catch (e) {}
+    try { doc.removeEventListener('keydown', onNpcAvKeyDown); } catch (e) {}
+    try { closeNpcAvatarModal(); removeAllById(NPC_AVATAR_MODAL_ID); } catch (e) {}
     try { P.removeEventListener('nj:battle-overlay-changed', onCampBattleOverlayChanged); } catch (e) {}
     try { P.removeEventListener('nj:battle-active', onCampBattleOverlayChanged); } catch (e) {}
     try { if (typeof _unsubCampBattleActiveBus === 'function') _unsubCampBattleActiveBus(); _unsubCampBattleActiveBus = null; } catch (e) {}
