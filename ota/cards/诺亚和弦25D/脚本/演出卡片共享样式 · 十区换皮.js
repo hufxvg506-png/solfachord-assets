@@ -553,26 +553,90 @@
   const GH_DIFF_DEFAULT = GH_DIFF_MIRRORS[0];
   let DEFAULT_MAN_ROOT = GH_DIFF_DEFAULT;
   const SINGLE_IMG_URL_RE = /\.(?:png|jpe?g|webp|gif|bmp|svg|avif)(?:[?#].*)?$/i;
+  const SAFE_RASTER_DATA_RE = /^data:image\/(?:png|jpeg|jpg|webp|gif|avif);base64,[A-Za-z0-9+/=]+$/i;
+  const UNSAFE_SCHEME_RE = /^(?:javascript|vbscript|file|blob):/i;
+  const UNSAFE_SVG_PATH_RE = /\.svg(?:[?#].*)?$/i;
+  function isSafeRasterAvatarUrl(raw) {
+    const s = String(raw || '').trim();
+    if (!s || /[\u0000-\u001f\u007f\s"'<>]/.test(s)) return false;
+    if (UNSAFE_SCHEME_RE.test(s)) return false;
+    if (/^data:/i.test(s)) {
+      if (/^data:image\/svg\+xml/i.test(s)) return false;
+      return SAFE_RASTER_DATA_RE.test(s);
+    }
+    if (s.indexOf('..') >= 0 || s.indexOf('\\') >= 0) return false;
+    if (/^\/\//.test(s)) return false;
+    if (/^https?:\/\//i.test(s)) return !UNSAFE_SVG_PATH_RE.test(s);
+    if (s.charAt(0) === '/') return !UNSAFE_SVG_PATH_RE.test(s);
+    return false;
+  }
   function sanitizeDiffBase(raw) {
     const s = String(raw || '').trim();
     if (!s) return '';
-    if (!/^(?:https?:\/\/|\/)/i.test(s)) return '';
-    if (/[?#]/.test(s) || SINGLE_IMG_URL_RE.test(s)) return '';
+    if (!/^(?:https?:\/\/|\/)/i.test(s) || /^\/\//.test(s)) return '';
+    if (/[?#]/.test(s) || SINGLE_IMG_URL_RE.test(s) || s.indexOf('..') >= 0 || s.indexOf('\\') >= 0) return '';
     const norm = s.replace(/\/+$/, '') + '/';
     return GH_DIFF_MIRRORS.indexOf(norm) >= 0 ? '' : norm;
   }
+  // 启动首帧自愈：若 chord_diff_base 含非法值（如单图链接/带查询串），立即清理防止污染全卡立绘
+  (function selfHealDiffBaseOnBoot() {
+    try {
+      const raw = (P.localStorage && P.localStorage.getItem('chord_diff_base')) || '';
+      if (raw && !sanitizeDiffBase(raw)) {
+        P.localStorage.removeItem('chord_diff_base');
+      }
+    } catch (err) {
+      if (typeof console !== 'undefined' && console.warn) console.warn('[ChordDiff] selfHealDiffBaseOnBoot:', err);
+    }
+  })();
+  let DIFF_BASE_VER = 0;
   function getCustomDiffRoot() {
     try { return sanitizeDiffBase(P.localStorage.getItem('chord_diff_base') || ''); } catch (e) { return ''; }
   }
-  function getEffectiveDiffRoot() {
-    if (CUSTOM_ROOT_STATE === 'ok' && CUSTOM_MAN_ROOT) return CUSTOM_MAN_ROOT;
+  function getEffectiveDiffRoot(allowCustom) {
+    if (allowCustom && CUSTOM_ROOT_STATE === 'ok' && CUSTOM_MAN_ROOT) return CUSTOM_MAN_ROOT;
     try {
       if (assetCache && typeof assetCache.getPrimaryBase === 'function') {
-        const b = assetCache.getPrimaryBase();
+        const b = assetCache.getPrimaryBase(!!allowCustom);
         if (b) return b;
       }
     } catch (e) {}
     return DEFAULT_MAN_ROOT;
+  }
+  const RASTER_MIME_OK_RE = /^image\/(?:webp|png|jpeg|jpg|gif|avif)$/i;
+  const RASTER_MIME_DENY_RE = /^(?:text\/|application\/(?:json|xml|javascript|xhtml)|image\/svg\+xml)/i;
+  function matchRasterMagicBytes(buf) {
+    if (!buf || buf.byteLength < 3) return false;
+    const b = new Uint8Array(buf);
+    const len = b.byteLength;
+    if (len >= 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4E && b[3] === 0x47 && b[4] === 0x0D && b[5] === 0x0A && b[6] === 0x1A && b[7] === 0x0A) return true;
+    if (len >= 3 && b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF) return true;
+    if (len >= 12 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return true;
+    if (len >= 6 && b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x38 && (b[4] === 0x37 || b[4] === 0x39) && b[5] === 0x61) return true;
+    if (len >= 12 && b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70) {
+      const brand = String.fromCharCode(b[8], b[9], b[10], b[11]);
+      if (brand === 'avif' || brand === 'avis' || brand === 'mif1') return true;
+    }
+    return false;
+  }
+  function isValidRasterBlob(blob, contentType) {
+    if (!blob || !(blob.size >= 10)) return Promise.resolve(false);
+    const ct = String(contentType || blob.type || '').split(';')[0].trim().toLowerCase();
+    if (ct && RASTER_MIME_DENY_RE.test(ct)) return Promise.resolve(false);
+    if (ct && RASTER_MIME_OK_RE.test(ct)) return Promise.resolve(true);
+    if (!ct || ct === 'application/octet-stream' || ct === 'binary/octet-stream') {
+      try {
+        if (typeof blob.slice === 'function') {
+          const head = blob.slice(0, 16);
+          if (typeof head.arrayBuffer === 'function') {
+            return head.arrayBuffer().then(matchRasterMagicBytes).catch(() => false);
+          }
+        }
+      } catch (err) {
+        if (typeof console !== 'undefined' && console.warn) console.warn('[ChordDiff] magic check err:', err);
+      }
+    }
+    return Promise.resolve(false);
   }
   function createChordAssetCacheV1() {
     const CFG = {
@@ -696,6 +760,24 @@
       return dbPromise;
     }
 
+    function idbDeleteBlob(assetKey) {
+      if (!assetKey) return Promise.resolve();
+      return openDb().then(db => {
+        if (!db) return;
+        return new Promise(resolve => {
+          try {
+            const tx = db.transaction('blobs', 'readwrite');
+            tx.objectStore('blobs').delete(assetKey);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => resolve();
+          } catch (err) {
+            if (typeof console !== 'undefined' && console.warn) console.warn('[ChordCache] idbDeleteBlob:', err);
+            resolve();
+          }
+        });
+      }).catch(() => {});
+    }
+
     function idbGetBlob(assetKey) {
       return openDb().then(db => {
         if (!db) return null;
@@ -706,6 +788,13 @@
             req.onsuccess = () => resolve(req.result || null);
             req.onerror = () => resolve(null);
           } catch (e) { resolve(null); }
+        });
+      }).then(rec => {
+        if (!rec || !rec.blob) return null;
+        return isValidRasterBlob(rec.blob, rec.mime || rec.blob.type).then(ok => {
+          if (ok) return rec;
+          idbDeleteBlob(assetKey);
+          return null;
         });
       }).catch(() => null);
     }
@@ -876,9 +965,9 @@
       return h.state;
     }
 
-    function getActiveMirrors(forFetch) {
+    function getActiveMirrors(forFetch, allowCustomMirror) {
       const now = Date.now();
-      const enabled = mirrors.filter(m => m.enabled && m.baseUrl);
+      const enabled = mirrors.filter(m => m.enabled && m.baseUrl && (allowCustomMirror || m.id !== 'custom'));
       const usable = [];
       const openList = [];
       for (let i = 0; i < enabled.length; i++) {
@@ -1014,12 +1103,12 @@
       });
     }
 
-    function buildCandidates(relPath, explicitUrls) {
+    function buildCandidates(relPath, explicitUrls, allowCustomMirror) {
       const cands = [];
       const seen = new Set();
       if (relPath) {
         const cleanRel = String(relPath).replace(/^\/+/, '');
-        const active = getActiveMirrors(true);
+        const active = getActiveMirrors(true, !!allowCustomMirror);
         for (let i = 0; i < active.length; i++) {
           const m = active[i];
           const u = m.baseUrl + cleanRel;
@@ -1178,16 +1267,24 @@
               }
               const ct = String((resp.headers && resp.headers.get && resp.headers.get('content-type')) || '');
               const etag = String((resp.headers && resp.headers.get && resp.headers.get('etag')) || '');
+              const ctClean = ct.split(';')[0].trim().toLowerCase();
+              if (ctClean && RASTER_MIME_DENY_RE.test(ctClean)) {
+                clearTimeout(fTid);
+                releaseSlot();
+                onAttemptDone({ ok: false, is404: false, ms: Date.now() - t0 });
+                return;
+              }
               return resp.blob().then(blob => {
                 clearTimeout(fTid);
                 releaseSlot();
-                const mime = ct || (blob && blob.type) || '';
-                const isImg = /^image\//i.test(mime) || /\.(?:webp|png|jpe?g|gif|avif)(?:[?#].*)?$/i.test(c.url);
-                if (blob && blob.size > 64 && isImg) {
-                  onAttemptDone({ ok: true, blob, mime, etag, ms: Date.now() - t0 });
-                } else {
-                  onAttemptDone({ ok: false, is404: false, ms: Date.now() - t0 });
-                }
+                return isValidRasterBlob(blob, ct).then(valid => {
+                  const mime = ctClean || (blob && blob.type) || 'image/webp';
+                  if (valid) {
+                    onAttemptDone({ ok: true, blob, mime, etag, ms: Date.now() - t0 });
+                  } else {
+                    onAttemptDone({ ok: false, is404: false, ms: Date.now() - t0 });
+                  }
+                });
               });
             }).catch(err => {
               clearTimeout(fTid);
@@ -1211,7 +1308,7 @@
       });
     }
 
-    function resolveSingle(assetKey, relPath, urls) {
+    function resolveSingle(assetKey, relPath, urls, allowCustomMirror) {
       const k = String(assetKey || '').trim();
       if (!k) return Promise.resolve({ ok: false, assetKey: '', url: '', sourceUrl: '', mirrorId: '', from: 'none', reason: 'empty_key' });
       const syncHit = getSync(k);
@@ -1237,7 +1334,7 @@
               return { ok: true, assetKey: k, url: objUrl, sourceUrl: rec.sourceUrl || '', mirrorId: rec.mirrorId || '', from: 'idb' };
             }
           }
-          const cands = buildCandidates(relPath, urls);
+          const cands = buildCandidates(relPath, urls, !!allowCustomMirror);
           return await hedgedRaceFetch(k, cands);
         } finally {
           inflight.delete(k);
@@ -1249,7 +1346,8 @@
 
     async function resolve(assetKey, opts) {
       const o = (opts && typeof opts === 'object') ? opts : {};
-      const res = await resolveSingle(assetKey, o.relPath || '', o.urls || null);
+      const allowCustom = !!o.allowCustomMirror;
+      const res = await resolveSingle(assetKey, o.relPath || '', o.urls || null, allowCustom);
       if (res && res.ok) return res;
       const fbs = Array.isArray(o.fallbackKeys) ? o.fallbackKeys : [];
       for (let i = 0; i < fbs.length; i++) {
@@ -1260,7 +1358,7 @@
         if (!fRel && /^diff:/i.test(fk)) {
           fRel = fk.slice(5).split('/').map(seg => encodeURIComponent(seg)).join('/');
         }
-        const fRes = await resolveSingle(fk, fRel, (fb && fb.urls) || null);
+        const fRes = await resolveSingle(fk, fRel, (fb && fb.urls) || null, allowCustom);
         if (fRes && fRes.ok) return fRes;
       }
       return res;
@@ -1299,10 +1397,10 @@
       });
     }
 
-    function getOrderedUrls(relPath) {
+    function getOrderedUrls(relPath, allowCustomMirror) {
       const cleanRel = String(relPath || '').replace(/^\/+/, '');
       if (!cleanRel) return [];
-      const active = getActiveMirrors(false);
+      const active = getActiveMirrors(false, !!allowCustomMirror);
       const out = [];
       const seen = new Set();
       for (let i = 0; i < active.length; i++) {
@@ -1312,8 +1410,8 @@
       return out;
     }
 
-    function getPrimaryBase() {
-      const active = getActiveMirrors(false);
+    function getPrimaryBase(allowCustomMirror) {
+      const active = getActiveMirrors(false, !!allowCustomMirror);
       return (active.length && active[0].baseUrl) ? active[0].baseUrl : GH_DIFF_DEFAULT;
     }
 
@@ -1351,6 +1449,39 @@
       } catch (e) {}
     }
 
+    function clearCustomIdbBlobs() {
+      return openDb().then(db => {
+        if (!db) return 0;
+        return new Promise(resolveDone => {
+          let removed = 0;
+          try {
+            const tx = db.transaction('blobs', 'readwrite');
+            const store = tx.objectStore('blobs');
+            const curReq = store.openCursor();
+            curReq.onsuccess = () => {
+              const c = curReq.result;
+              if (!c) { resolveDone(removed); return; }
+              if (c.value && c.value.mirrorId === 'custom') {
+                try {
+                  idbTotalBytes = Math.max(0, idbTotalBytes - (Number(c.value.size) || 0));
+                  idbEntryCount = Math.max(0, idbEntryCount - 1);
+                  c.delete();
+                  removed += 1;
+                } catch (err) {
+                  if (typeof console !== 'undefined' && console.warn) console.warn('[ChordCache] cursor delete:', err);
+                }
+              }
+              c.continue();
+            };
+            curReq.onerror = () => resolveDone(removed);
+          } catch (err) {
+            if (typeof console !== 'undefined' && console.warn) console.warn('[ChordCache] clearCustomIdbBlobs:', err);
+            resolveDone(removed);
+          }
+        });
+      }).catch(() => 0);
+    }
+
     function setCustomBase(base) {
       const norm = sanitizeDiffBase(base);
       const prev = mirrors[0].baseUrl;
@@ -1359,7 +1490,17 @@
       mirrors[0].corsCapable = true;
       if (norm !== prev) {
         healthMap.set('custom', makeHealth('custom'));
-        negativeCache.clear();
+        clearMemory();
+        clearCustomIdbBlobs();
+        DIFF_BASE_VER += 1;
+        try {
+          const EvCtor = P.CustomEvent || (typeof CustomEvent === 'function' ? CustomEvent : null);
+          if (EvCtor && typeof P.dispatchEvent === 'function') {
+            P.dispatchEvent(new EvCtor('nj:diff-base-updated', { detail: { url: norm, version: DIFF_BASE_VER, source: 'assetCache' } }));
+          }
+        } catch (err) {
+          if (typeof console !== 'undefined' && console.warn) console.warn('[ChordCache] setCustomBase event:', err);
+        }
       }
     }
 
@@ -1464,7 +1605,7 @@
     }
 
     return {
-      version: '1.1.0',
+      version: '1.2.0',
       getSync,
       resolve,
       attachImg,
@@ -1474,6 +1615,7 @@
       reportFailure,
       setAssetVersion,
       setCustomBase,
+      clearCustomIdbBlobs,
       warmUp,
       invalidate,
       clearMemory,
@@ -1482,7 +1624,7 @@
       getStats
     };
   }
-  const assetCache = (P.__chordAssetCacheV1 && P.__chordAssetCacheV1.version === '1.1.0')
+  const assetCache = (P.__chordAssetCacheV1 && P.__chordAssetCacheV1.version === '1.2.0')
     ? P.__chordAssetCacheV1
     : (P.__chordAssetCacheV1 = createChordAssetCacheV1());
   try { P.dispatchEvent(new CustomEvent('nj:asset-cache-ready', { detail: { version: assetCache.version } })); } catch (e) {}
@@ -1521,10 +1663,12 @@
     '微醺': '动情', '醉': '动情', '发热': '动情', '迷离': '动情',
     '沉沦': '失神', '绝顶': '失神', '高潮': '失神', '迷乱': '失神', '崩溃': '失神'
   };
-  let MAN = null;
-  let MAN_NORM = Object.create(null);
   let DEFAULT_MAN = null;
   let CUSTOM_MAN = null;
+  let DEFAULT_MAN_MAP = Object.create(null);
+  let DEFAULT_MAN_NORM = Object.create(null);
+  let CUSTOM_MAN_MAP = Object.create(null);
+  let CUSTOM_MAN_NORM = Object.create(null);
   let CUSTOM_MAN_ROOT = '';
   let CUSTOM_ROOT_STATE = 'idle'; // idle | loading | ok | bad
   let MAN_VER = 0;
@@ -1532,8 +1676,41 @@
   let _defaultManRetryAttempt = 0;
   let _defaultManRetryTimer = null;
   const MANIFEST_TIMEOUT_MS = 4500;
+  const FORBIDDEN_PROTO_KEYS = Object.create(null);
+  FORBIDDEN_PROTO_KEYS['__proto__'] = 1;
+  FORBIDDEN_PROTO_KEYS['constructor'] = 1;
+  FORBIDDEN_PROTO_KEYS['prototype'] = 1;
+  const CHAR_ALIAS_MAP = Object.create(null);
+  function _baseNormKey(raw) {
+    let s = String(raw || '').trim();
+    if (!s) return '';
+    if (typeof s.normalize === 'function') {
+      try { s = s.normalize('NFC'); } catch (err) { void err; }
+    }
+    if (FORBIDDEN_PROTO_KEYS[s.toLowerCase()]) return '';
+    const clean = s.replace(/[·•・.\s\u3000_-]+/g, '');
+    if (!clean || FORBIDDEN_PROTO_KEYS[clean.toLowerCase()]) return '';
+    return clean;
+  }
   function normCharKey(raw) {
-    return String(raw || '').trim().replace(/[·•・.\s\u3000_-]+/g, '');
+    const clean = _baseNormKey(raw);
+    if (!clean) return '';
+    if (DEFAULT_MAN_NORM[clean] || CHAR_ALIAS_MAP[clean]) {
+      return CHAR_ALIAS_MAP[clean] || clean;
+    }
+    // 保留 #\d+ / \d+号 实例号，仅在去括号后命中原卡 DEFAULT_MAN 或 ALIAS_MAP 时才折括号
+    const folded = clean.replace(/[（(][^()（）]*[）)]/g, '');
+    if (folded && folded !== clean && (DEFAULT_MAN_NORM[folded] || CHAR_ALIAS_MAP[folded])) {
+      return CHAR_ALIAS_MAP[folded] || folded;
+    }
+    return clean;
+  }
+  function isBuiltinChar(rawName) {
+    const s = String(rawName || '').trim();
+    if (!s) return false;
+    if (Object.prototype.hasOwnProperty.call(DEFAULT_MAN_MAP, s)) return true;
+    const nk = normCharKey(s);
+    return !!(nk && DEFAULT_MAN_NORM[nk]);
   }
   function fetchJsonWithTimeout(url, ms) {
     const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
@@ -1590,34 +1767,60 @@
     }
     return out;
   }
-  function rebuildMergedManifest() {
-    const rawMerged = Object.assign({}, DEFAULT_MAN || {}, (CUSTOM_ROOT_STATE === 'ok' && CUSTOM_MAN) ? CUSTOM_MAN : {});
-    const merged = {};
+  function buildSingleManifestIndex(rawObj) {
+    const map = Object.create(null);
     const normMap = Object.create(null);
-    const ks = Object.keys(rawMerged);
-    let entryCount = 0;
+    if (!rawObj || typeof rawObj !== 'object') return { map, normMap };
+    const ks = Object.keys(rawObj);
     for (let i = 0; i < ks.length; i++) {
       const k = ks[i];
-      const nk = normCharKey(k);
+      if (!k || Object.prototype.hasOwnProperty.call(FORBIDDEN_PROTO_KEYS, k)) continue;
+      const val = rawObj[k];
+      if (!val || typeof val !== 'object') continue;
+      const nk = _baseNormKey(k);
       if (nk && !normMap[nk]) normMap[nk] = k;
-      if (rawMerged[k] && typeof rawMerged[k] === 'object') {
-        merged[k] = normalizeManifestEntryMap(k, rawMerged[k]);
-        entryCount += Object.keys(merged[k]).length;
-      }
+      map[k] = normalizeManifestEntryMap(k, val);
     }
-    MAN = merged;
-    MAN_NORM = normMap;
+    return { map, normMap };
+  }
+  function rebuildMergedManifest() {
+    // 物理分离 DEFAULT_MAN 与 CUSTOM_MAN，禁止 Object.assign 混并污染
+    const defIdx = buildSingleManifestIndex(DEFAULT_MAN);
+    DEFAULT_MAN_MAP = defIdx.map;
+    DEFAULT_MAN_NORM = defIdx.normMap;
+    const cusIdx = buildSingleManifestIndex((CUSTOM_ROOT_STATE === 'ok' && CUSTOM_MAN) ? CUSTOM_MAN : null);
+    CUSTOM_MAN_MAP = cusIdx.map;
+    CUSTOM_MAN_NORM = cusIdx.normMap;
     MAN_VER += 1;
     // 不在 manifest 到达时调用 setAssetVersion() 全量清空 IDB/memLru，避免清缓存卡顿与头像重刷闪烁
     schedule(true);
   }
-  function resolveManEntry(rawName) {
+  function resolveDefaultManEntry(rawName) {
     const s = String(rawName || '').trim();
-    if (!s || !MAN) return null;
-    if (MAN[s]) return { name: s, files: MAN[s] };
-    const canon = MAN_NORM[normCharKey(s)];
-    if (canon && MAN[canon]) return { name: canon, files: MAN[canon] };
+    if (!s) return null;
+    if (Object.prototype.hasOwnProperty.call(DEFAULT_MAN_MAP, s)) return { name: s, files: DEFAULT_MAN_MAP[s] };
+    const nk = normCharKey(s);
+    const canon = nk ? DEFAULT_MAN_NORM[nk] : '';
+    if (canon && Object.prototype.hasOwnProperty.call(DEFAULT_MAN_MAP, canon)) return { name: canon, files: DEFAULT_MAN_MAP[canon] };
     return null;
+  }
+  function resolveCustomManEntry(rawName) {
+    if (CUSTOM_ROOT_STATE !== 'ok') return null;
+    const s = String(rawName || '').trim();
+    if (!s) return null;
+    if (Object.prototype.hasOwnProperty.call(CUSTOM_MAN_MAP, s)) return { name: s, files: CUSTOM_MAN_MAP[s] };
+    const nk = normCharKey(s);
+    const canon = nk ? CUSTOM_MAN_NORM[nk] : '';
+    if (canon && Object.prototype.hasOwnProperty.call(CUSTOM_MAN_MAP, canon)) return { name: canon, files: CUSTOM_MAN_MAP[canon] };
+    return null;
+  }
+  function resolveManEntry(rawName) {
+    return resolveDefaultManEntry(rawName) || resolveCustomManEntry(rawName);
+  }
+  function shouldPreferCustomMirror(rawName) {
+    if (CUSTOM_ROOT_STATE !== 'ok' || !CUSTOM_MAN_ROOT) return false;
+    if (resolveCustomManEntry(rawName)) return true;
+    return !isBuiltinChar(rawName);
   }
   function refreshDiffManifest(force) {
     if (force && assetCache && typeof assetCache.resetCircuitBreakers === 'function') {
@@ -1764,12 +1967,14 @@
     });
     return out;
   }
-  function buildFaceDirectChain(canon, key, files) {
+  function buildFaceDirectChain(canon, key, files, opts) {
     const nm = String(canon || '').trim();
     if (!nm) return [];
+    const allowCustom = !!(opts && opts.allowCustom);
     const encN = encodeURIComponent(nm);
     const k = key || '微笑';
-    const defFiles = files || (MAN && MAN[nm]) || (DEFAULT_MAN && DEFAULT_MAN[nm]) || {};
+    const defEntry = resolveDefaultManEntry(nm);
+    const defFiles = files || (defEntry && defEntry.files) || {};
     const infoM = resolveDiffAsset(nm, k, defFiles[k]);
     const infoS = resolveDiffAsset(nm, '微笑', defFiles['微笑']);
     const relM = infoM.relPath;
@@ -1782,10 +1987,10 @@
       seen.add(s);
       out.push(s);
     };
-    const cusBase = (CUSTOM_ROOT_STATE === 'ok' && CUSTOM_MAN_ROOT) ? CUSTOM_MAN_ROOT : getCustomDiffRoot();
-    if (cusBase) {
-      const cusRoots = expandCustomMirrorRoots(cusBase);
-      const cusFiles = (CUSTOM_ROOT_STATE === 'ok' && CUSTOM_MAN && CUSTOM_MAN[nm]) || null;
+    if (allowCustom && CUSTOM_ROOT_STATE === 'ok' && CUSTOM_MAN_ROOT) {
+      const cusRoots = expandCustomMirrorRoots(CUSTOM_MAN_ROOT);
+      const cusEntry = resolveCustomManEntry(nm);
+      const cusFiles = (cusEntry && cusEntry.files) || null;
       const ck = (cusFiles && cusFiles[k]) ? k : ((cusFiles && cusFiles['微笑']) ? '微笑' : k);
       const cRelM = resolveDiffAsset(nm, ck, (cusFiles && cusFiles[ck]) || defFiles[ck]).relPath;
       const cRelS = resolveDiffAsset(nm, '微笑', (cusFiles && cusFiles['微笑']) || defFiles['微笑']).relPath;
@@ -1795,10 +2000,10 @@
       });
     }
     const orderedM = (assetCache && typeof assetCache.getOrderedUrls === 'function')
-      ? assetCache.getOrderedUrls(relM)
+      ? assetCache.getOrderedUrls(relM, false)
       : GH_DIFF_MIRRORS.map(r => r + relM);
     const orderedS = k !== '微笑'
-      ? ((assetCache && typeof assetCache.getOrderedUrls === 'function') ? assetCache.getOrderedUrls(relS) : GH_DIFF_MIRRORS.map(r => r + relS))
+      ? ((assetCache && typeof assetCache.getOrderedUrls === 'function') ? assetCache.getOrderedUrls(relS, false) : GH_DIFF_MIRRORS.map(r => r + relS))
       : [];
     // 优先远程直连 HTTPS 镜像（fastly / raw 优先，避免 308 阻塞）
     orderedM.forEach(u => { if (/^https?:\/\//i.test(u)) push(u); });
@@ -1816,41 +2021,335 @@
     if (k !== '微笑') HF_DIFF_MIRRORS.forEach(r => push(r + relS));
     return out;
   }
+  const NPC_AV_KEY = 'st_chord_npc_avatars_v1';
+  const NPC_AV_SCHEMA_VER = 1;
+  const NPC_AV_MAX_ENTRIES = 32;
+  const NPC_AV_MAX_ITEM_BYTES = 32 * 1024;
+  const NPC_AV_MAX_TOTAL_BYTES = 512 * 1024;
+  const AVATAR_FILE_MAX_BYTES = 10 * 1024 * 1024;
+  let NPC_AV_VER = 0;
+  function _readNpcAvatarStore() {
+    const items = Object.create(null);
+    try {
+      const raw = (P.localStorage && P.localStorage.getItem(NPC_AV_KEY)) || '';
+      if (!raw) return { schemaVersion: NPC_AV_SCHEMA_VER, items };
+      const parsed = JSON.parse(raw);
+      const src = (parsed && typeof parsed === 'object' && parsed.items && typeof parsed.items === 'object') ? parsed.items : null;
+      if (!src) return { schemaVersion: NPC_AV_SCHEMA_VER, items };
+      const ks = Object.keys(src);
+      for (let i = 0; i < ks.length; i++) {
+        const k = ks[i];
+        if (!k || Object.prototype.hasOwnProperty.call(FORBIDDEN_PROTO_KEYS, k)) continue;
+        const rec = src[k];
+        if (!rec || typeof rec !== 'object') continue;
+        const url = String(rec.url || '').trim();
+        if (!isSafeRasterAvatarUrl(url) || url.length > NPC_AV_MAX_ITEM_BYTES) continue;
+        items[k] = {
+          name: String(rec.name || k),
+          url,
+          updatedAt: Number(rec.updatedAt) || 0,
+          accessedAt: Number(rec.accessedAt) || Number(rec.updatedAt) || 0
+        };
+      }
+    } catch (err) {
+      if (typeof console !== 'undefined' && console.warn) console.warn('[ChordAssets] readNpcAvatarStore:', err);
+    }
+    return { schemaVersion: NPC_AV_SCHEMA_VER, items };
+  }
+  function _evictOldestNpcEntry(items, protectedKey) {
+    let oldestKey = '';
+    let oldestTs = Infinity;
+    const ks = Object.keys(items);
+    for (let i = 0; i < ks.length; i++) {
+      const k = ks[i];
+      if (k === protectedKey) continue;
+      const ts = Number(items[k].accessedAt || items[k].updatedAt || 0);
+      if (ts < oldestTs) {
+        oldestTs = ts;
+        oldestKey = k;
+      }
+    }
+    if (oldestKey) {
+      delete items[oldestKey];
+      return oldestKey;
+    }
+    return '';
+  }
+  function _persistNpcAvatarStore(store, protectedKey) {
+    const items = store.items;
+    const evicted = [];
+    while (Object.keys(items).length > NPC_AV_MAX_ENTRIES) {
+      const dropped = _evictOldestNpcEntry(items, protectedKey);
+      if (!dropped) break;
+      evicted.push(dropped);
+    }
+    let payload = JSON.stringify({ schemaVersion: NPC_AV_SCHEMA_VER, items });
+    while ((payload.length * 2) > NPC_AV_MAX_TOTAL_BYTES) {
+      const dropped = _evictOldestNpcEntry(items, protectedKey);
+      if (!dropped) {
+        return { ok: false, code: 'NPC_AVATAR_QUOTA_EXCEEDED', error: '路人头像存储总额超出 512KiB 上限。', evicted };
+      }
+      evicted.push(dropped);
+      payload = JSON.stringify({ schemaVersion: NPC_AV_SCHEMA_VER, items });
+    }
+    for (let attempt = 0; attempt < 8; attempt++) {
+      try {
+        if (!P.localStorage) return { ok: false, code: 'NPC_AVATAR_STORAGE_UNAVAILABLE', error: '当前环境不支持本地存储。', evicted };
+        P.localStorage.setItem(NPC_AV_KEY, payload);
+        return { ok: true, count: Object.keys(items).length, evicted };
+      } catch (err) {
+        const isQuota = !!(err && (err.name === 'QuotaExceededError' || err.code === 22 || err.code === 1014));
+        if (isQuota) {
+          const dropped = _evictOldestNpcEntry(items, protectedKey);
+          if (dropped) {
+            evicted.push(dropped);
+            payload = JSON.stringify({ schemaVersion: NPC_AV_SCHEMA_VER, items });
+            continue;
+          }
+        }
+        return {
+          ok: false,
+          code: isQuota ? 'NPC_AVATAR_QUOTA_EXCEEDED' : 'NPC_AVATAR_STORAGE_ERROR',
+          error: isQuota ? '浏览器本地存储配额不足，淘汰旧条目后仍无法写入。' : '写入本地存储失败，请稍后重试。',
+          evicted
+        };
+      }
+    }
+    return { ok: false, code: 'NPC_AVATAR_QUOTA_EXCEEDED', error: '浏览器本地存储配额不足，请清理旧头像后重试。', evicted };
+  }
+  function _dispatchNpcAvatarUpdated(detail) {
+    NPC_AV_VER += 1;
+    const payload = Object.assign({ key: NPC_AV_KEY, version: NPC_AV_VER, source: 'internal' }, detail || {});
+    try {
+      const EvCtor = P.CustomEvent || (typeof CustomEvent === 'function' ? CustomEvent : null);
+      if (EvCtor && typeof P.dispatchEvent === 'function') {
+        P.dispatchEvent(new EvCtor('nj:npc-avatar-updated', { detail: payload }));
+      }
+    } catch (err) {
+      if (typeof console !== 'undefined' && console.warn) console.warn('[ChordAssets] dispatchNpcAvatarUpdated:', err);
+    }
+    try {
+      if (P.ChordHost && P.ChordHost.events && typeof P.ChordHost.events.emit === 'function') {
+        P.ChordHost.events.emit('npc:avatar-updated', payload);
+      }
+    } catch (err) { void err; }
+    try { if (typeof schedule === 'function') schedule(true); } catch (err) { void err; }
+    return NPC_AV_VER;
+  }
+  function getNpcAvatar(rawName) {
+    const nk = normCharKey(rawName);
+    if (!nk) return '';
+    const store = _readNpcAvatarStore();
+    const rec = store.items[nk];
+    if (!rec || !isSafeRasterAvatarUrl(rec.url)) return '';
+    return rec.url;
+  }
+  function setNpcAvatar(rawName, rawUrl, opts) {
+    const displayName = String(rawName || '').trim();
+    const nk = normCharKey(displayName);
+    if (!nk) return { ok: false, code: 'NPC_AVATAR_INVALID_NAME', error: '角色名无效或包含保留键，无法保存。', evicted: [] };
+    const url = String(rawUrl || '').trim();
+    if (!url) return clearNpcAvatar(displayName);
+    if ((isBuiltinChar(nk) || isBuiltinChar(displayName)) && !(opts && opts.allowBuiltinOverride)) {
+      return { ok: false, code: 'BUILTIN_CHAR_PROTECTED', error: '命中原卡内置角色，需确认覆写', evicted: [] };
+    }
+    if (!isSafeRasterAvatarUrl(url)) return { ok: false, code: 'NPC_AVATAR_UNSAFE_URL', error: '头像地址不合法，仅允许安全 http(s)/相对路径或光栅 data:image。', evicted: [] };
+    if (url.length > NPC_AV_MAX_ITEM_BYTES) return { ok: false, code: 'NPC_AVATAR_TOO_LARGE', error: '单条头像超过 32KiB 上限，请压缩后再保存。', evicted: [] };
+    const store = _readNpcAvatarStore();
+    const now = Date.now();
+    store.items[nk] = { name: displayName, url, updatedAt: now, accessedAt: now };
+    const saved = _persistNpcAvatarStore(store, nk);
+    if (!saved.ok) return saved;
+    const ver = _dispatchNpcAvatarUpdated({ action: 'set', name: displayName, normKey: nk });
+    return { ok: true, key: nk, name: displayName, version: ver, count: saved.count, evicted: saved.evicted || [] };
+  }
+  function clearNpcAvatar(rawName) {
+    const displayName = String(rawName || '').trim();
+    const nk = normCharKey(displayName);
+    if (!nk) return { ok: false, code: 'NPC_AVATAR_INVALID_NAME', error: '角色名无效或包含保留键，无法清除。', evicted: [] };
+    const store = _readNpcAvatarStore();
+    const existed = Object.prototype.hasOwnProperty.call(store.items, nk);
+    if (existed) {
+      delete store.items[nk];
+      const saved = _persistNpcAvatarStore(store, '');
+      if (!saved.ok) return saved;
+      const ver = _dispatchNpcAvatarUpdated({ action: 'clear', name: displayName, normKey: nk });
+      return { ok: true, key: nk, removed: true, version: ver, count: saved.count, evicted: saved.evicted || [] };
+    }
+    return { ok: true, key: nk, removed: false, version: NPC_AV_VER, count: Object.keys(store.items).length, evicted: [] };
+  }
+  function listNpcAvatars() {
+    const store = _readNpcAvatarStore();
+    return Object.keys(store.items).map(k => ({
+      key: k,
+      name: store.items[k].name,
+      url: store.items[k].url,
+      updatedAt: store.items[k].updatedAt,
+      accessedAt: store.items[k].accessedAt
+    }));
+  }
+  function getNpcAvatarVersion() {
+    return NPC_AV_VER;
+  }
+  async function compressAvatarFile(file, opts) {
+    if (!file || typeof file !== 'object') return { ok: false, code: 'AVATAR_FILE_MISSING', error: '未选择图片文件。' };
+    if (Number(file.size) > AVATAR_FILE_MAX_BYTES) return { ok: false, code: 'AVATAR_FILE_TOO_LARGE', error: '原图超过 10MB 上限，请先裁剪后再试。' };
+    const fType = String(file.type || '').toLowerCase();
+    const fName = String(file.name || '');
+    if (fType === 'image/svg+xml' || /\.svg$/i.test(fName)) return { ok: false, code: 'AVATAR_UNSAFE_SVG', error: '禁止上传 SVG 格式，请改用 PNG/JPG/WebP。' };
+    const maxBytes = (opts && Number(opts.maxBytes) > 0) ? Number(opts.maxBytes) : NPC_AV_MAX_ITEM_BYTES;
+    const rawMaxDim = (opts && Number(opts.maxSide) > 0) ? Number(opts.maxSide)
+      : ((opts && Number(opts.maxDim) > 0) ? Number(opts.maxDim) : 256);
+    const maxDim = Math.max(32, Math.min(320, rawMaxDim));
+    const urlApi = (P && P.URL && typeof P.URL.createObjectURL === 'function') ? P.URL : (typeof URL !== 'undefined' ? URL : null);
+    let objUrl = '';
+    let bitmap = null;
+    const canvas = doc.createElement('canvas');
+    try {
+      let srcObj = null;
+      let iw = 0;
+      let ih = 0;
+      if (typeof P.createImageBitmap === 'function') {
+        try {
+          bitmap = await P.createImageBitmap(file);
+          srcObj = bitmap;
+          iw = bitmap.width || 0;
+          ih = bitmap.height || 0;
+        } catch (err) {
+          bitmap = null;
+        }
+      }
+      if (!srcObj) {
+        if (!urlApi || typeof urlApi.createObjectURL !== 'function') return { ok: false, code: 'AVATAR_DECODE_UNSUPPORTED' };
+        objUrl = urlApi.createObjectURL(file);
+        const ImgCtor = (P && typeof P.Image === 'function') ? P.Image : (typeof Image === 'function' ? Image : null);
+        if (!ImgCtor) return { ok: false, code: 'AVATAR_DECODE_UNSUPPORTED' };
+        srcObj = await new Promise((resolve, reject) => {
+          const im = new ImgCtor();
+          im.onload = () => (im.naturalWidth > 0 ? resolve(im) : reject(new Error('AVATAR_EMPTY_IMAGE')));
+          im.onerror = () => reject(new Error('AVATAR_IMAGE_LOAD_FAILED'));
+          im.src = objUrl;
+        });
+        iw = srcObj.naturalWidth || srcObj.width || 0;
+        ih = srcObj.naturalHeight || srcObj.height || 0;
+      }
+      if (iw <= 0 || ih <= 0) return { ok: false, code: 'AVATAR_EMPTY_IMAGE' };
+      const side = Math.max(1, Math.min(iw, ih));
+      const sx = Math.floor((iw - side) / 2);
+      const sy = Math.floor((ih - side) / 2);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return { ok: false, code: 'AVATAR_CANVAS_UNAVAILABLE' };
+      const dimSteps = [Math.max(1, Math.min(maxDim, side))];
+      if (dimSteps[0] > 192) dimSteps.push(192);
+      const qualities = [0.78, 0.68, 0.56, 0.45];
+      for (let d = 0; d < dimSteps.length; d++) {
+        const dim = dimSteps[d];
+        canvas.width = dim;
+        canvas.height = dim;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, dim, dim);
+        ctx.drawImage(srcObj, sx, sy, side, side, 0, 0, dim, dim);
+        for (let q = 0; q < qualities.length; q++) {
+          const out = canvas.toDataURL('image/jpeg', qualities[q]);
+          if (out && out.length <= maxBytes && isSafeRasterAvatarUrl(out)) {
+            return { ok: true, dataUrl: out, bytes: out.length, width: dim, height: dim, quality: qualities[q] };
+          }
+        }
+      }
+      return { ok: false, code: 'AVATAR_COMPRESS_TOO_LARGE' };
+    } catch (err) {
+      return { ok: false, code: 'AVATAR_COMPRESS_FAILED', detail: String(err && err.message || err || '') };
+    } finally {
+      canvas.width = 0;
+      canvas.height = 0;
+      if (bitmap && typeof bitmap.close === 'function') {
+        try { bitmap.close(); } catch (err) { void err; }
+      }
+      if (objUrl && urlApi && typeof urlApi.revokeObjectURL === 'function') {
+        try { urlApi.revokeObjectURL(objUrl); } catch (err) { void err; }
+      }
+    }
+  }
   function buildDiffUrls(n, key) {
-    const entry = resolveManEntry(n);
-    const canon = entry ? entry.name : String(n || '').trim();
+    const rawName = String(n || '').trim();
+    const defEntry = resolveDefaultManEntry(rawName);
+    const cusEntry = resolveCustomManEntry(rawName);
+    const canon = (defEntry && defEntry.name) || (cusEntry && cusEntry.name) || rawName;
     const k = key || '微笑';
-    const defFiles = (entry && entry.files) || (DEFAULT_MAN && DEFAULT_MAN[canon]) || {};
+    const defFiles = (defEntry && defEntry.files) || {};
     const infoM = resolveDiffAsset(canon, k, defFiles[k]);
     const infoS = resolveDiffAsset(canon, '微笑', defFiles['微笑']);
     const relM = infoM.relPath;
     const relS = infoS.relPath;
-    const uniq = buildFaceDirectChain(canon, k, defFiles);
+    const allowCustom = shouldPreferCustomMirror(rawName);
+    const officialChain = buildFaceDirectChain(canon, k, defFiles, { allowCustom: false });
+    const uniq = allowCustom ? buildFaceDirectChain(canon, k, defFiles, { allowCustom: true }) : officialChain;
     const assetKey = infoM.assetKey;
     const smileKey = infoS.assetKey;
+    const npcAv = getNpcAvatar(rawName);
+    if (npcAv) {
+      const npcChain = [npcAv].concat(officialChain.filter(u => u !== npcAv));
+      return {
+        primary: npcAv,
+        fallback: officialChain[0] || npcAv,
+        fallbacks: npcChain,
+        cachedUrl: npcAv,
+        assetKey,
+        relPath: relM,
+        fallbackKey: k !== '微笑' ? smileKey : '',
+        fallbackRelPath: k !== '微笑' ? relS : '',
+        allowCustomMirror: false,
+        isCustomNpcAvatar: true
+      };
+    }
     const cachedUrl = (assetCache && typeof assetCache.getSync === 'function')
       ? (assetCache.getSync(assetKey) || (k !== '微笑' ? assetCache.getSync(smileKey) : ''))
       : '';
+    const primary = cachedUrl || uniq[0] || '';
+    const isCustomPrimary = !!(allowCustom && CUSTOM_MAN_ROOT && primary.indexOf(CUSTOM_MAN_ROOT) === 0);
+    const fallback = isCustomPrimary
+      ? (officialChain[0] || uniq[1] || uniq[0] || '')
+      : (uniq[1] || officialChain[0] || uniq[0] || '');
     return {
-      primary: cachedUrl || uniq[0] || '',
-      fallback: uniq[1] || uniq[0] || '',
+      primary,
+      fallback,
       fallbacks: uniq,
       cachedUrl: cachedUrl || '',
       assetKey,
       relPath: relM,
       fallbackKey: k !== '微笑' ? smileKey : '',
-      fallbackRelPath: k !== '微笑' ? relS : ''
+      fallbackRelPath: k !== '微笑' ? relS : '',
+      allowCustomMirror: allowCustom,
+      isCustomNpcAvatar: false
     };
   }
   refreshDiffManifest(true);
   const onDiffBaseStorage = (ev) => {
-    if (!ev || !ev.key || ev.key === 'chord_diff_base') refreshDiffManifest(true);
+    if (!ev || !ev.key || ev.key === 'chord_diff_base') {
+      DIFF_BASE_VER += 1;
+      refreshDiffManifest(true);
+    }
+    if (!ev || !ev.key || ev.key === NPC_AV_KEY) {
+      NPC_AV_VER += 1;
+      schedule(true);
+    }
   };
-  const onDiffBaseUpdated = () => refreshDiffManifest(true);
+  const onDiffBaseUpdated = (ev) => {
+    const src = ev && ev.detail && ev.detail.source;
+    if (src === 'setDiffBase') { schedule(true); return; }
+    if (src !== 'assetCache') DIFF_BASE_VER += 1;
+    refreshDiffManifest(true);
+  };
+  const onNpcAvatarUpdated = (ev) => {
+    if (ev && ev.detail && ev.detail.source === 'internal') return;
+    NPC_AV_VER += 1;
+    schedule(true);
+  };
   try {
     if (typeof P.addEventListener === 'function') {
       P.addEventListener('storage', onDiffBaseStorage);
       P.addEventListener('nj:diff-base-updated', onDiffBaseUpdated);
+      P.addEventListener('nj:npc-avatar-updated', onNpcAvatarUpdated);
     }
   } catch (e) {}
   function pickDiff(name, raw, s) {
@@ -1897,16 +2396,16 @@
   function getUserAvatarUrl(s) {
     try {
       const ls = (P.localStorage.getItem(USER_AV_KEY) || '').trim();
-      if (ls && /^(data:image\/|https?:\/\/|\/)/i.test(ls)) return ls;
+      if (ls && isSafeRasterAvatarUrl(ls)) return ls;
     } catch (e) {}
     try {
       const mvuAv = String(czUn(s && s['主角'] && s['主角']['头像'], '')).trim();
-      if (mvuAv && /^(data:image\/|https?:\/\/|\/)/i.test(mvuAv)) return mvuAv;
+      if (mvuAv && isSafeRasterAvatarUrl(mvuAv)) return mvuAv;
     } catch (e) {}
     try {
       const uImg = doc.querySelector('#chat .mes[is_user="true"] .avatar img, #user_avatar_block .avatar.selected img, #user_avatar_block .avatar img');
       const src = uImg && (uImg.currentSrc || uImg.getAttribute('src') || '');
-      if (src && !/\/img\/ai4\.png$/i.test(src)) return src;
+      if (src && !/\/img\/ai4\.png$/i.test(src) && isSafeRasterAvatarUrl(src)) return src;
     } catch (e) {}
     return '';
   }
@@ -1924,7 +2423,8 @@
     } catch (e) {}
   }
   function setHeroAvatarShared(url) {
-    const val = String(url || '').trim();
+    const raw = String(url || '').trim();
+    const val = (raw && isSafeRasterAvatarUrl(raw)) ? raw : '';
     try {
       if (val) P.localStorage.setItem(USER_AV_KEY, val);
       else P.localStorage.removeItem(USER_AV_KEY);
@@ -2054,7 +2554,7 @@
         if (seal.textContent !== ch0) seal.textContent = ch0;
       }
       if (!img) return;
-      const entry = resolveManEntry(n);
+      const entry = resolveDefaultManEntry(n) || resolveCustomManEntry(n);
       const files = entry ? entry.files : null;
       const canon = entry ? entry.name : n;
       const key = d || '微笑';
@@ -2064,7 +2564,8 @@
         return;
       }
       const faceKey = canon + ':' + key;
-      const sig = faceKey + '@' + MAN_VER + '@' + CUSTOM_ROOT_STATE;
+      const srcVer = DIFF_BASE_VER + ':' + NPC_AV_VER + ':' + CUSTOM_ROOT_STATE;
+      const sig = faceKey + '@' + MAN_VER + '@' + srcVer;
       const existingPic = img.querySelector('img[data-cz-face-img="1"], img.cz-face-img');
       const existingFaceKey = existingPic
         ? (existingPic.dataset.czFaceKey || (existingPic.dataset.czChar && existingPic.dataset.czKey ? (existingPic.dataset.czChar + ':' + existingPic.dataset.czKey) : ''))
@@ -2077,27 +2578,58 @@
           (existingPic.alt === canon && (f.dataset.moodName || '微笑') === key)
         ))
       );
-      if (isSameFace && existingPic.complete && existingPic.naturalWidth > 0) {
-        // 已存在同角色/同差分且已成功解码的 <img>（含 blob: URL），直接早退保留，不因 MAN_VER 变化洗掉
+      const isSameSrcVer = !!(existingPic && existingPic.dataset.czSrcVer === srcVer);
+      if (isSameFace && isSameSrcVer && existingPic.complete && existingPic.naturalWidth > 0) {
+        // 仅在同角色/同差分且图床/路人头像版本未变时早退保留，切源或换头像立即打破早退重刷
         img.style.backgroundImage = '';
         existingPic.style.display = '';
         existingPic.dataset.czFaceKey = faceKey;
         existingPic.dataset.czChar = canon;
         existingPic.dataset.czKey = key;
+        existingPic.dataset.czSrcVer = srcVer;
         f.dataset.czFaceKey = faceKey;
         f.dataset.czd = sig;
         f.dataset.czCharPrev = canon;
         setFaceDiffClass(f, true);
         return;
       }
-      if (isSameFace && (existingPic.getAttribute('src') || '') && !existingPic.complete && typeof existingPic.onload === 'function') {
-        // 同角色/同差分正在加载中且事件未丢，保持现状不中断
+      if (isSameFace && isSameSrcVer && (existingPic.getAttribute('src') || '') && !existingPic.complete && typeof existingPic.onload === 'function') {
         f.dataset.czFaceKey = faceKey;
         f.dataset.czd = sig;
         return;
       }
       f.dataset.czFaceKey = faceKey;
       f.dataset.czd = sig;
+      const npcAvUrl = getNpcAvatar(n);
+      if (npcAvUrl) {
+        img.style.backgroundImage = '';
+        if (f.dataset.czCharPrev && f.dataset.czCharPrev !== canon) setFaceDiffClass(f, false);
+        f.dataset.czCharPrev = canon;
+        let picNpc = existingPic;
+        if (!picNpc) {
+          picNpc = doc.createElement('img');
+          picNpc.className = 'cz-face-img cz-face-avatar';
+          picNpc.dataset.czFaceImg = '1';
+          picNpc.decoding = 'async';
+          img.appendChild(picNpc);
+        }
+        picNpc.alt = canon;
+        picNpc.style.display = '';
+        picNpc.dataset.czFaceKey = faceKey;
+        picNpc.dataset.czChar = canon;
+        picNpc.dataset.czKey = key;
+        picNpc.dataset.czSrcVer = srcVer;
+        picNpc.dataset.czAssetKey = '';
+        picNpc.dataset.czDirectUrl = npcAvUrl;
+        const npcOfficialFb = buildFaceDirectChain(canon, key, files, { allowCustom: false }).filter(u => u && u !== npcAvUrl);
+        picNpc.dataset.czFb = npcOfficialFb.join('|');
+        setFaceDiffClass(f, false);
+        bindFaceImgLifecycle(f, picNpc, faceKey);
+        picNpc.src = npcAvUrl;
+        if (picNpc.complete && picNpc.naturalWidth > 0 && typeof picNpc.onload === 'function') picNpc.onload();
+        return;
+      }
+      const allowCustom = shouldPreferCustomMirror(n);
       const infoM = resolveDiffAsset(canon, key, files && files[key]);
       const infoS = resolveDiffAsset(canon, '微笑', files && files['微笑']);
       const assetKey = infoM.assetKey;
@@ -2109,8 +2641,8 @@
       if (fbKey) { f.dataset.czAssetFbKey = fbKey; f.dataset.czAssetFbRel = fbRel; }
       else { delete f.dataset.czAssetFbKey; delete f.dataset.czAssetFbRel; }
 
-      // 无论 manifest 是否命中，均构造直连 HTTPS + hf-mirror/huggingface + 本地回退链
-      const directChain = buildFaceDirectChain(canon, key, files);
+      // 按 CUSTOM_MAN 命中门控构造直连 HTTPS + 本地 + HF 回退链
+      const directChain = buildFaceDirectChain(canon, key, files, { allowCustom });
       if (!directChain.length) {
         clearFaceImgBox(f, img);
         f.dataset.czCharPrev = canon;
@@ -2138,6 +2670,7 @@
       pic.dataset.czFaceKey = faceKey;
       pic.dataset.czChar = canon;
       pic.dataset.czKey = key;
+      pic.dataset.czSrcVer = srcVer;
       pic.dataset.czAssetKey = assetKey;
       pic.dataset.czDirectUrl = directFirst;
       pic.dataset.czFb = fallbackList.join('|');
@@ -2169,6 +2702,7 @@
       }
       assetCache.resolve(assetKey, {
         relPath,
+        allowCustomMirror: allowCustom,
         fallbackKeys: fbKey ? [{ assetKey: fbKey, relPath: fbRel }] : []
       }).then(res => {
         if (!res || !res.ok || !res.url) return;
@@ -2517,7 +3051,7 @@
   let _lastChordStat = null;
   let _lastChordUserName = '';
   function buildChordDiffFacade() {
-    const effRoot = getEffectiveDiffRoot();
+    const effRoot = getEffectiveDiffRoot(false);
     return {
       base: effRoot,
       defaultBase: GH_DIFF_DEFAULT,
@@ -2526,6 +3060,7 @@
       mirrors: GH_DIFF_MIRRORS.slice(),
       hfMirrors: HF_DIFF_MIRRORS.slice(),
       HERO_AVATAR_KEY: USER_AV_KEY,
+      NPC_AVATAR_KEY: NPC_AV_KEY,
       pickDiff: pickDiff,
       refresh: () => refreshDiffManifest(true),
       hydrateFaces: (rootEl, st) => {
@@ -2536,6 +3071,15 @@
       getHeroAvatar: (sd) => getUserAvatarUrl(sd || _lastChordStat),
       setHeroAvatar: (url) => setHeroAvatarShared(url),
       clearHeroAvatar: () => clearHeroAvatarShared(),
+      isSafeRasterAvatarUrl: isSafeRasterAvatarUrl,
+      normCharKey: normCharKey,
+      isBuiltinChar: isBuiltinChar,
+      getNpcAvatar: getNpcAvatar,
+      setNpcAvatar: setNpcAvatar,
+      clearNpcAvatar: clearNpcAvatar,
+      listNpcAvatars: listNpcAvatars,
+      getNpcAvatarVersion: getNpcAvatarVersion,
+      compressAvatarFile: compressAvatarFile,
       mapAlias: MAP_NAME_ALIAS,
       mapUrl: (dist) => (buildMapUrls(dist)[0] || ''),
       mapUrls: buildMapUrls,
@@ -2551,7 +3095,9 @@
           assetKey: res.assetKey || '',
           relPath: res.relPath || '',
           fallbackKey: res.fallbackKey || '',
-          fallbackRelPath: res.fallbackRelPath || ''
+          fallbackRelPath: res.fallbackRelPath || '',
+          allowCustomMirror: !!res.allowCustomMirror,
+          isCustomNpcAvatar: !!res.isCustomNpcAvatar
         };
       }
     };
@@ -2598,7 +3144,7 @@
     const sortedThemes = Array.from(_themes.values()).sort((a, b) => (b.priority || 50) - (a.priority || 50));
     const themeVer = sortedThemes.map(t => t.id).join(',');
     const tagVer = Array.from(_tagRenderers.keys()).join(',');
-    const manVer = (MAN ? '1' : '0') + ':' + MAN_VER + ':' + CUSTOM_ROOT_STATE;
+    const manVer = (DEFAULT_MAN ? '1' : '0') + ':' + MAN_VER + ':' + CUSTOM_ROOT_STATE + ':' + DIFF_BASE_VER + ':' + NPC_AV_VER;
     const stNameCached = getUserName(null);
     const activeThemeIds = new Set();
     let prev = null;
@@ -3890,6 +4436,16 @@
       return true;
     },
     HERO_AVATAR_KEY: USER_AV_KEY,
+    NPC_AVATAR_KEY: NPC_AV_KEY,
+    isSafeRasterAvatarUrl,
+    normCharKey,
+    isBuiltinChar,
+    getNpcAvatar,
+    setNpcAvatar,
+    clearNpcAvatar,
+    listNpcAvatars,
+    getNpcAvatarVersion,
+    compressAvatarFile,
     mapAlias: MAP_NAME_ALIAS,
     mapUrl: (dist) => (buildMapUrls(dist)[0] || ''),
     mapUrls: buildMapUrls,
@@ -3906,28 +4462,34 @@
       return {
         raw: (() => { try { return (P.localStorage.getItem('chord_diff_base') || '').trim(); } catch (e) { return ''; } })(),
         custom: getCustomDiffRoot(),
-        effective: getEffectiveDiffRoot(),
+        effective: getEffectiveDiffRoot(false),
         defaultBase: GH_DIFF_DEFAULT,
-        state: CUSTOM_ROOT_STATE
+        state: CUSTOM_ROOT_STATE,
+        version: DIFF_BASE_VER
       };
     },
     setDiffBase(url) {
       const raw = String(url || '').trim();
       const clean = sanitizeDiffBase(raw);
-      if (raw && !clean) return { ok: false, reason: 'invalid_mirror_url', effective: getEffectiveDiffRoot() };
+      if (raw && !clean) return { ok: false, code: 'DIFF_BASE_INVALID_URL', reason: 'invalid_mirror_url', effective: getEffectiveDiffRoot(false) };
       try {
         if (clean) P.localStorage.setItem('chord_diff_base', clean);
         else P.localStorage.removeItem('chord_diff_base');
-      } catch (e) {}
+      } catch (err) {
+        if (typeof console !== 'undefined' && console.warn) console.warn('[ChordAssets] setDiffBase storage:', err);
+      }
+      DIFF_BASE_VER += 1;
       _assetsCfg.diffLocalBase = (clean || GH_DIFF_DEFAULT).replace(/\/+$/, '');
       refreshDiffManifest(true);
       try {
         const EvCtor = P.CustomEvent || (typeof CustomEvent === 'function' ? CustomEvent : null);
         if (EvCtor && typeof P.dispatchEvent === 'function') {
-          P.dispatchEvent(new EvCtor('nj:diff-base-updated', { detail: { url: clean } }));
+          P.dispatchEvent(new EvCtor('nj:diff-base-updated', { detail: { url: clean, version: DIFF_BASE_VER, source: 'setDiffBase' } }));
         }
-      } catch (e) {}
-      return { ok: true, custom: clean, effective: getEffectiveDiffRoot() };
+      } catch (err) {
+        if (typeof console !== 'undefined' && console.warn) console.warn('[ChordAssets] setDiffBase event:', err);
+      }
+      return { ok: true, custom: clean, effective: getEffectiveDiffRoot(false), version: DIFF_BASE_VER };
     },
     resetDiffBase() {
       return assetsApi.setDiffBase('');
@@ -4812,6 +5374,7 @@
     try { P.removeEventListener('storage', onStorageUserAv); } catch (e) {}
     try { P.removeEventListener('storage', onDiffBaseStorage); } catch (e) {}
     try { P.removeEventListener('nj:diff-base-updated', onDiffBaseUpdated); } catch (e) {}
+    try { P.removeEventListener('nj:npc-avatar-updated', onNpcAvatarUpdated); } catch (e) {}
     P._czEventsBound = false;
     P._czUserAvStorageBound = false;
     try {
