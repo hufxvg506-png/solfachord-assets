@@ -65,11 +65,33 @@ function ultaResolveHost(explicitHost) {
   return localWin;
 }
 
+const ULTA_SAFE_DATA_IMG_RE = /^data:image\/(?:png|jpe?g|webp|gif|avif);base64,/i;
+function ultaSanitizePortraitUrl(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (/^data:image\/svg\+xml/i.test(s) || /^(?:javascript|vbscript):/i.test(s)) return '';
+  if (/^data:/i.test(s)) return ULTA_SAFE_DATA_IMG_RE.test(s) ? s : '';
+  if (/^(?:https?:\/\/|\/|blob:)/i.test(s)) return s;
+  return '';
+}
+
 function ultaCreateLegacySandbox(sink) {
   const host = ultaResolveHost();
   const sb = {
     parent: null, document: (host && host.document) || null, __ChordBoardFxPendingRecipes: Object.create(null),
-    ChordBoardFx: { registerBoardVfxRecipe(id, fn, juice) { if (id && typeof fn === 'function') sink[id] = { fn, juiceProfile: juice || null }; } },
+    ChordBoardFx: {
+      registerBoardVfxRecipe(id, fn, juice) {
+        if (!id || typeof fn !== 'function') return;
+        const wrapped = (ctx, boardApi, t, opts) => {
+          if (opts && typeof opts === 'object' && opts.portraitUrl) {
+            const safeUrl = ultaSanitizePortraitUrl(opts.portraitUrl);
+            if (safeUrl !== opts.portraitUrl) return fn(ctx, boardApi, t, { ...opts, portraitUrl: safeUrl });
+          }
+          return fn(ctx, boardApi, t, opts);
+        };
+        sink[id] = { fn: wrapped, juiceProfile: juice || null };
+      },
+    },
   };
   sb.parent = sb;
   return sb;
