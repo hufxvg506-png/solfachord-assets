@@ -4429,13 +4429,57 @@ if(typeof module!==U&&module.exports)module.exports=api;
     return '微笑';
   }
 
+  function unwrapDiffBase(v) {
+    if (typeof v === 'string') return v.trim();
+    if (v && typeof v === 'object') {
+      const picked = (typeof v.custom === 'string' && v.custom.trim())
+        || (typeof v.effective === 'string' && v.effective.trim())
+        || '';
+      return picked ? String(picked).trim() : '';
+    }
+    return '';
+  }
+
+  function sanitizeDiffBase(raw) {
+    const s = unwrapDiffBase(raw);
+    if (!s) return '';
+    if (/^(?:javascript|vbscript|data|file):/i.test(s)) return '';
+    if (/^https?:\/\/[^\s"'<>]+$/i.test(s) || /^\/(?!\/)[^\s"'<>]*$/.test(s)) {
+      return s.replace(/\/?$/, '/');
+    }
+    return '';
+  }
+
+  function isSafeTheaterImgUrl(u) {
+    const s = String(u || '').trim();
+    if (!s) return false;
+    if (/^data:image\/svg\+xml/i.test(s)) return false;
+    if (/^(?:javascript|vbscript|file):/i.test(s)) return false;
+    return true;
+  }
+
+  function getTheaterNpcAvatar(charName) {
+    const nm = String(charName || '').trim();
+    if (!nm) return '';
+    try {
+      const av = (P.ChordHost && P.ChordHost.assets && typeof P.ChordHost.assets.getNpcAvatar === 'function' && P.ChordHost.assets.getNpcAvatar(nm))
+        || (P.ChordDiff && typeof P.ChordDiff.getNpcAvatar === 'function' && P.ChordDiff.getNpcAvatar(nm))
+        || '';
+      const s = String(av || '').trim();
+      if (s && isSafeTheaterImgUrl(s) && !/^blob:/i.test(s)) return s;
+    } catch (err) { console.warn('[theater] getNpcAvatar:', err); }
+    return '';
+  }
+
   function resolveDiffSpriteUrls(charName, mood, mvuStat) {
     const urls = [];
     const push = (u) => {
       const s = String(u || '').trim();
-      if (s && urls.indexOf(s) < 0) urls.push(s);
+      if (s && isSafeTheaterImgUrl(s) && urls.indexOf(s) < 0) urls.push(s);
     };
     const m = mood || '微笑';
+    const npcAv = getTheaterNpcAvatar(charName);
+    if (npcAv) push(npcAv);
     try {
       if (P.ChordDiff && typeof P.ChordDiff.url === 'function') {
         const info = P.ChordDiff.url(charName, m, mvuStat);
@@ -4445,13 +4489,17 @@ if(typeof module!==U&&module.exports)module.exports=api;
           push(info.fallback);
         }
       }
-    } catch (_) {}
+    } catch (err) { console.warn('[theater] ChordDiff.url:', err); }
     let base = DIFF_CDN_DEFAULT;
     try {
-      const custom = (P.localStorage && P.localStorage.getItem('chord_diff_base') || '').trim();
-      if (custom) base = custom.replace(/\/?$/, '/');
-      else if (P.ChordDiff && P.ChordDiff.base) base = String(P.ChordDiff.base).replace(/\/?$/, '/');
-    } catch (_) {}
+      const hostBase = P.ChordHost && P.ChordHost.assets && typeof P.ChordHost.assets.getDiffBase === 'function'
+        ? sanitizeDiffBase(unwrapDiffBase(P.ChordHost.assets.getDiffBase()))
+        : '';
+      const custom = hostBase || sanitizeDiffBase(P.localStorage && P.localStorage.getItem('chord_diff_base'));
+      const diffBase = sanitizeDiffBase(unwrapDiffBase(P.ChordDiff && P.ChordDiff.base));
+      if (custom) base = custom;
+      else if (diffBase) base = diffBase;
+    } catch (err) { console.warn('[theater] resolveDiffBase:', err); }
     const encN = encodeURIComponent(charName);
     push(base + encN + '/' + encodeURIComponent(m) + '.webp');
     if (m !== '微笑') push(base + encN + '/' + encodeURIComponent('微笑') + '.webp');
@@ -4467,7 +4515,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
     const seen = new Set();
     const push = (u) => {
       const s = String(u || '').trim();
-      if (!s || /^blob:/i.test(s) || seen.has(s)) return;
+      if (!s || /^blob:/i.test(s) || !isSafeTheaterImgUrl(s) || seen.has(s)) return;
       seen.add(s);
       out.push(s);
     };
@@ -4477,7 +4525,6 @@ if(typeof module!==U&&module.exports)module.exports=api;
     const encM = encodeURIComponent(m);
     const encS = encodeURIComponent('微笑');
     const extraRoots = [
-      'https://hf-mirror.com/datasets/hufxvg506-png/solfachord-assets/resolve/main/',
       'https://huggingface.co/datasets/hufxvg506-png/solfachord-assets/resolve/main/',
       '/img/chord_diff/'
     ];
@@ -10545,12 +10592,27 @@ if(typeof module!==U&&module.exports)module.exports=api;
   doc.addEventListener('keydown', onKeyDown);
   doc.addEventListener('fullscreenchange', onFullscreenChange);
   doc.addEventListener('visibilitychange', onVisibilityChange);
+  function onTheaterAssetUpdated() {
+    if (_theaterCleaned || !state.open) return;
+    if (isBattleOverlayActive()) {
+      state.dirtyDuringBattle = true;
+      return;
+    }
+    renderStoryAndStage(true);
+    if (state.inspectChar) renderCharCard();
+  }
   if (P && typeof P.addEventListener === 'function') {
     P.addEventListener('resize', onViewportChange, { passive: true });
     P.addEventListener('popstate', onTheaterPopState);
     P.addEventListener('nj:battle-active', onBattleActiveEvent);
     P.addEventListener('nj:battle-overlay-changed', onBattleActiveEvent);
     P.addEventListener('nj:battle-modal-changed', onBattleModalChanged);
+    P.addEventListener('nj:diff-base-updated', onTheaterAssetUpdated);
+    P.addEventListener('nj:npc-avatar-updated', onTheaterAssetUpdated);
+  }
+  if (window !== P && typeof window.addEventListener === 'function') {
+    window.addEventListener('nj:diff-base-updated', onTheaterAssetUpdated);
+    window.addEventListener('nj:npc-avatar-updated', onTheaterAssetUpdated);
   }
   let _theaterCleaned = false;
   let _unsubHostBattleBus = null;
@@ -10728,6 +10790,12 @@ if(typeof module!==U&&module.exports)module.exports=api;
         P.removeEventListener('nj:battle-active', onBattleActiveEvent);
         P.removeEventListener('nj:battle-overlay-changed', onBattleActiveEvent);
         P.removeEventListener('nj:battle-modal-changed', onBattleModalChanged);
+        P.removeEventListener('nj:diff-base-updated', onTheaterAssetUpdated);
+        P.removeEventListener('nj:npc-avatar-updated', onTheaterAssetUpdated);
+      }
+      if (window !== P && typeof window.removeEventListener === 'function') {
+        window.removeEventListener('nj:diff-base-updated', onTheaterAssetUpdated);
+        window.removeEventListener('nj:npc-avatar-updated', onTheaterAssetUpdated);
       }
     } catch (_) {}
     try { if (typeof _unsubHostBattleBus === 'function') { _unsubHostBattleBus(); _unsubHostBattleBus = null; } } catch (_) {}
