@@ -42851,11 +42851,48 @@ st.textContent = stvImp([
 ].join('\n'));
 doc.head.appendChild(st);
 }
+const STV_SAFE_DATA_IMG_RE = /^data:image\/(?:png|jpe?g|webp|gif|avif);base64,/i;
+const STV_SVG_URL_RE = /\.svg(?:[?#].*)?$/i;
+function stvSanitizeAvatarUrl(raw) {
+const s = String(raw || '').trim();
+if (!s) return '';
+if (/^data:image\/svg\+xml/i.test(s) || /^(?:javascript|vbscript):/i.test(s)) return '';
+if (/^data:/i.test(s)) return STV_SAFE_DATA_IMG_RE.test(s) ? s : '';
+if (/^(?:https?:\/\/|\/)/i.test(s)) return STV_SVG_URL_RE.test(s) ? '' : s;
+if (/^blob:/i.test(s)) return s;
+return '';
+}
+function stvResolveNpcAvatar(name) {
+const rawNm = String(name || '').trim();
+if (!rawNm) return '';
+const baseNm = rawNm.replace(/(?:\s*#\d+|\s+\d+)$/, '').trim();
+const cands = baseNm && baseNm !== rawNm ? [rawNm, baseNm] : [rawNm];
+let cur = typeof globalThis !== 'undefined' ? globalThis : null;
+for (let d = 0; d < 8 && cur; d += 1) {
+try {
+const sources = [cur.ChordDiff, cur.ChordHost && cur.ChordHost.assets];
+for (let c = 0; c < cands.length; c += 1) {
+for (let i = 0; i < sources.length; i += 1) {
+const src = sources[i];
+if (!src || typeof src.getNpcAvatar !== 'function') continue;
+const hit = stvSanitizeAvatarUrl(src.getNpcAvatar(cands[c]));
+if (hit) return hit;
+}
+}
+const next = cur.parent;
+if (!next || next === cur || typeof next !== 'object') break;
+void next.document;
+cur = next;
+} catch (err) { void err; break; }
+}
+return '';
+}
 function stvAvatar(name, avatarUrl, border, bg, gold, size = 40) {
 const ch = stvEsc(String(name || '调').trim().charAt(0) || '调');
-if (avatarUrl) {
+const effUrl = stvSanitizeAvatarUrl(avatarUrl) || stvResolveNpcAvatar(name);
+if (effUrl) {
 return `<div style="width:${size}px!i;height:${size}px!i;border-radius:10px!i;border:1.5px solid ${border}
-!i;overflow:hidden!i;flex:0 0 auto!i;background:${bg}!i"><img src="${stvEsc(avatarUrl)}" alt="${stvEsc(name)}" style="width:100%!i;height:100%!i;object-fit:cover!i;
+!i;overflow:hidden!i;flex:0 0 auto!i;background:${bg}!i"><img src="${stvEsc(effUrl)}" alt="${stvEsc(name)}" style="width:100%!i;height:100%!i;object-fit:cover!i;
 display:block!i"/></div>`;
 }
 return `<div style="width:${size}px!i;height:${size}px!i;border-radius:10px!i;border:1.5px solid ${border}
@@ -50537,22 +50574,64 @@ best = cur; const next = cur.parent; if (!next || next === cur || typeof next !=
 }
 return pref || best;
 }
+const PAB_SAFE_DATA_IMG_RE = /^data:image\/(?:png|jpe?g|webp|gif|avif);base64,/i;
+const PAB_SVG_URL_RE = /\.svg(?:[?#].*)?$/i;
+function pabSanitizeUrl(raw) {
+const s = String(raw || '').trim();
+if (!s) return '';
+if (/^data:image\/svg\+xml/i.test(s) || /^(?:javascript|vbscript):/i.test(s)) return '';
+if (/^data:/i.test(s)) return PAB_SAFE_DATA_IMG_RE.test(s) ? s : '';
+if (/^(?:https?:\/\/|\/)/i.test(s)) return PAB_SVG_URL_RE.test(s) ? '' : s;
+if (/^blob:/i.test(s)) return s;
+return '';
+}
+function pabReadNpcAvatar(hostWin, nameKeys) {
+if (!hostWin) return '';
+const rawList = Array.isArray(nameKeys) ? nameKeys : [nameKeys];
+const cands = [];
+for (let i = 0; i < rawList.length; i += 1) {
+const rawNm = String(rawList[i] || '').trim();
+if (rawNm && !cands.includes(rawNm)) cands.push(rawNm);
+}
+for (let i = 0; i < rawList.length; i += 1) {
+const baseNm = String(rawList[i] || '').replace(/(?:\s*#\d+|\s+\d+)$/, '').trim();
+if (baseNm && !cands.includes(baseNm)) cands.push(baseNm);
+}
+if (!cands.length) return '';
+const sources = [hostWin.ChordDiff, hostWin.ChordHost && hostWin.ChordHost.assets];
+for (let c = 0; c < cands.length; c += 1) {
+for (let i = 0; i < sources.length; i += 1) {
+const src = sources[i];
+if (!src || typeof src.getNpcAvatar !== 'function') continue;
+try {
+const hit = pabSanitizeUrl(src.getNpcAvatar(cands[c]));
+if (hit) return hit;
+} catch (err) { void err; }
+}
+}
+return '';
+}
 const pabKey = (u) => (u && typeof u === 'object' ? String(u.charName || u.rawTeamKey || u.name || '').replace(/(?:\s*#\d+|\s+\d+)$/, '').trim() : '');
-const pabPush = (a, v) => { const s = String(v || '').trim(); if (s && !a.includes(s)) a.push(s); };
+const pabPush = (a, v) => { const s = pabSanitizeUrl(v); if (s && !a.includes(s)) a.push(s); };
 function pabFallbackUrls(hostWin, unit, nameKey, mood = '微笑') {
 const urls = [];
 if (unit) pabPush(urls, unit.avatarUrl || unit.portrait || unit.avatar || unit.portraitUrl);
-if (nameKey && !(unit && (unit.isSummon || unit.isGeneric))) {
+const rawNames = unit && typeof unit === 'object' ? [unit.rawTeamKey, unit.name, unit.charName, nameKey] : [nameKey];
+const npcAv = pabReadNpcAvatar(hostWin, rawNames);
+if (npcAv) pabPush(urls, npcAv);
+if (nameKey && (npcAv || !(unit && (unit.isSummon || unit.isGeneric)))) {
 try {
 const diff = hostWin && (hostWin.ChordDiff || (hostWin.ChordHost && hostWin.ChordHost.assets));
 if (unit && (unit.isHero || unit.rawTeamKey === '主角' || unit.id === 'hero') && diff && typeof diff.getHeroAvatar === 'function') {
-const hv = String(diff.getHeroAvatar(unit.statData) || '').trim();
+const hv = pabSanitizeUrl(diff.getHeroAvatar(unit.statData));
 if (hv.startsWith('data:image/')) pabPush(urls, hv);
 }
+if (!(unit && (unit.isSummon || unit.isGeneric))) {
 const info = diff && typeof diff.url === 'function' ? diff.url(nameKey, mood, unit && unit.statData) : null;
 if (info) {
 pabPush(urls, info.cachedUrl); pabPush(urls, info.primary); pabPush(urls, info.fallback);
 if (Array.isArray(info.fallbacks)) info.fallbacks.forEach((f) => pabPush(urls, f));
+}
 }
 } catch (err) { void err; }
 }
@@ -50573,7 +50652,8 @@ while (lru.size > maxEntries) { const old = lru.keys().next().value; evict(lru.g
 }
 function ensureEntry(unit) {
 if (disposed || !imgCtor) return null;
-const nk = pabKey(unit), mood = moodTracker.getMood(unit), ck = `${nk || (unit && unit.id) || ''}:${mood}`;
+const nk = pabKey(unit), rawNk = unit && typeof unit === 'object' ? String(unit.rawTeamKey || unit.name || '').trim() : '';
+const mood = moodTracker.getMood(unit), ck = `${rawNk || nk || (unit && unit.id) || ''}:${mood}`;
 if (lru.has(ck)) { const hit = lru.get(ck); touch(ck, hit); return hit; }
 const art = hostWin && hostWin.ChordArtAssets25D;
 const queue = (art && typeof art.resolveUrls === 'function' ? art.resolveUrls(unit, { mood }) : pabFallbackUrls(hostWin, unit, nk, mood)).slice();
@@ -50601,7 +50681,29 @@ ctx.lineWidth = overlay?.selectedUnitId === unit.id ? 2.5 : 1.75;
 ctx.beginPath(); ctx.arc(p.cx, cy, r, 0, Math.PI * 2); ctx.stroke(); ctx.lineWidth = 1;
 return true;
 }
-function dispose() { disposed = true; moodTracker.clear(); for (const e of lru.values()) evict(e); lru.clear(); }
+const invalidateEvents = ['nj:npc-avatar-updated', 'nj:diff-base-updated', 'nj:hero-avatar-updated'];
+const onAvatarInvalidate = () => {
+if (disposed) return;
+for (const e of lru.values()) evict(e);
+lru.clear();
+if (onImageReady) { try { onImageReady('invalidate'); } catch (err) { void err; } }
+};
+if (hostWin && typeof hostWin.addEventListener === 'function') {
+for (let i = 0; i < invalidateEvents.length; i += 1) {
+try { hostWin.addEventListener(invalidateEvents[i], onAvatarInvalidate); } catch (err) { void err; }
+}
+}
+function dispose() {
+disposed = true;
+if (hostWin && typeof hostWin.removeEventListener === 'function') {
+for (let i = 0; i < invalidateEvents.length; i += 1) {
+try { hostWin.removeEventListener(invalidateEvents[i], onAvatarInvalidate); } catch (err) { void err; }
+}
+}
+moodTracker.clear();
+for (const e of lru.values()) evict(e);
+lru.clear();
+}
 return {
 drawUnitToken, dispose,
 onEvents: (evs, sc) => moodTracker.onEvents(evs, sc),
