@@ -942,8 +942,25 @@ function artResolvePortraitCdnBase(hostWin) {
   return '';
 }
 const ART_HERO_AVATAR_KEY = 'st_chord_opening_avatar_v1';
+const ART_SINGLE_IMG_RE = /\.(?:png|jpe?g|webp|gif|bmp|svg|avif)(?:[?#].*)?$/i;
+const ART_SAFE_DATA_IMG_RE = /^data:image\/(?:png|jpe?g|webp|gif|avif);base64,/i;
 const ART_GENERIC_RE = new RegExp('^(?:ally|enemy|unit|npc|bot|dummy|test|mob|minion|boss|hero|foe)[_\\-\\s]?\\d*$|^[a-z]?\\d+$|'
   + '^(?:友军|敌军|测试|木桩|小怪|占位|星弦调律师|岚羽先遣卫|曜盾守望者|潮汐歌咏者|蚀音重甲兵|裂响弩手|霜骸策士|炽焰先锋)\\d*$', 'i');
+
+function artSanitizeAvatarUrl(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (/^data:image\/svg\+xml/i.test(s) || /^(?:javascript|vbscript):/i.test(s)) return '';
+  if (/^data:/i.test(s)) return ART_SAFE_DATA_IMG_RE.test(s) ? s : '';
+  if (/^(?:https?:\/\/|\/|blob:)/i.test(s)) return s;
+  return '';
+}
+function artSanitizeDiffBase(raw) {
+  const s = String(raw || '').trim();
+  if (!s || !/^(?:https?:\/\/|\/)/i.test(s)) return '';
+  if (/[?#]/.test(s) || ART_SINGLE_IMG_RE.test(s)) return '';
+  return `${s.replace(/\/+$/, '')}/`;
+}
 
 const artIsGenericName = (n) => { const s = String(n || '').trim(); return !s || ART_GENERIC_RE.test(s); };
 const artStripUnitSuffix = (r) => String(r || '').replace(/(?:\s*#\d+|\s+\d+)$/, '').trim();
@@ -972,10 +989,27 @@ function artReadLocalStorage(hostWin, key) {
 function artReadHeroCustomUrl(hostWin, st) {
   try {
     const diff = hostWin && (hostWin.ChordDiff || (hostWin.ChordHost && hostWin.ChordHost.assets));
-    if (diff && typeof diff.getHeroAvatar === 'function') { const u = String(diff.getHeroAvatar(st) || '').trim(); if (u.startsWith('data:image/')) return u; }
+    if (diff && typeof diff.getHeroAvatar === 'function') {
+      const u = artSanitizeAvatarUrl(diff.getHeroAvatar(st));
+      if (u.startsWith('data:image/')) return u;
+    }
   } catch (err) { void err; }
-  const raw = artReadLocalStorage(hostWin, ART_HERO_AVATAR_KEY);
+  const raw = artSanitizeAvatarUrl(artReadLocalStorage(hostWin, ART_HERO_AVATAR_KEY));
   return raw.startsWith('data:image/') ? raw : '';
+}
+function artReadNpcCustomUrl(hostWin, nameKey) {
+  const nm = String(nameKey || '').trim();
+  if (!hostWin || !nm) return '';
+  const sources = [hostWin.ChordDiff, hostWin.ChordHost && hostWin.ChordHost.assets];
+  for (let i = 0; i < sources.length; i += 1) {
+    const src = sources[i];
+    if (!src || typeof src.getNpcAvatar !== 'function') continue;
+    try {
+      const hit = artSanitizeAvatarUrl(src.getNpcAvatar(nm));
+      if (hit) return hit;
+    } catch (err) { void err; }
+  }
+  return '';
 }
 function artResolvePhaseColor(hostWin, phaseRaw, isEnemy) {
   const key = String(phaseRaw || '').trim().toLowerCase();
@@ -988,7 +1022,7 @@ function artResolvePhaseColor(hostWin, phaseRaw, isEnemy) {
   } catch (err) { void err; }
   return isEnemy ? '#f87171' : '#60a5fa';
 }
-const artPushUnique = (list, u) => { const s = String(u || '').trim(); if (s && !list.includes(s)) list.push(s); };
+const artPushUnique = (list, u) => { const s = artSanitizeAvatarUrl(u); if (s && !list.includes(s)) list.push(s); };
 function artResolveDiffEntry(hostWin, nameKey, mood = '微笑', st = null) {
   if (!hostWin || !nameKey || artIsGenericName(nameKey)) return null;
   try {
@@ -1007,12 +1041,17 @@ function artResolveDiffEntry(hostWin, nameKey, mood = '微笑', st = null) {
 }
 function artResolveCdnFallbackUrls(hostWin, nameKey, mood = '微笑') {
   if (!nameKey || artIsGenericName(nameKey)) return [];
-  const rawBase = artReadLocalStorage(hostWin, 'chord_diff_base') || artResolvePortraitCdnBase(hostWin);
-  if (!rawBase) return [];
-  const base = rawBase.replace(/\/?$/, '/');
-  const enc = encodeURIComponent(nameKey), urls = [];
-  artPushUnique(urls, `${base}${enc}/${encodeURIComponent(mood)}.webp`);
-  if (mood !== '微笑') artPushUnique(urls, `${base}${enc}/${encodeURIComponent('微笑')}.webp`);
+  const customBase = artSanitizeDiffBase(artReadLocalStorage(hostWin, 'chord_diff_base'));
+  const officialBase = artSanitizeDiffBase(artResolvePortraitCdnBase(hostWin));
+  const bases = [];
+  if (customBase) bases.push(customBase);
+  if (officialBase && !bases.includes(officialBase)) bases.push(officialBase);
+  if (!bases.length) return [];
+  const enc = encodeURIComponent(nameKey), encMood = encodeURIComponent(mood), encSmile = encodeURIComponent('微笑'), urls = [];
+  for (let i = 0; i < bases.length; i += 1) {
+    artPushUnique(urls, `${bases[i]}${enc}/${encMood}.webp`);
+    if (mood !== '微笑') artPushUnique(urls, `${bases[i]}${enc}/${encSmile}.webp`);
+  }
   return urls;
 }
 function artResolveTavernFallbackUrls(hostWin, nameKey) {
@@ -1133,6 +1172,11 @@ function artCreatePortraitProvider(options = {}) {
 
   registerPortraitResolver('unit-explicit', (u) => { const d = u && (u.avatarUrl || u.portrait || u.avatar || u.portraitUrl); return d ? [String(d).trim()] : []; }, 10);
   registerPortraitResolver('hero-custom', (u, c) => (artIsHeroUnit(u) ? [artReadHeroCustomUrl(c.hostWin, c.st)].filter(Boolean) : []), 20);
+  registerPortraitResolver('npc-custom', (u, c) => {
+    const npcUrl = artReadNpcCustomUrl(c.hostWin, c.nameKey);
+    if (npcUrl) c.hasNpcCustom = true;
+    return npcUrl ? [npcUrl] : [];
+  }, 25);
   registerPortraitResolver('chord-diff', (u, c) => {
     if (u && (u.isSummon || u.isGeneric)) return [];
     const r = artResolveDiffEntry(c.hostWin, c.nameKey, c.mood, c.st);
@@ -1149,7 +1193,7 @@ function artCreatePortraitProvider(options = {}) {
     const nameKey = artResolveUnitNameKey(unit);
     const mood = String(opts.mood || (unit && unit.mood) || '微笑');
     const st = opts.st || (unit && unit.statData) || null;
-    const ctx = { hostWin, nameKey, mood, st, diffRes: null };
+    const ctx = { hostWin, nameKey, mood, st, diffRes: null, hasNpcCustom: false };
     const urls = [];
     for (let i = 0; i < resolvers.length; i += 1) {
       try {
@@ -1158,7 +1202,7 @@ function artCreatePortraitProvider(options = {}) {
         else if (Array.isArray(res)) res.forEach((x) => artPushUnique(urls, x));
       } catch (err) { void err; }
     }
-    return { urls, nameKey, mood, diffRes: ctx.diffRes };
+    return { urls, nameKey, mood, diffRes: ctx.diffRes, hasNpcCustom: ctx.hasNpcCustom };
   }
 
   function resolveUrls(unit, opts = {}) {
@@ -1202,11 +1246,13 @@ function artCreatePortraitProvider(options = {}) {
 
     const assetCache = hostWin && hostWin.__chordAssetCacheV1;
     const diffRes = plan.diffRes;
-    if (diffRes && assetCache && typeof assetCache.resolve === 'function' && diffRes.assetKey && diffRes.relPath && firstUrl !== artReadHeroCustomUrl(hostWin)) {
-      Promise.resolve(assetCache.resolve(diffRes.assetKey, diffRes.relPath))
+    const isCustomInline = firstUrl.startsWith('data:image/') || plan.hasNpcCustom || firstUrl === artReadHeroCustomUrl(hostWin);
+    if (diffRes && assetCache && typeof assetCache.resolve === 'function' && diffRes.assetKey && diffRes.relPath && !isCustomInline) {
+      Promise.resolve(assetCache.resolve(diffRes.assetKey, { relPath: diffRes.relPath }))
         .then((r) => {
           if (disposed || entry.status === 'ready' || entry.status === 'evicted') return;
-          const nextUrl = (typeof r === 'string' ? r : r && (r.objectUrl || r.url)) || firstUrl;
+          const cand = artSanitizeAvatarUrl((typeof r === 'string' ? r : r && (r.objectUrl || r.url)) || '');
+          const nextUrl = cand || firstUrl;
           if (nextUrl.startsWith('blob:')) {
             entry.blobUrl = nextUrl;
             cache.registerBlob(nextUrl);
@@ -1265,7 +1311,26 @@ function artCreatePortraitProvider(options = {}) {
     return true;
   }
 
-  function dispose() { disposed = true; }
+  const onPortraitInvalidate = () => {
+    if (disposed) return;
+    try { if (cache && typeof cache.clear === 'function') cache.clear('portrait'); } catch (err) { void err; }
+    if (onReady) { try { onReady('invalidate', 'portrait'); } catch (err) { void err; } }
+  };
+  const invalidateEvents = ['nj:npc-avatar-updated', 'nj:diff-base-updated', 'nj:hero-avatar-updated'];
+  if (hostWin && typeof hostWin.addEventListener === 'function') {
+    for (let i = 0; i < invalidateEvents.length; i += 1) {
+      try { hostWin.addEventListener(invalidateEvents[i], onPortraitInvalidate); } catch (err) { void err; }
+    }
+  }
+
+  function dispose() {
+    disposed = true;
+    if (hostWin && typeof hostWin.removeEventListener === 'function') {
+      for (let i = 0; i < invalidateEvents.length; i += 1) {
+        try { hostWin.removeEventListener(invalidateEvents[i], onPortraitInvalidate); } catch (err) { void err; }
+      }
+    }
+  }
 
   return {
     getUnitPortrait,
