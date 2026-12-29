@@ -2701,6 +2701,14 @@ return T(()=>{P.ChordGaotianAudio=api}),api
       const nm = String(name || '').trim();
       if (!nm) return '';
       try {
+        const diffMod = (P && P.ChordDiff) || (typeof globalThis !== 'undefined' && globalThis.ChordDiff);
+        if (diffMod && typeof diffMod.url === 'function') {
+          const res = diffMod.url(nm, '微笑');
+          const picked = typeof res === 'string'
+            ? res
+            : (res && (res.primary || res.fallback || (Array.isArray(res.fallbacks) && res.fallbacks[0])));
+          if (picked) return String(picked).trim();
+        }
         if (host && typeof host.resolveAvatar === 'function') {
           const u = host.resolveAvatar(nm);
           if (u) return u;
@@ -2709,7 +2717,7 @@ return T(()=>{P.ChordGaotianAudio=api}),api
           const u = P.ChordHost.resolveAvatar(nm);
           if (u) return u;
         }
-      } catch (e) {}
+      } catch (_err) { void _err; }
       return '/img/chord_avatars/' + encodeURIComponent(nm) + '.png';
     }
 
@@ -5949,17 +5957,27 @@ const ChordGaotianCampPhone = (() => {
 
       function resolveAvatarSrc(name, explicit) {
         if (explicit) return explicit;
+        const nm = String(name || '').trim();
+        if (!nm) return '';
         try {
+          const diffMod = (P && P.ChordDiff) || (typeof globalThis !== 'undefined' && globalThis.ChordDiff);
+          if (diffMod && typeof diffMod.url === 'function') {
+            const res = diffMod.url(nm, '微笑');
+            const picked = typeof res === 'string'
+              ? res
+              : (res && (res.primary || res.fallback || (Array.isArray(res.fallbacks) && res.fallbacks[0])));
+            if (picked) return String(picked).trim();
+          }
           if (host && typeof host.resolveAvatar === 'function') {
-            const u = host.resolveAvatar(name);
+            const u = host.resolveAvatar(nm);
             if (u) return u;
           }
           if (P.ChordHost && typeof P.ChordHost.resolveAvatar === 'function') {
-            const u = P.ChordHost.resolveAvatar(name);
+            const u = P.ChordHost.resolveAvatar(nm);
             if (u) return u;
           }
-        } catch (e) {}
-        return '/img/chord_avatars/' + encodeURIComponent(String(name || '')) + '.png';
+        } catch (_err) { void _err; }
+        return '/img/chord_avatars/' + encodeURIComponent(nm) + '.png';
       }
 
       function fillChatInput(cardText, txId) {
@@ -7766,6 +7784,7 @@ const ChordGaotianActors = (function () {
         else if (res && typeof res === 'object') {
           pushUnique(res.primary);
           pushUnique(res.fallback);
+          if (Array.isArray(res.fallbacks)) res.fallbacks.forEach(pushUnique);
         }
       }
     } catch (e) {}
