@@ -207,6 +207,9 @@ body:has(> .nj-root[data-nj-statusbar="1"]) { margin: 0; padding: 4px 2px; backg
 .nj-portrait { position: relative; width: 82px; height: 82px; border: 1px solid var(--nj-line); background: var(--nj-chip); display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .nj-portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 20%; }
 .nj-portrait-char { font-family: var(--nj-serif); font-size: 30px; font-weight: 700; color: var(--nj-deep); }
+.nj-portrait-cam { position: absolute; right: 0; bottom: 0; z-index: 3; min-width: 32px; min-height: 32px; padding: 0; border: none; background: transparent; display: flex; align-items: flex-end; justify-content: flex-end; cursor: pointer; }
+.nj-portrait-cam-badge { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 6px 0 0 0; border-top: 1px solid var(--nj-line); border-left: 1px solid var(--nj-line); background: var(--nj-paper); color: var(--nj-deep); font-size: 12px; line-height: 1; opacity: 0.92; transition: opacity .15s, background .15s; }
+.nj-portrait-cam:hover .nj-portrait-cam-badge, .nj-portrait-cam:focus-visible .nj-portrait-cam-badge { opacity: 1; background: var(--nj-chip); outline: 2px solid var(--nj-main); outline-offset: -1px; }
 .nj-root[data-bone="nihong"] .nj-portrait-char { color: var(--nj-main); }
 .nj-mood-tag { width: 100%; text-align: center; font-size: 11px; font-weight: 600; padding: 1px 4px; border: 1px solid var(--nj-line); background: var(--nj-chip); color: var(--nj-ink); border-radius: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nj-ribbon { display: flex; gap: 6px; overflow-x: auto; padding: 7px 2px 2px; margin-top: 8px; border-top: 1px dashed var(--nj-line); }
@@ -316,6 +319,7 @@ body:has(> .nj-root[data-nj-statusbar="1"]) { margin: 0; padding: 4px 2px; backg
   .nj-stage-card { grid-template-columns: 64px minmax(0, 1fr); gap: 9px; }
   .nj-portrait-col { width: 64px; }
   .nj-portrait { width: 64px; height: 64px; }
+  .nj-portrait-cam { min-width: 44px; min-height: 44px; }
   .nj-portrait-char { font-size: 24px; }
   .nj-stats6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .nj-staff-bar { gap: 2px; }
@@ -3629,6 +3633,41 @@ if(typeof module!==U&&module.exports)module.exports=api;
     } catch (e) {}
     return '';
   }
+  var NPC_AVATAR_KEY = 'st_chord_npc_avatars_v1';
+  function readNpcAvatar(name) {
+    var nm = String(name == null ? '' : name).trim();
+    if (!nm) return '';
+    try { if (typeof nm.normalize === 'function') nm = nm.normalize('NFC'); } catch (_) {}
+    try {
+      var aApi = P && P.ChordHost && P.ChordHost.assets;
+      if (aApi && typeof aApi.getNpcAvatar === 'function') {
+        var r1 = aApi.getNpcAvatar(nm);
+        var u1 = safeImgUrl(r1 && typeof r1 === 'object' ? (r1.url || r1.dataUrl || r1.src || '') : r1);
+        if (u1) return u1;
+      }
+    } catch (_) {}
+    try {
+      if (P && P.ChordDiff && typeof P.ChordDiff.getNpcAvatar === 'function') {
+        var r2 = P.ChordDiff.getNpcAvatar(nm);
+        var u2 = safeImgUrl(r2 && typeof r2 === 'object' ? (r2.url || r2.dataUrl || r2.src || '') : r2);
+        if (u2) return u2;
+      }
+    } catch (_) {}
+    try {
+      var raw = P && P.localStorage ? P.localStorage.getItem(NPC_AVATAR_KEY) : '';
+      if (!raw && window !== P && window.localStorage) raw = window.localStorage.getItem(NPC_AVATAR_KEY);
+      if (raw) {
+        var box = JSON.parse(raw);
+        var items = (box && typeof box === 'object' && box.items && typeof box.items === 'object') ? box.items : box;
+        if (items && typeof items === 'object' && Object.prototype.hasOwnProperty.call(items, nm)) {
+          var ent = items[nm];
+          var u3 = safeImgUrl(ent && typeof ent === 'object' ? (ent.url || ent.dataUrl || ent.src || '') : ent);
+          if (u3) return u3;
+        }
+      }
+    } catch (_) {}
+    return '';
+  }
   function svgIcon(name, size) {
     var s = size || 12;
     var p = {
@@ -5203,6 +5242,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
       var _diffRes = (function () {
         var GH_DEF = 'https://cdn.jsdelivr.net/gh/hufxvg506-png/solfachord-assets@main/';
         var rawM = String(un(pInfo['当前情绪'], '微笑'));
+        var customNpcAv = readNpcAvatar(curN);
         var uniq = function (arr) {
           var out = [];
           for (var i = 0; i < arr.length; i++) {
@@ -5216,7 +5256,8 @@ if(typeof module!==U&&module.exports)module.exports=api;
           var dm0 = r.mood || '微笑';
           var defM0 = GH_DEF + encodeURIComponent(curN) + '/' + encodeURIComponent(dm0) + '.webp';
           var defS0 = GH_DEF + encodeURIComponent(curN) + '/' + encodeURIComponent('微笑') + '.webp';
-          var chain0 = uniq((Array.isArray(r.fallbacks) ? r.fallbacks : [r.primary, r.fallback]).concat([defM0, defS0]));
+          var baseArr0 = (Array.isArray(r.fallbacks) ? r.fallbacks : [r.primary, r.fallback]).concat([defM0, defS0]);
+          var chain0 = uniq((customNpcAv ? [customNpcAv] : []).concat(baseArr0));
           return { mood: dm0, primary: chain0[0] || defM0, fallbacks: chain0.slice(1) };
         }
         var rawBase = '';
@@ -5247,9 +5288,10 @@ if(typeof module!==U&&module.exports)module.exports=api;
         var encN = encodeURIComponent(curN), encM = encodeURIComponent(dm), encS = encodeURIComponent('微笑');
         var defM = GH_DEF + encN + '/' + encM + '.webp';
         var defS = GH_DEF + encN + '/' + encS + '.webp';
-        var chain = cleanBase && cleanBase !== GH_DEF
-          ? uniq([cleanBase + encN + '/' + encM + '.webp', cleanBase + encN + '/' + encS + '.webp', defM, defS])
-          : uniq([defM, defS]);
+        var chainBase = cleanBase && cleanBase !== GH_DEF
+          ? [cleanBase + encN + '/' + encM + '.webp', cleanBase + encN + '/' + encS + '.webp', defM, defS]
+          : [defM, defS];
+        var chain = uniq((customNpcAv ? [customNpcAv] : []).concat(chainBase));
         return { mood: dm, primary: chain[0], fallbacks: chain.slice(1) };
       })();
       var avUrl = safeImgUrl(_diffRes.primary), avFb = (_diffRes.fallbacks || []).map(safeImgUrl).filter(Boolean).join('|');
@@ -5260,6 +5302,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
             '<div class="nj-portrait">' +
               '<span class="nj-portrait-char">' + esc(curN.charAt(0)) + '</span>' +
               '<img class="nj-av-img" src="' + esc(avUrl) + '" data-fb="' + esc(avFb) + '" alt="' + esc(curN) + '" />' +
+              '<button type="button" class="nj-portrait-cam" data-act="open-npc-avatar" data-name="' + esc(curN) + '" title="设置「' + esc(curN) + '」自定义头像" aria-label="设置「' + esc(curN) + '」自定义头像"><span class="nj-portrait-cam-badge" aria-hidden="true">📷</span></button>' +
             '</div>' +
             '<span class="nj-mood-tag" title="当前情绪">' + esc(moodLabel) + '</span>' +
           '</div>' +
@@ -5561,6 +5604,20 @@ if(typeof module!==U&&module.exports)module.exports=api;
     if (act === 'force-open-battle') { forceOpenBattle(); return; }
     if (act === 'force-reset-battle') { forceResetBattle(); return; }
     if (act === 'open-camp') { openCamp(el.getAttribute('data-tab')); return; }
+    if (act === 'open-npc-avatar') {
+      var avName = String(el.getAttribute('data-name') || '').trim();
+      if (!avName) return;
+      var handled = false;
+      try {
+        var EvCtor = (P && typeof P.CustomEvent === 'function') ? P.CustomEvent : CustomEvent;
+        var evDetail = { name: avName, triggerEl: el, handled: false };
+        var evObj = new EvCtor('nj:open-npc-avatar-modal', { detail: evDetail, cancelable: true });
+        var notCanceled = P.dispatchEvent(evObj);
+        handled = (!notCanceled) || Boolean(evDetail.handled) || Boolean(P && P.document && P.document.getElementById('nj-npc-avatar-modal'));
+      } catch (_) {}
+      if (!handled) setToast('自定义头像弹窗尚未就绪，请检查「调律大本营 · 双页操作台」脚本是否已开启');
+      return;
+    }
   });
   var timer = null, mvuBound = false, mvuHandle = null;
   var dirtyDuringBattle = false, debouncedTimer = null;
@@ -5647,6 +5704,10 @@ if(typeof module!==U&&module.exports)module.exports=api;
     P.addEventListener('storage', onCalStorage);
     P.addEventListener('nj:hero-avatar-updated', onHeroAvatarUpdated);
     if (window !== P) window.addEventListener('nj:hero-avatar-updated', onHeroAvatarUpdated);
+    P.addEventListener('nj:npc-avatar-updated', onHeroAvatarUpdated);
+    if (window !== P) window.addEventListener('nj:npc-avatar-updated', onHeroAvatarUpdated);
+    P.addEventListener('nj:diff-base-updated', onHeroAvatarUpdated);
+    if (window !== P) window.addEventListener('nj:diff-base-updated', onHeroAvatarUpdated);
     P.addEventListener('tc:dice-rolled', onDiceRolled);
     P.addEventListener('nj:battle-overlay-changed', onBattleOverlayChanged);
     if (window.parent && window.parent !== P) window.parent.addEventListener('nj:battle-overlay-changed', onBattleOverlayChanged);
@@ -5689,6 +5750,10 @@ if(typeof module!==U&&module.exports)module.exports=api;
     try { P.removeEventListener('storage', onCalStorage); } catch (e) {}
     try { P.removeEventListener('nj:hero-avatar-updated', onHeroAvatarUpdated); } catch (e) {}
     try { if (window !== P) window.removeEventListener('nj:hero-avatar-updated', onHeroAvatarUpdated); } catch (e) {}
+    try { P.removeEventListener('nj:npc-avatar-updated', onHeroAvatarUpdated); } catch (e) {}
+    try { if (window !== P) window.removeEventListener('nj:npc-avatar-updated', onHeroAvatarUpdated); } catch (e) {}
+    try { P.removeEventListener('nj:diff-base-updated', onHeroAvatarUpdated); } catch (e) {}
+    try { if (window !== P) window.removeEventListener('nj:diff-base-updated', onHeroAvatarUpdated); } catch (e) {}
     try { P.removeEventListener('tc:dice-rolled', onDiceRolled); } catch (e) {}
     try { P.removeEventListener('nj:battle-overlay-changed', onBattleOverlayChanged); } catch (e) {}
     try { if (window.parent && window.parent !== P) window.parent.removeEventListener('nj:battle-overlay-changed', onBattleOverlayChanged); } catch (e) {}
