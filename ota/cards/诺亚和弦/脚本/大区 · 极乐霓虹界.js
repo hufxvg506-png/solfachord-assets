@@ -4593,7 +4593,27 @@ body.nj-neon-sd-open{ overflow:hidden; }
       const nm = String(name || '').trim();
       if (!nm) return [];
       const ex = String(expr || '微笑').trim() || '微笑';
-      return ['/img/chord_diff/' + nm + '/' + ex + '.webp', '/img/chord_diff/' + nm + '/微笑.webp'];
+      const list = [];
+      const pushUnique = u => {
+        const s = String(u || '').trim();
+        if (s && list.indexOf(s) < 0) list.push(s);
+      };
+      try {
+        const diffMod = (typeof P !== 'undefined' && P && P.ChordDiff) || (typeof globalThis !== 'undefined' && globalThis.ChordDiff);
+        if (diffMod && typeof diffMod.url === 'function') {
+          const u = diffMod.url(nm, ex);
+          if (typeof u === 'string') pushUnique(u);
+          else if (u && typeof u === 'object') {
+            pushUnique(u.primary);
+            pushUnique(u.fallback);
+            if (Array.isArray(u.fallbacks)) u.fallbacks.forEach(pushUnique);
+          }
+        }
+      } catch (_err) { void _err; }
+      const encNm = encodeURIComponent(nm);
+      pushUnique('/img/chord_diff/' + encNm + '/' + encodeURIComponent(ex) + '.webp');
+      pushUnique('/img/chord_diff/' + encNm + '/' + encodeURIComponent('微笑') + '.webp');
+      return list;
     }
 
     function ensureTrainPromptText(res, name, type) {
@@ -7288,10 +7308,27 @@ body.nj-neon-sd-open{ overflow:hidden; }
     function getNeonPortraitCandidates(name, expr) {
       const charName = String(name || '主角').trim() || '主角';
       const mood = String(expr || '微笑').trim() || '微笑';
-      return [
-        '/img/chord_diff/' + charName + '/' + mood + '.webp',
-        '/img/chord_diff/' + charName + '/微笑.webp'
-      ];
+      const list = [];
+      const pushUnique = u => {
+        const s = String(u || '').trim();
+        if (s && list.indexOf(s) < 0) list.push(s);
+      };
+      try {
+        const diffMod = (typeof P !== 'undefined' && P && P.ChordDiff) || (typeof globalThis !== 'undefined' && globalThis.ChordDiff);
+        if (diffMod && typeof diffMod.url === 'function') {
+          const u = diffMod.url(charName, mood);
+          if (typeof u === 'string') pushUnique(u);
+          else if (u && typeof u === 'object') {
+            pushUnique(u.primary);
+            pushUnique(u.fallback);
+            if (Array.isArray(u.fallbacks)) u.fallbacks.forEach(pushUnique);
+          }
+        }
+      } catch (_err) { void _err; }
+      const encName = encodeURIComponent(charName);
+      pushUnique('/img/chord_diff/' + encName + '/' + encodeURIComponent(mood) + '.webp');
+      pushUnique('/img/chord_diff/' + encName + '/' + encodeURIComponent('微笑') + '.webp');
+      return list;
     }
 
     /* >>> MODULE: 04_battle_stage.js >>> */
@@ -9028,6 +9065,7 @@ body.nj-neon-sd-open{ overflow:hidden; }
           else if (u && typeof u === 'object') {
             pushUnique(u.primary);
             pushUnique(u.fallback);
+            if (Array.isArray(u.fallbacks)) u.fallbacks.forEach(pushUnique);
           }
         }
       } catch (e) {}
