@@ -1802,13 +1802,9 @@ const ct=()=>c.currentTime,cs=k=>c&&c.state===(k?'running':'suspended')&&c[k?'su
 J=(v,p)=>{let r=1+(R()*2-1)*p;if(p===.04){if(M.abs(r-lp)<.015)r=1+(r>=1?-.025:.025);lp=r}return v*r},
 rmp=(g,to,d,e)=>c&&g&&T(()=>{const t=ct();g.cancelScheduledValues(t);S(g,X(1e-4,g.value),t);(e?E:L)(g,to,t+d)}),
 ac=()=>{
-const sfx=T(()=>P.ChordSfx25D);
-if(c&&c===T(()=>P.__chordSharedAudioCtx))return!mu&&cs(0),c;
-T(()=>sfx&&typeof sfx.unlock==='function'&&sfx.unlock());
-const shared=T(()=>P.__chordSharedAudioCtx);
-if(!shared||typeof shared.createGain!=='function')return null;
-return T(()=>{
-c=shared;const t=ct(),sr=c.sampleRate,cp=c.createDynamicsCompressor(),cv=new Float32Array(256);
+if(c)return!mu&&cs(0),c;
+const A=P.AudioContext||P.webkitAudioContext;return A&&T(()=>{
+c=new A();const t=ct(),sr=c.sampleRate,cp=c.createDynamicsCompressor(),cv=new Float32Array(256);
 ms=c.createGain();mg=ms.gain;S(mg,mu?1e-4:V,t);
 S(cp.threshold,-14,t);S(cp.knee,18,t);S(cp.ratio,6,t);S(cp.attack,.004,t);S(cp.release,.12,t);
 ms.connect(cp);cp.connect(c.destination);
@@ -1816,7 +1812,7 @@ sh=c.createWaveShaper();for(let i=0;i<256;i++)cv[i]=M.tanh(1.6*(i/128-1));sh.cur
 wB=c.createBuffer(1,sr,sr);pB=c.createBuffer(1,sr,sr);
 const wd=wB.getChannelData(0),pd=pB.getChannelData(0);let b=0;
 for(let i=0;i<sr;i++){const w=R()*2-1;wd[i]=w;b=.98*b+w*.18;pd[i]=X(-1,N(1,b+w*.22))}
-return!mu&&cs(0),c
+return c
 })||null
 },
 F=(t,d,f)=>{const n=c.createBiquadFilter(),q=n.frequency;n.type=FT[f[4]||0];S(q,f[0],t);f[3]&&E(q,f[3],t+d*.45);f[2]&&E(q,X(40,f[2]),t+d);f[1]&&S(n.Q,f[1],t);return n},
@@ -2705,6 +2701,14 @@ return T(()=>{P.ChordGaotianAudio=api}),api
       const nm = String(name || '').trim();
       if (!nm) return '';
       try {
+        const diffMod = (P && P.ChordDiff) || (typeof globalThis !== 'undefined' && globalThis.ChordDiff);
+        if (diffMod && typeof diffMod.url === 'function') {
+          const res = diffMod.url(nm, '微笑');
+          const picked = typeof res === 'string'
+            ? res
+            : (res && (res.primary || res.fallback || (Array.isArray(res.fallbacks) && res.fallbacks[0])));
+          if (picked) return String(picked).trim();
+        }
         if (host && typeof host.resolveAvatar === 'function') {
           const u = host.resolveAvatar(nm);
           if (u) return u;
@@ -2713,7 +2717,7 @@ return T(()=>{P.ChordGaotianAudio=api}),api
           const u = P.ChordHost.resolveAvatar(nm);
           if (u) return u;
         }
-      } catch (e) {}
+      } catch (_err) { void _err; }
       return '/img/chord_avatars/' + encodeURIComponent(nm) + '.png';
     }
 
@@ -3574,23 +3578,7 @@ const ChordGaotianCampPhone = (() => {
     const w = getWin();
     const h = getHost();
     const d = getDoc();
-    const gtSeed = { zoneId: 'gaotian_shrine_court', biomeId: 'gaotian_shrine_court' };
     try {
-      if (w && w.ChordHost25D && typeof w.ChordHost25D.openBattle === 'function') {
-        w.ChordHost25D.openBattle(gtSeed);
-        showToast('已开启高天符卡试合 2.5D 战盘');
-        return true;
-      }
-      if (w && w.ChordHostFacade25D && typeof w.ChordHostFacade25D.openBattle === 'function') {
-        w.ChordHostFacade25D.openBattle(gtSeed);
-        showToast('已开启高天符卡试合 2.5D 战盘');
-        return true;
-      }
-      if (w && typeof w.__njOpenBattle === 'function') {
-        w.__njOpenBattle(gtSeed);
-        showToast('已开启高天符卡试合 2.5D 战盘');
-        return true;
-      }
       if (w && w.ChordBattle && typeof w.ChordBattle.open === 'function') {
         w.ChordBattle.open();
         showToast('已开启高天符卡试合战盘');
@@ -4848,22 +4836,7 @@ const ChordGaotianCampPhone = (() => {
     }
 
     function seedGaotianLiveTiles(battle) {
-      let cells = [];
-      if (Array.isArray(battle.cells)) {
-        cells = battle.cells;
-      } else if (battle.cells && typeof battle.cells === 'object') {
-        cells = Object.entries(battle.cells)
-          .map(([k, c]) => {
-            if (!c || typeof c !== 'object') return null;
-            const m = /^\s*(-?\d+)\s*,\s*(-?\d+)\s*$/.exec(k);
-            const x = Number.isFinite(Number(c.x)) ? Number(c.x) : (m ? Number(m[1]) : 0);
-            const y = Number.isFinite(Number(c.y)) ? Number(c.y) : (m ? Number(m[2]) : 0);
-            return { x, y, cell: c };
-          })
-          .filter((item) => item && !item.cell.blocked)
-          .sort((a, b) => (a.x - b.x) || (a.y - b.y))
-          .map((item) => item.cell);
-      }
+      const cells = Array.isArray(battle.cells) ? battle.cells : [];
       if (cells.length < 3) return;
       const last = cells.length - 1;
       const mid = Math.floor(cells.length / 2);
@@ -4915,30 +4888,19 @@ const ChordGaotianCampPhone = (() => {
         cells[higanIdx].terrainDur = 99;
       }
 
-      // ⑤ 枯山水砂庭（2.5D 战盘优先在侧翼地块补禅庭，1D 兼容降级）
-      const boardTiles = battle.board25d && Array.isArray(battle.board25d.tiles) ? battle.board25d.tiles : null;
-      if (boardTiles && boardTiles.length >= 9) {
-        const flankTile = boardTiles.find(t => t && !t.terrain && !t.blocked && Number(t.x) <= 2);
-        if (flankTile) {
-          flankTile.terrain = '枯山水砂庭';
-          flankTile.terrainDur = 99;
-        }
-      } else if (cells.length >= 7 && cells[1] && !cells[1].terrain) {
+      // ⑤ 枯山水砂庭（若轨长 >= 7，在侧翼补 1 格禅庭）
+      if (cells.length >= 7 && cells[1] && !cells[1].terrain) {
         cells[1].terrain = '枯山水砂庭';
         cells[1].terrainDur = 99;
       }
     }
 
-    function triggerGhostLampDetonation(battle, cellIdx, cellPos) {
+    function triggerGhostLampDetonation(battle, cellIdx) {
       const all = [].concat(battle.allies || [], battle.enemies || []);
       let hits = 0;
-      const has2dOrigin = Boolean(cellPos && Number.isFinite(Number(cellPos.x)) && Number.isFinite(Number(cellPos.y)));
       all.forEach(u => {
         if (!u || u.hp <= 0) return;
-        const inRange = (has2dOrigin && u.pos && Number.isFinite(Number(u.pos.x)) && Number.isFinite(Number(u.pos.y)))
-          ? Math.max(Math.abs(Number(u.pos.x) - Number(cellPos.x)), Math.abs(Number(u.pos.y) - Number(cellPos.y))) <= 1
-          : Math.abs((u.cell || 0) - cellIdx) <= 1;
-        if (inRange) {
+        if (Math.abs((u.cell || 0) - cellIdx) <= 1) {
           const dmg = Math.max(4, Math.round((u.maxHp || 100) * 0.08));
           u.hp = Math.max(1, u.hp - Math.min(Math.max(0, u.hp - 1), dmg));
           if (!u.status) u.status = {};
@@ -4947,9 +4909,8 @@ const ChordGaotianCampPhone = (() => {
         }
       });
       if (hits > 0) {
-        playGaotianBattleFx('gt_kitsunebi', { toCell: cellIdx, toPos: cellPos || null, recipeId: 'backdoor_pure_danmaku' });
-        const posDesc = has2dOrigin ? `(${cellPos.x},${cellPos.y})` : `格${cellIdx}`;
-        pushLog(battle, `🏮 【引魂灯倒计时引爆】${posDesc}鬼火轰然绽裂！波及 ${hits} 名邻格单位（非致命魂灼 8% 并挂上「魂灼」）。`, 'env');
+        playGaotianBattleFx('gt_kitsunebi', { toCell: cellIdx, recipeId: 'backdoor_pure_danmaku' });
+        pushLog(battle, `🏮 【引魂灯倒计时引爆】格${cellIdx}鬼火轰然绽裂！波及 ${hits} 名邻格单位（非致命魂灼 8% 并挂上「魂灼」）。`, 'env');
       }
     }
 
@@ -5028,29 +4989,6 @@ const ChordGaotianCampPhone = (() => {
         id: GT_BATTLE_PACK_ID,
         name: '高天神原区 · 活地块 2.0 与神域战盘插件',
         version: '2.1.0',
-        districtRules: {
-          gaotian_shrine_law: {
-            id: 'gaotian_shrine_law',
-            zoneId: 'gaotian_shrine_court',
-            label: '高天神域法则',
-            tags: ['gaotian', 'shrine_court'],
-            auraSanBonus: 3,
-            mirrorReflectBps: 3500,
-          },
-        },
-        districtBone: {
-          id: 'gaotian_shrine_court',
-          biomeId: 'gaotian_shrine_court',
-          zoneId: 'gaotian_shrine_court',
-          name: '高天神原·神域庭院',
-          gridHint: '7x5',
-        },
-        reportAnchor: {
-          zoneId: 'gaotian_shrine_court',
-          title: '高天神原·符卡试合纪要',
-          tag: '神域战录',
-        },
-        cellTileResolver: resolveGaotianCellTile,
         cellVisuals: buildResolvedTileVisuals(isGlobalFxOff()),
         cellTileResolvers: {
           '高天神原区': { priority: 65, fn: resolveGaotianCellTile },
@@ -5329,9 +5267,6 @@ const ChordGaotianCampPhone = (() => {
 
     function resolveBattleRunner(runnerOverride) {
       if (runnerOverride && typeof runnerOverride.usePack === 'function') return runnerOverride;
-      if (P.ChordHost25D && typeof P.ChordHost25D.usePack === 'function') return P.ChordHost25D;
-      if (P.ChordHostFacade25D && typeof P.ChordHostFacade25D.usePack === 'function') return P.ChordHostFacade25D;
-      if (P.ChordBattleEngine && typeof P.ChordBattleEngine.usePack === 'function') return P.ChordBattleEngine;
       if (P.ChordRunner && typeof P.ChordRunner.usePack === 'function') return P.ChordRunner;
       if (host && host.battle && typeof host.battle.usePack === 'function') return host.battle;
       if (P.ChordHost && P.ChordHost.battle && typeof P.ChordHost.battle.usePack === 'function') return P.ChordHost.battle;
@@ -6022,17 +5957,27 @@ const ChordGaotianCampPhone = (() => {
 
       function resolveAvatarSrc(name, explicit) {
         if (explicit) return explicit;
+        const nm = String(name || '').trim();
+        if (!nm) return '';
         try {
+          const diffMod = (P && P.ChordDiff) || (typeof globalThis !== 'undefined' && globalThis.ChordDiff);
+          if (diffMod && typeof diffMod.url === 'function') {
+            const res = diffMod.url(nm, '微笑');
+            const picked = typeof res === 'string'
+              ? res
+              : (res && (res.primary || res.fallback || (Array.isArray(res.fallbacks) && res.fallbacks[0])));
+            if (picked) return String(picked).trim();
+          }
           if (host && typeof host.resolveAvatar === 'function') {
-            const u = host.resolveAvatar(name);
+            const u = host.resolveAvatar(nm);
             if (u) return u;
           }
           if (P.ChordHost && typeof P.ChordHost.resolveAvatar === 'function') {
-            const u = P.ChordHost.resolveAvatar(name);
+            const u = P.ChordHost.resolveAvatar(nm);
             if (u) return u;
           }
-        } catch (e) {}
-        return '/img/chord_avatars/' + encodeURIComponent(String(name || '')) + '.png';
+        } catch (_err) { void _err; }
+        return '/img/chord_avatars/' + encodeURIComponent(nm) + '.png';
       }
 
       function fillChatInput(cardText, txId) {
@@ -6059,24 +6004,13 @@ const ChordGaotianCampPhone = (() => {
 
       function launchBattle(encounterSeed) {
         close();
-        const seed25d = (encounterSeed && typeof encounterSeed === 'object')
-          ? Object.assign({ zoneId: 'gaotian_shrine_court', biomeId: 'gaotian_shrine_court' }, encounterSeed)
-          : { zoneId: 'gaotian_shrine_court', biomeId: 'gaotian_shrine_court' };
         try {
-          if (P.ChordHost25D && typeof P.ChordHost25D.openBattle === 'function') {
-            P.ChordHost25D.openBattle(seed25d);
-            return true;
-          }
-          if (P.ChordHostFacade25D && typeof P.ChordHostFacade25D.openBattle === 'function') {
-            P.ChordHostFacade25D.openBattle(seed25d);
-            return true;
-          }
           if (typeof P.__njOpenBattle === 'function') {
-            P.__njOpenBattle(seed25d);
+            P.__njOpenBattle(encounterSeed);
             return true;
           }
           if (host && host.battle && typeof host.battle.openBattle === 'function') {
-            host.battle.openBattle(seed25d);
+            host.battle.openBattle(encounterSeed);
             return true;
           }
         } catch (e) {}
@@ -7850,6 +7784,7 @@ const ChordGaotianActors = (function () {
         else if (res && typeof res === 'object') {
           pushUnique(res.primary);
           pushUnique(res.fallback);
+          if (Array.isArray(res.fallbacks)) res.fallbacks.forEach(pushUnique);
         }
       }
     } catch (e) {}
@@ -8177,9 +8112,6 @@ const ChordGaotianActors = (function () {
     function _gtCallBattlePack(action, packId) {
       const root = _gtGetHostRoot();
       const targets = [
-        root && root.ChordHost25D,
-        root && root.ChordHostFacade25D,
-        root && root.ChordBattleEngine,
         _gtLifecycleHost && _gtLifecycleHost.battle,
         _gtLifecycleHost && _gtLifecycleHost.board,
         root && root.ChordBattleBoard,
@@ -8187,17 +8119,11 @@ const ChordGaotianActors = (function () {
         root && root.ChordBattle,
         root && root.ChordGaotianBattle,
       ];
-      const arg = (action === 'usePack' && packId === GT_LC_PACK_ID && typeof buildGaotianPackDef === 'function')
-        ? buildGaotianPackDef()
-        : packId;
-      const seen = new Set();
       let invoked = 0;
       for (let i = 0; i < targets.length; i++) {
         const t = targets[i];
-        const key = (t && t.zones) || t;
-        if (t && typeof t[action] === 'function' && !seen.has(key)) {
-          seen.add(key);
-          _gtSafeCall(() => t[action](arg));
+        if (t && typeof t[action] === 'function') {
+          _gtSafeCall(() => t[action](packId));
           invoked += 1;
         }
       }
