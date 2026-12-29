@@ -363,10 +363,50 @@ function __skyShowFatal(msg) {
     'https://raw.githubusercontent.com/hufxvg506-png/solfachord-assets/main/',
     (function () { try { var P = safeParent(); if (P && P.location && P.location.origin && P.location.origin !== 'null') return String(P.location.origin).replace(/\/+$/, '') + '/img/chord_diff/'; } catch (e) {} return '/img/chord_diff/'; })()
   ];
+  function unwrapDiffBase(v) {
+    if (typeof v === 'string') return v.trim();
+    if (v && typeof v === 'object') {
+      var picked = (typeof v.custom === 'string' && v.custom.trim())
+        || (typeof v.effective === 'string' && v.effective.trim())
+        || '';
+      return picked ? String(picked).trim() : '';
+    }
+    return '';
+  }
+  function sanitizeDiffBase(raw) {
+    var s = unwrapDiffBase(raw);
+    if (!s) return '';
+    if (/^(?:javascript|vbscript|data|file):/i.test(s)) return '';
+    if (/^https?:\/\/[^\s"'<>]+$/i.test(s) || /^\/(?!\/)[^\s"'<>]*$/.test(s)) return s.replace(/\/?$/, '/');
+    return '';
+  }
+  function stripDataUrlsDeep(val) {
+    if (typeof val === 'string') return /^\s*data:(?:image|audio|video|application)\/[^;,]+(?:;[^,]*)?,/i.test(val) ? '' : val;
+    if (Array.isArray(val)) return val.map(stripDataUrlsDeep);
+    if (val && typeof val === 'object') {
+      var out = {};
+      Object.keys(val).forEach(function (k) {
+        if (k === 'avatarDataUrl') return;
+        out[k] = stripDataUrlsDeep(val[k]);
+      });
+      return out;
+    }
+    return val;
+  }
   function diffRoot() {
     var P = safeParent(), b = '';
-    var _cd = _resolveChordDiff(P); try { if (_cd && (_cd.base || _cd.baseUrl)) b = _cd.base || _cd.baseUrl; } catch (e) {}
-    if (!b) { try { b = (P.localStorage && P.localStorage.getItem('chord_diff_base') || '').trim(); } catch (e) {} }
+    try {
+      if (P && P.ChordHost && P.ChordHost.assets && typeof P.ChordHost.assets.getDiffBase === 'function') {
+        b = sanitizeDiffBase(unwrapDiffBase(P.ChordHost.assets.getDiffBase()));
+      }
+    } catch (e) { console.warn('[cabin] getDiffBase:', e); }
+    if (!b) {
+      var _cd = _resolveChordDiff(P);
+      try { if (_cd && (_cd.base || _cd.baseUrl)) b = sanitizeDiffBase(unwrapDiffBase(_cd.base || _cd.baseUrl)); } catch (e) { console.warn('[cabin] ChordDiff.base:', e); }
+    }
+    if (!b) {
+      try { b = sanitizeDiffBase(P.localStorage && P.localStorage.getItem('chord_diff_base')); } catch (e) { console.warn('[cabin] chord_diff_base:', e); }
+    }
     return (b || DIFF_MIRRORS[0]).replace(/\/?$/, '/');
   }
   function diffRoots() {
@@ -3831,7 +3871,7 @@ function __skyShowFatal(msg) {
     var avUrl = '';
     try { var avKey = (typeof AV_KEY === 'string' && AV_KEY) ? AV_KEY : 'st_chord_opening_avatar_v1'; avUrl = (typeof readHeroAvatarStorage === 'function' ? readHeroAvatarStorage() : '') || localStorage.getItem(avKey) || localStorage.getItem('nj_hero_avatar_v1') || ''; } catch (e) {}
     if (!avUrl && state && typeof state.avatarDataUrl === 'string') avUrl = state.avatarDataUrl;
-    var avHtml = avUrl && avUrl.indexOf('data:image/') === 0
+    var avHtml = avUrl && isSafeHeroDataUrl(avUrl)
       ? ('<img src="' + esc(avUrl) + '" alt="' + esc(hName) + '">')
       : esc(String(hName).slice(0, 1) || '旅');
     var summaryTxt = '【诺亚和弦 · 出征档案】\n'
@@ -4006,7 +4046,7 @@ function __skyShowFatal(msg) {
         out.heroStatus = ds.heroStatus || 'idle';
       }
     }
-    return JSON.stringify(out, null, 2);
+    return JSON.stringify(stripDataUrlsDeep(out), null, 2);
   }
   function syncInputsFromState() {
     var setV = function (id, val) { var el = byId(id); if (el) el.value = val == null ? '' : String(val); };
@@ -5249,7 +5289,7 @@ function __skyShowFatal(msg) {
     var cab = (window.__skyDraftCabin && typeof window.__skyDraftCabin.getCabin === 'function') ? window.__skyDraftCabin.getCabin() : null;
     var keepRawWorld = (cab && cab.worldEdited && typeof pkg.rawWorld === 'string' && byteLenUtf8(pkg.rawWorld) <= VAULT_MAX_RAW_BYTES) ? pkg.rawWorld : '';
     var keepRawHero = (cab && cab.heroEdited && typeof pkg.rawHero === 'string' && byteLenUtf8(pkg.rawHero) <= VAULT_MAX_RAW_BYTES) ? pkg.rawHero : '';
-    var v2Pkg = {
+    var v2Pkg = stripDataUrlsDeep({
       schema: 'noah_chord_vault_v2',
       saveVersion: 2,
       exportedAt: new Date().toISOString(),
@@ -5264,7 +5304,7 @@ function __skyShowFatal(msg) {
       customHookNote: (cab && typeof cab.customHookNote === 'string') ? cab.customHookNote : '',
       rawWorld: keepRawWorld,
       rawHero: keepRawHero
-    };
+    });
     if (byteLenUtf8(JSON.stringify(v2Pkg)) > VAULT_MAX_SLOT_BYTES) {
       v2Pkg.rawWorld = '';
       v2Pkg.rawHero = '';
@@ -5883,8 +5923,9 @@ function __skyShowFatal(msg) {
         } catch (e) {}
       }
     }
-    var b64 = bsUtf8ToB64Url(JSON.stringify(payloadObj));
-    return { code: 'NJBUILD1:' + b64 + '.' + bsCrc16(b64), data: payloadObj, summary: summarizeBuildObject(payloadObj) };
+    var cleanPayload = stripDataUrlsDeep(payloadObj);
+    var b64 = bsUtf8ToB64Url(JSON.stringify(cleanPayload));
+    return { code: 'NJBUILD1:' + b64 + '.' + bsCrc16(b64), data: cleanPayload, summary: summarizeBuildObject(cleanPayload) };
   }
   function decodeBuildShareCode(rawText) {
     var txt = String(rawText || '').trim();
@@ -6280,6 +6321,37 @@ function __skyShowFatal(msg) {
     });
   });
   var AV_KEY = 'st_chord_opening_avatar_v1';
+  var AV_MAX_FILE_BYTES = 10 * 1024 * 1024;
+  function isSafeHeroDataUrl(u) {
+    if (typeof u !== 'string') return false;
+    var s = u.trim();
+    if (!s || /^data:image\/svg\+xml/i.test(s)) return false;
+    return /^data:image\/(?:png|jpe?g|webp|gif|avif|bmp)(?:;[^,]*)?,/i.test(s);
+  }
+  function showAvatarErrorToast(msg) {
+    var text = String(msg || '头像处理失败，请更换图片重试');
+    try {
+      if (typeof showRestoreToast === 'function') { showRestoreToast(text, 'err'); return; }
+    } catch (e) { console.warn('[cabin] showRestoreToast:', e); }
+    try {
+      var P0 = safeParent();
+      if (P0 && P0.toastr && typeof P0.toastr.error === 'function') { P0.toastr.error(text); return; }
+      if (typeof toastr !== 'undefined' && toastr && typeof toastr.error === 'function') { toastr.error(text); return; }
+    } catch (e) { console.warn('[cabin] toastr:', e); }
+    try {
+      var el = document.getElementById('njCabinAvatarToast');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'njCabinAvatarToast';
+        el.style.cssText = 'position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:999999;background:#2a1215;color:#ffd6d6;border:1px solid #d94c57;padding:8px 14px;border-radius:8px;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.45);pointer-events:none;';
+        document.body.appendChild(el);
+      }
+      el.textContent = text;
+      el.style.display = 'block';
+      clearTimeout(el._t);
+      el._t = setTimeout(function () { if (el) el.style.display = 'none'; }, 3600);
+    } catch (e2) { console.warn('[cabin] avatar toast dom:', e2); }
+  }
   function getAvatarTopWin() {
     try { if (window.top && window.top.localStorage) return window.top; } catch (e) {}
     try { var P0 = safeParent(); if (P0 && P0.localStorage) return P0; } catch (e) {}
@@ -6287,48 +6359,87 @@ function __skyShowFatal(msg) {
   }
   function readHeroAvatarStorage() {
     var topW = getAvatarTopWin();
-    try { var v = topW.localStorage.getItem(AV_KEY); if (v && v.indexOf('data:image/') === 0) return v; } catch (e) {}
-    try { if (topW !== window && window.localStorage) { var v2 = window.localStorage.getItem(AV_KEY); if (v2 && v2.indexOf('data:image/') === 0) return v2; } } catch (e) {}
+    try { var v = topW.localStorage.getItem(AV_KEY); if (isSafeHeroDataUrl(v)) return v; } catch (e) { console.warn('[cabin] readHeroAvatar top:', e); }
+    try { if (topW !== window && window.localStorage) { var v2 = window.localStorage.getItem(AV_KEY); if (isSafeHeroDataUrl(v2)) return v2; } } catch (e) { console.warn('[cabin] readHeroAvatar self:', e); }
     return '';
   }
   function writeHeroAvatarStorage(dataUrl) {
-    var val = (typeof dataUrl === 'string' && dataUrl.indexOf('data:image/') === 0) ? dataUrl : '';
+    var val = isSafeHeroDataUrl(dataUrl) ? dataUrl : '';
     var topW = getAvatarTopWin();
-    try { if (val) topW.localStorage.setItem(AV_KEY, val); else topW.localStorage.removeItem(AV_KEY); } catch (e) {}
-    try { if (topW !== window && window.localStorage) { if (val) window.localStorage.setItem(AV_KEY, val); else window.localStorage.removeItem(AV_KEY); } } catch (e) {}
+    try { if (val) topW.localStorage.setItem(AV_KEY, val); else topW.localStorage.removeItem(AV_KEY); } catch (e) { console.warn('[cabin] writeHeroAvatar top:', e); }
+    try { if (topW !== window && window.localStorage) { if (val) window.localStorage.setItem(AV_KEY, val); else window.localStorage.removeItem(AV_KEY); } } catch (e) { console.warn('[cabin] writeHeroAvatar self:', e); }
     var emitWin = function (w) {
       if (!w || typeof w.dispatchEvent !== 'function') return;
       var Ctor = w.CustomEvent || CustomEvent;
-      try { w.dispatchEvent(new Ctor('nj:hero-avatar-updated', { detail: { dataUrl: val } })); } catch (e) {}
+      try { w.dispatchEvent(new Ctor('nj:hero-avatar-updated', { detail: { dataUrl: val } })); } catch (e) { console.warn('[cabin] emit hero avatar:', e); }
     };
     emitWin(topW);
     if (topW !== window) emitWin(window);
   }
   function compressHeroAvatarFile(file, cb) {
+    if (!file) { cb(''); return; }
+    if (typeof file.size === 'number' && file.size > AV_MAX_FILE_BYTES) {
+      showAvatarErrorToast('头像文件超过 10MB 上限，请先压缩或换一张图片');
+      cb('');
+      return;
+    }
+    var fType = String(file.type || '').toLowerCase();
+    var fName = String(file.name || '').toLowerCase();
+    if (fType.indexOf('svg') >= 0 || /\.svg$/i.test(fName)) {
+      showAvatarErrorToast('不支持 SVG 格式头像，请上传 PNG/JPG/WebP 图片');
+      cb('');
+      return;
+    }
     var rd = new FileReader();
     rd.onload = function (ev) {
       var raw = ev && ev.target && ev.target.result ? String(ev.target.result) : '';
-      if (!raw) { cb(''); return; }
+      if (!isSafeHeroDataUrl(raw)) {
+        showAvatarErrorToast('图片格式不受支持或包含不安全内容，请上传 PNG/JPG/WebP');
+        cb('');
+        return;
+      }
       var img = new Image();
       img.onload = function () {
+        var canvas = document.createElement('canvas');
         try {
           var iw = img.naturalWidth || img.width || 320, ih = img.naturalHeight || img.height || 320;
           var side = Math.max(1, Math.min(iw, ih)), sx = Math.floor((iw - side) / 2), sy = Math.floor((ih - side) / 2);
           var dim = Math.max(1, Math.min(320, side));
-          var canvas = document.createElement('canvas');
           canvas.width = dim; canvas.height = dim;
           var ctx = canvas.getContext('2d');
-          if (!ctx) { cb(raw); return; }
+          if (!ctx) {
+            showAvatarErrorToast('浏览器无法初始化画布，头像压缩失败');
+            cb('');
+            return;
+          }
           ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, dim, dim);
           ctx.drawImage(img, sx, sy, side, side, 0, 0, dim, dim);
           var out = canvas.toDataURL('image/jpeg', 0.82);
-          cb((out && out.indexOf('data:image/') === 0) ? out : raw);
-        } catch (err) { cb(raw); }
+          if (isSafeHeroDataUrl(out)) {
+            cb(out);
+          } else {
+            showAvatarErrorToast('头像编码失败，请更换图片重试');
+            cb('');
+          }
+        } catch (err) {
+          console.warn('[cabin] compressHeroAvatarFile:', err);
+          showAvatarErrorToast('头像压缩失败，请更换图片重试');
+          cb('');
+        } finally {
+          canvas.width = 0;
+          canvas.height = 0;
+        }
       };
-      img.onerror = function () { cb(raw); };
+      img.onerror = function () {
+        showAvatarErrorToast('图片解码失败，请上传有效的图片文件');
+        cb('');
+      };
       img.src = raw;
     };
-    rd.onerror = function () { cb(''); };
+    rd.onerror = function () {
+      showAvatarErrorToast('读取头像文件失败，请重试');
+      cb('');
+    };
     rd.readAsDataURL(file);
   }
   onById('skyShell', 'click', function (e) {
