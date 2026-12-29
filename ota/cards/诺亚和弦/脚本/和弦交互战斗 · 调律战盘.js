@@ -44785,7 +44785,8 @@ function _readAiCastGate(conds) { if (!conds || typeof conds !== 'object') retur
 .njb-avatar img.njb-diff-img {
   position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%;
 }
-.njb-avatar img.njb-hero-custom-img {
+.njb-avatar img.njb-hero-custom-img,
+.njb-avatar img.njb-npc-custom-img {
   object-fit: cover; object-position: center;
 }
 .njb-avatar-mood {
@@ -49653,6 +49654,50 @@ body:has(#${OVERLAY_ID} .njb-rogue-draft-mask, #${OVERLAY_ID} .njb-rogue-drawer-
   }
 
   const HERO_CUSTOM_AVATAR_KEY = 'st_chord_opening_avatar_v1';
+  function isSafeRasterAvatarUrl(url) {
+    const s = String(url || '').trim();
+    if (!s || /[\x00-\x1F\x7F"'<>]/.test(s)) return false;
+    if (/^data:/i.test(s)) {
+      if (/^data:image\/svg(?:\+xml)?/i.test(s)) return false;
+      return /^data:image\/(?:png|jpe?g|webp|gif|avif|bmp)(?:;charset=[^;,]+)?(?:;base64)?,/i.test(s);
+    }
+    if (/^(?:javascript|vbscript|file):/i.test(s)) return false;
+    if (/^https?:\/\/[^\s/$.?#][^\s]*$/i.test(s)) return true;
+    if (/^blob:https?:\/\/[^\s]+$/i.test(s)) return true;
+    if (s.charAt(0) === '/' && s.charAt(1) !== '/' && !/\s/.test(s)) return true;
+    if ((s.indexOf('./') === 0 || s.indexOf('../') === 0) && !/\s/.test(s)) return true;
+    return false;
+  }
+  function sanitizeSafeBaseUrl(raw) {
+    const s = String(raw || '').trim();
+    if (!s || /[\x00-\x1F\x7F"'<>\s]/.test(s)) return '';
+    if (/^(?:javascript|data|vbscript|file):/i.test(s)) return '';
+    if (/^https?:\/\/[^\s/$.?#][^\s]*$/i.test(s)) {
+      try {
+        const u = new URL(s);
+        if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+        return u.href.replace(/\/?$/, '/');
+      } catch (e) {
+        return '';
+      }
+    }
+    if (s.charAt(0) === '/' && s.charAt(1) !== '/') {
+      return s.replace(/\/?$/, '/');
+    }
+    return '';
+  }
+  function dispatchDiffBaseUpdated(base) {
+    const detail = { base: String(base || ''), source: 'battle_panel' };
+    const targets = [];
+    try { if (P && typeof P.dispatchEvent === 'function') targets.push(P); } catch (e) {}
+    try { if (typeof window !== 'undefined' && window !== P && typeof window.dispatchEvent === 'function') targets.push(window); } catch (e) {}
+    for (let i = 0; i < targets.length; i++) {
+      try {
+        const EvCtor = targets[i].CustomEvent || CustomEvent;
+        targets[i].dispatchEvent(new EvCtor('nj:diff-base-updated', { detail }));
+      } catch (e) {}
+    }
+  }
   function isHeroUnit(u) {
     if (!u || typeof u !== 'object') return false;
     return !!(u.isHero || u.rawTeamKey === '主角' || u.id === 'hero');
@@ -49668,10 +49713,76 @@ body:has(#${OVERLAY_ID} .njb-rogue-draft-mask, #${OVERLAY_ID} .njb-rogue-drawer-
     for (let i = 0; i < storages.length; i++) {
       try {
         const raw = String(storages[i].getItem(HERO_CUSTOM_AVATAR_KEY) || '').trim();
-        if (raw && raw.indexOf('data:image/') === 0) return raw;
+        if (raw && isSafeRasterAvatarUrl(raw)) return raw;
       } catch (e) {}
     }
     return '';
+  }
+  function readNpcCustomAvatar(u, keyName) {
+    const cands = [];
+    const pushCand = (v) => {
+      const s = String(v || '').trim();
+      if (s && cands.indexOf(s) < 0) cands.push(s);
+    };
+    if (u && typeof u === 'object') {
+      pushCand(u.rawTeamKey);
+      pushCand(u.name);
+    }
+    pushCand(keyName);
+    if (!cands.length) return '';
+    const extractUrl = (val) => {
+      if (!val) return '';
+      if (typeof val === 'string') return val.trim();
+      if (typeof val === 'object') {
+        const cand = val.url || val.src || val.dataUrl || val.avatar || '';
+        return typeof cand === 'string' ? cand.trim() : '';
+      }
+      return '';
+    };
+    for (let i = 0; i < cands.length; i++) {
+      const nm = cands[i];
+      try {
+        if (P.ChordHost && P.ChordHost.assets && typeof P.ChordHost.assets.getNpcAvatar === 'function') {
+          const hit = extractUrl(P.ChordHost.assets.getNpcAvatar(nm));
+          if (hit && isSafeRasterAvatarUrl(hit)) return hit;
+        }
+      } catch (e) {}
+      try {
+        if (P.ChordDiff && typeof P.ChordDiff.getNpcAvatar === 'function') {
+          const hit = extractUrl(P.ChordDiff.getNpcAvatar(nm));
+          if (hit && isSafeRasterAvatarUrl(hit)) return hit;
+        }
+      } catch (e) {}
+    }
+    return '';
+  }
+  function advanceDiffImgFallback(img, removeOnExhaust) {
+    if (!img) return;
+    const chainRaw = img.getAttribute('data-njb-fb-chain') || '';
+    const chainList = chainRaw ? chainRaw.split('|').filter(Boolean) : [];
+    let chainIdx = Number(img.getAttribute('data-njb-fb-idx') || '0') || 0;
+    while (chainIdx < chainList.length) {
+      const nextUrl = chainList[chainIdx];
+      chainIdx += 1;
+      img.setAttribute('data-njb-fb-idx', String(chainIdx));
+      if (isSafeRasterAvatarUrl(nextUrl) && img.src !== nextUrl) {
+        img.src = nextUrl;
+        return;
+      }
+    }
+    const fb = img.getAttribute('data-njb-fb') || '';
+    if (fb && img.getAttribute('data-njb-fb-tried') !== '1') {
+      img.setAttribute('data-njb-fb-tried', '1');
+      if (isSafeRasterAvatarUrl(fb) && img.src !== fb) {
+        img.src = fb;
+        return;
+      }
+    }
+    if (removeOnExhaust && img.parentNode) {
+      img.remove();
+    } else {
+      img.style.display = 'none';
+    }
   }
 
   function renderUnitAvatar(u, b, sm) {
@@ -49684,23 +49795,47 @@ body:has(#${OVERLAY_ID} .njb-rogue-draft-mask, #${OVERLAY_ID} .njb-rogue-drawer-
     let imgHtml = '';
     const keyName = String(u.rawTeamKey || u.name || '').replace(/(?:\s*#\d+|\s*\d+)$/, '').trim();
     const heroCustomAvatar = isHeroUnit(u) ? readHeroCustomAvatar() : '';
+    const npcCustomAvatar = heroCustomAvatar ? '' : readNpcCustomAvatar(u, keyName);
     if (heroCustomAvatar) {
       imgHtml = `<img class="njb-diff-img njb-hero-custom-img" src="${esc(heroCustomAvatar)}" alt="${esc(u.name)}·${esc(mood)}" loading="lazy">`;
+    } else if (npcCustomAvatar) {
+      imgHtml = `<img class="njb-diff-img njb-npc-custom-img" src="${esc(npcCustomAvatar)}" alt="${esc(u.name)}·${esc(mood)}" loading="lazy">`;
     } else if (!u.isSummon && !u.isTempAlly && !u.isGeneric && keyName) {
-      let primary = '', fallback = '';
+      const candidates = [];
+      const pushSafeUrl = (rawUrl) => {
+        const s = String(rawUrl || '').trim();
+        if (s && isSafeRasterAvatarUrl(s) && candidates.indexOf(s) < 0) candidates.push(s);
+      };
       try {
         if (P.ChordDiff && typeof P.ChordDiff.url === 'function') {
           const info = P.ChordDiff.url(keyName, mood);
-          primary = info && info.primary || '';
-          fallback = info && info.fallback || '';
+          if (info && info.primary) pushSafeUrl(info.primary);
+          if (info && Array.isArray(info.fallbacks)) {
+            for (let fi = 0; fi < info.fallbacks.length; fi++) pushSafeUrl(info.fallbacks[fi]);
+          }
+          if (info && info.fallback) pushSafeUrl(info.fallback);
         } else {
-          const base = ((() => { try { return (P.localStorage.getItem('chord_diff_base') || '').trim(); } catch (e) { return ''; } })() || DIFF_CDN_DEFAULT).replace(/\/?$/, '/');
-          primary = base + encodeURIComponent(keyName) + '/' + encodeURIComponent(mood) + '.webp';
-          fallback = base + encodeURIComponent(keyName) + '/' + encodeURIComponent('微笑') + '.webp';
+          const customBase = (() => {
+            try { return sanitizeSafeBaseUrl(P.localStorage.getItem('chord_diff_base') || ''); } catch (e) { return ''; }
+          })();
+          const defaultBase = DIFF_CDN_DEFAULT.replace(/\/?$/, '/');
+          const encName = encodeURIComponent(keyName);
+          const encMood = encodeURIComponent(mood);
+          const encSmile = encodeURIComponent('微笑');
+          if (customBase) {
+            pushSafeUrl(customBase + encName + '/' + encMood + '.webp');
+            pushSafeUrl(customBase + encName + '/' + encSmile + '.webp');
+          }
+          pushSafeUrl(defaultBase + encName + '/' + encMood + '.webp');
+          pushSafeUrl(defaultBase + encName + '/' + encSmile + '.webp');
         }
       } catch (e) {}
+      const primary = candidates[0] || '';
+      const fbChain = candidates.slice(1);
+      const fallback = fbChain[0] || '';
       if (primary) {
-        imgHtml = `<img class="njb-diff-img" src="${esc(primary)}" data-njb-fb="${esc(fallback)}" alt="${esc(u.name)}·${esc(mood)}" loading="lazy">`;
+        const chainAttr = fbChain.length ? ` data-njb-fb-chain="${esc(fbChain.join('|'))}" data-njb-fb-idx="0"` : '';
+        imgHtml = `<img class="njb-diff-img" src="${esc(primary)}" data-njb-fb="${esc(fallback)}"${chainAttr} alt="${esc(u.name)}·${esc(mood)}" loading="lazy">`;
       }
     }
     const showMoodTag = mood !== '微笑';
@@ -55390,14 +55525,16 @@ function _isNonEmptyStatObj(obj) {
     };
     function getAudioBase() {
       try {
-        const custom = (P.localStorage.getItem('chord_audio_base') || '').trim();
-        if (custom) return custom.replace(/\/?$/, '/');
-        const diffBase = (P.localStorage.getItem('chord_diff_base') || '').trim();
-        const root = (diffBase || DIFF_CDN_DEFAULT).replace(/\/?$/, '/');
-        return root + 'audio/';
-      } catch (e) {
-        return DIFF_CDN_DEFAULT.replace(/\/?$/, '/') + 'audio/';
-      }
+        const custom = sanitizeSafeBaseUrl(P.localStorage.getItem('chord_audio_base') || '');
+        if (custom) return custom;
+      } catch (e) {}
+      try {
+        if (P.ChordBgm && typeof P.ChordBgm.getAudioBaseUrl === 'function') {
+          const bgmBase = sanitizeSafeBaseUrl(P.ChordBgm.getAudioBaseUrl());
+          if (bgmBase) return bgmBase;
+        }
+      } catch (e) {}
+      return DIFF_CDN_DEFAULT.replace(/\/?$/, '/') + 'audio/';
     }
     const SFX_RESOLVER_REGISTRY = Object.create(null);
     const CUSTOM_SYNTH_SFX = Object.create(null);
@@ -61282,7 +61419,13 @@ function _isNonEmptyStatObj(obj) {
           targetId: opts.targetId || '',
           unitId: opts.actorId || '',
           targetUnitId: opts.targetId || '',
-          portraitUrl: (actorUnit && isHeroUnit(actorUnit) && readHeroCustomAvatar()) || (actorUnit && (actorUnit.avatarUrl || actorUnit.portraitUrl || actorUnit.img)) || '',
+          portraitUrl: (() => {
+            const rawPortrait = (actorUnit && isHeroUnit(actorUnit) && readHeroCustomAvatar())
+              || (actorUnit && readNpcCustomAvatar(actorUnit, String(actorUnit.rawTeamKey || actorUnit.name || '').replace(/(?:\s*#\d+|\s*\d+)$/, '').trim()))
+              || (actorUnit && (actorUnit.avatarUrl || actorUnit.portraitUrl || actorUnit.img))
+              || '';
+            return isSafeRasterAvatarUrl(rawPortrait) ? rawPortrait : '';
+          })(),
           actorName: (actorUnit && actorUnit.name) || '',
           actorDesc: (actorUnit && [actorUnit.className, actorUnit.weapon, actorUnit.desc].filter(Boolean).join(' ')) || '',
           targetName: (targetUnit && targetUnit.name) || '',
@@ -62908,6 +63051,10 @@ function _isNonEmptyStatObj(obj) {
         const isDiff = img.classList.contains('njb-diff-img');
         const isTile = img.classList.contains('njb-tile-img');
         if (!isDiff && !isTile) return;
+        if (isDiff) {
+          advanceDiffImgFallback(img, false);
+          return;
+        }
         const chainRaw = img.getAttribute('data-njb-fb-chain') || '';
         const chainList = chainRaw ? chainRaw.split('|').filter(Boolean) : [];
         const chainIdx = Number(img.getAttribute('data-njb-fb-idx') || '0') || 0;
@@ -67373,25 +67520,70 @@ function commitSettlementToMvu() {
     if (act === 'save-audio-base') {
       const inp = doc.getElementById('njb-audio-base-input');
       const v = inp ? String(inp.value || '').trim() : '';
+      if (v && !sanitizeSafeBaseUrl(v)) {
+        ui.engineToast = '音频源地址无效：请输入合法的 http(s):// 或站内路径';
+        renderEngineDock();
+        return true;
+      }
+      const cleanAudio = v ? sanitizeSafeBaseUrl(v) : '';
       try {
-        if (v) P.localStorage.setItem('chord_audio_base', v);
+        if (cleanAudio) P.localStorage.setItem('chord_audio_base', cleanAudio);
         else P.localStorage.removeItem('chord_audio_base');
       } catch (e) {}
       if (ui.open && ui.bgmMode && ui.bgmMode !== 'off') {
         ChordAudio.stopBgm();
         ChordAudio.startBgm(ui.bgmMode, ui.battle);
       }
-      ui.engineToast = v ? '已保存自定义音频源' : '已恢复默认音频源';
+      ui.engineToast = cleanAudio ? '已保存自定义音频源' : '已恢复默认音频源';
       renderEngineDock();
       return true;
     }
     if (act === 'save-diff-base') {
       const inp = doc.getElementById('njb-diff-base-input');
       const v = inp ? String(inp.value || '').trim() : '';
-      try {
-        if (v) P.localStorage.setItem('chord_diff_base', v);
-        else P.localStorage.removeItem('chord_diff_base');
-      } catch (e) {}
+      const setDiffBaseFn = (P.ChordHost && P.ChordHost.assets && typeof P.ChordHost.assets.setDiffBase === 'function')
+        ? (val) => P.ChordHost.assets.setDiffBase(val)
+        : ((P.ChordDiff && typeof P.ChordDiff.setCustomBase === 'function')
+          ? (val) => P.ChordDiff.setCustomBase(val)
+          : null);
+      if (setDiffBaseFn) {
+        let res;
+        let failed = false;
+        let errMsg = '';
+        try {
+          res = setDiffBaseFn(v);
+        } catch (e) {
+          failed = true;
+          errMsg = (e && e.message) ? String(e.message) : '';
+        }
+        if (!failed) {
+          if (res === false || (res && typeof res === 'object' && res.ok === false)) {
+            failed = true;
+            errMsg = (res && typeof res === 'object' && (res.error || res.message)) ? String(res.error || res.message) : '';
+          } else if (v && typeof res === 'string' && !res.trim()) {
+            failed = true;
+          } else if (v && res === undefined && !sanitizeSafeBaseUrl(v)) {
+            failed = true;
+          }
+        }
+        if (failed) {
+          ui.engineToast = errMsg || '差分图床校验失败：请输入合法的 http(s):// 地址';
+          renderEngineDock();
+          return true;
+        }
+      } else {
+        const cleanDiff = v ? sanitizeSafeBaseUrl(v) : '';
+        if (v && !cleanDiff) {
+          ui.engineToast = '差分图床校验失败：请输入合法的 http(s):// 地址';
+          renderEngineDock();
+          return true;
+        }
+        try {
+          if (cleanDiff) P.localStorage.setItem('chord_diff_base', cleanDiff);
+          else P.localStorage.removeItem('chord_diff_base');
+        } catch (e) {}
+        dispatchDiffBaseUpdated(cleanDiff);
+      }
       ui.engineToast = v ? '已保存自定义差分图床' : '已恢复默认差分图床';
       refreshEngineUi();
       return true;
@@ -67401,10 +67593,20 @@ function commitSettlementToMvu() {
         'nj_battle_sfx', 'nj_battle_bgm', 'nj_battle_muted', 'nj_battle_vol',
         'nj_battle_nonlethal', 'nj_battle_lethality_pref', 'nj_battle_autorev', 'nj_battle_fxspeed',
         'nj_battle_fxmode', 'nj_battle_perf_profile', 'nj_battle_theme', 'nj_battle_fullscreen', 'nj_battle_powerpreview',
-        'nj_battle_autopolicy', 'chord_audio_base', 'chord_diff_base',
+        'nj_battle_autopolicy', 'chord_audio_base',
         CELL_VFX_STORAGE_KEY, CELL_SIZE_STORAGE_KEY, GLOBAL_FX_OFF_KEY, DOCK_POS_STORAGE_KEY,
       ];
       keys.forEach(k => { try { P.localStorage.removeItem(k); } catch (e) {} });
+      try {
+        if (P.ChordHost && P.ChordHost.assets && typeof P.ChordHost.assets.setDiffBase === 'function') {
+          P.ChordHost.assets.setDiffBase('');
+        } else if (P.ChordDiff && typeof P.ChordDiff.setCustomBase === 'function') {
+          P.ChordDiff.setCustomBase('');
+        } else {
+          P.localStorage.removeItem('chord_diff_base');
+          dispatchDiffBaseUpdated('');
+        }
+      } catch (e) {}
       ui.sfxOn = true;
       ui.bgmMode = 'auto';
       ui.audioMuted = false;
@@ -69833,16 +70035,12 @@ function commitSettlementToMvu() {
   }
 
   addTrackedListener(doc, 'click', onDocClick);
-  // 差分头像加载失败统一事件委托（零内联 onerror）
+  // 差分头像加载失败统一事件委托（零内联 onerror；战盘 overlay 内部由 ov 专属监听接管，避免双触发）
   addTrackedListener(doc, 'error', (ev) => {
     const img = ev && ev.target;
     if (!img || !img.classList || !img.classList.contains('njb-diff-img')) return;
-    if (!img.dataset.njbTried && img.dataset.njbFb && img.src !== img.dataset.njbFb) {
-      img.dataset.njbTried = '1';
-      img.src = img.dataset.njbFb;
-    } else if (img.parentNode) {
-      img.remove();
-    }
+    if (typeof img.closest === 'function' && img.closest('#' + OVERLAY_ID)) return;
+    advanceDiffImgFallback(img, true);
   }, true);
   // 首次点击/按键解锁 AudioContext + 桌面悬浮/手机长按 350ms 传导预览 + 页面隐藏 250ms 淡出防鬼畜
   const unlockOnce = () => { if (ChordAudio && ChordAudio.unlock) ChordAudio.unlock(); };
@@ -70351,15 +70549,23 @@ function commitSettlementToMvu() {
     }
     if (!P.__njBattleHeroAvatarBound) {
       P.__njBattleHeroAvatarBound = true;
-      const onHeroAvatarUpdated = () => {
+      const onAvatarOrBaseUpdated = (ev) => {
         if (_battleUiCleanedUp) return;
+        const isDiffBaseEv = !!(ev && ev.type === 'nj:diff-base-updated');
         if (ui.open && ui.battle && typeof render === 'function') render();
+        if (isDiffBaseEv && typeof renderEngineDock === 'function') {
+          try { renderEngineDock({ preserveFocus: true }); } catch (e) {}
+        }
       };
-      if (P && typeof P.addEventListener === 'function') {
-        addTrackedListener(P, 'nj:hero-avatar-updated', onHeroAvatarUpdated);
-      }
-      if (typeof window !== 'undefined' && window !== P && typeof window.addEventListener === 'function') {
-        addTrackedListener(window, 'nj:hero-avatar-updated', onHeroAvatarUpdated);
+      const avatarEvNames = ['nj:hero-avatar-updated', 'nj:npc-avatar-updated', 'nj:diff-base-updated'];
+      for (let i = 0; i < avatarEvNames.length; i++) {
+        const evName = avatarEvNames[i];
+        if (P && typeof P.addEventListener === 'function') {
+          addTrackedListener(P, evName, onAvatarOrBaseUpdated);
+        }
+        if (typeof window !== 'undefined' && window !== P && typeof window.addEventListener === 'function') {
+          addTrackedListener(window, evName, onAvatarOrBaseUpdated);
+        }
       }
     }
   } catch (e) {}
