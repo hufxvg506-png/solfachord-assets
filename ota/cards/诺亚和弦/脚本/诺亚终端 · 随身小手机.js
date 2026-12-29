@@ -3839,14 +3839,82 @@ if(typeof module!==U&&module.exports)module.exports=api;
   ];
   let activeDiffRoot = '';
 
+  function isSafeRasterUrl(u) {
+    const s = String(u || '').trim();
+    if (!s) return false;
+    if (/^data:image\/svg\+xml/i.test(s)) return false;
+    if (/^(?:javascript|vbscript|file):/i.test(s)) return false;
+    return /^(?:https?:\/\/|\/(?!\/)|data:image\/(?:png|jpe?g|webp|gif|avif|bmp)(?:;[^,]*)?,|blob:)/i.test(s);
+  }
+
+  function encodeFbList(list) {
+    if (!Array.isArray(list) || !list.length) return '';
+    try { return JSON.stringify(list); } catch (e) { console.warn('[njp] encodeFbList:', e); return ''; }
+  }
+
+  function decodeFbList(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return [];
+    if (s.charAt(0) === '[') {
+      try {
+        const arr = JSON.parse(s);
+        if (Array.isArray(arr)) return arr.map(x => String(x || '').trim()).filter(Boolean);
+      } catch (e) { console.warn('[njp] decodeFbList:', e); }
+    }
+    return s.split('|').map(x => String(x || '').trim()).filter(Boolean);
+  }
+
+  function mergeDiffManifest(base, overlay) {
+    const out = {};
+    const apply = (src) => {
+      if (!src || typeof src !== 'object') return;
+      Object.keys(src).forEach(ch => {
+        const moods = src[ch];
+        if (!moods || typeof moods !== 'object') return;
+        out[ch] = Object.assign(out[ch] ? Object.assign({}, out[ch]) : {}, moods);
+      });
+    };
+    apply(base);
+    apply(overlay);
+    return out;
+  }
+
+  function getCustomNpcAvatar(name) {
+    const nm = String(name || '').trim();
+    if (!nm) return '';
+    try {
+      const av = (P.ChordHost && P.ChordHost.assets && typeof P.ChordHost.assets.getNpcAvatar === 'function' && P.ChordHost.assets.getNpcAvatar(nm))
+        || (P.ChordDiff && typeof P.ChordDiff.getNpcAvatar === 'function' && P.ChordDiff.getNpcAvatar(nm))
+        || '';
+      const s = String(av || '').trim();
+      if (s && isSafeRasterUrl(s) && !/^blob:/i.test(s)) return s;
+    } catch (e) { console.warn('[njp] getNpcAvatar:', e); }
+    return '';
+  }
+
+  function unwrapDiffBase(v) {
+    if (typeof v === 'string') return v.trim();
+    if (v && typeof v === 'object') {
+      const picked = (typeof v.custom === 'string' && v.custom.trim())
+        || (typeof v.effective === 'string' && v.effective.trim())
+        || '';
+      return picked ? String(picked).trim() : '';
+    }
+    return '';
+  }
+
   function getDiffRoots() {
     const out = [];
     const add = (u) => {
-      const s = String(u || '').trim().replace(/\/+$/, '');
-      if (s && out.indexOf(s) < 0) out.push(s);
+      const s = unwrapDiffBase(u).replace(/\/+$/, '');
+      if (s && !/^(?:javascript|vbscript|data|file):/i.test(s) && out.indexOf(s) < 0) out.push(s);
     };
     if (activeDiffRoot) add(activeDiffRoot);
-    if (P.ChordDiff && P.ChordDiff.base) add(P.ChordDiff.base);
+    try {
+      const hostBase = P.ChordHost && P.ChordHost.assets && typeof P.ChordHost.assets.getDiffBase === 'function' ? unwrapDiffBase(P.ChordHost.assets.getDiffBase()) : '';
+      if (hostBase) add(hostBase);
+    } catch (e) { console.warn('[njp] getDiffBase:', e); }
+    if (P.ChordDiff && P.ChordDiff.base) add(unwrapDiffBase(P.ChordDiff.base));
     GH_DIFF_BASES.forEach(add);
     add('/img/chord_diff');
     return out;
@@ -3858,27 +3926,42 @@ if(typeof module!==U&&module.exports)module.exports=api;
     const fetchFn = (typeof P.fetch === 'function') ? P.fetch.bind(P) : (typeof fetch === 'function' ? fetch : null);
     if (!fetchFn) { diffManifestState = 'failed'; return; }
     const roots = getDiffRoots();
-    let idx = 0;
-    const tryNext = () => {
-      if (idx >= roots.length) {
+    const officialSet = new Set(GH_DIFF_BASES.concat(['/img/chord_diff']));
+    const customRoots = roots.filter(r => !officialSet.has(r));
+    const officialRoots = roots.filter(r => officialSet.has(r));
+    const fetchFirst = (list) => new Promise(resolve => {
+      let idx = 0;
+      const step = () => {
+        if (idx >= list.length) { resolve(null); return; }
+        const root = list[idx++];
+        fetchFn(root + '/manifest.json')
+          .then(r => (r && r.ok ? r.json() : null))
+          .then(data => {
+            if (data && typeof data === 'object' && Object.keys(data).length > 0) {
+              resolve({ root, data });
+            } else {
+              step();
+            }
+          })
+          .catch(() => step());
+      };
+      step();
+    });
+    Promise.all([fetchFirst(officialRoots), fetchFirst(customRoots)]).then(([offRes, cusRes]) => {
+      if (offRes || cusRes) {
+        diffManifest = mergeDiffManifest(offRes && offRes.data, cusRes && cusRes.data);
+        activeDiffRoot = (cusRes && cusRes.root) || (offRes && offRes.root) || '';
+        diffManifestState = 'ready';
+        clearFailedUrls();
+      } else {
         diffManifestState = 'failed';
-        if (ui.open) render();
-        return;
       }
-      const root = roots[idx++];
-      fetchFn(root + '/manifest.json').then(r => (r && r.ok ? r.json() : null)).then(data => {
-        if (data && typeof data === 'object' && Object.keys(data).length > 0) {
-          diffManifest = data;
-          activeDiffRoot = root;
-          diffManifestState = 'ready';
-          clearFailedUrls();
-          if (ui.open) render();
-        } else {
-          tryNext();
-        }
-      }).catch(() => tryNext());
-    };
-    tryNext();
+      if (ui.open) render();
+    }).catch(err => {
+      console.warn('[njp] ensureDiffManifest:', err);
+      diffManifestState = 'failed';
+      if (ui.open) render();
+    });
   }
 
   function getDiffRoot() {
@@ -3941,7 +4024,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
       if (s && s.indexOf('blob:') !== 0 && s.indexOf('data:') !== 0 && urls.indexOf(s) < 0) urls.push(s);
     };
     addUrl(src);
-    if (fbRaw) String(fbRaw).split('|').forEach(addUrl);
+    if (fbRaw) decodeFbList(fbRaw).forEach(addUrl);
     return { assetKey, relPath, urls };
   }
 
@@ -3952,36 +4035,54 @@ if(typeof module!==U&&module.exports)module.exports=api;
       const imgs = container.querySelectorAll('img[data-njp-av="1"]');
       for (let i = 0; i < imgs.length; i++) {
         const img = imgs[i];
-        const src = img.getAttribute('src') || '';
-        if (src.indexOf('data:image/') === 0) continue;
-        const meta = toCacheAssetMeta(img.dataset.njpAvk || '', src, img.dataset.njpFb || '');
+        if (!img.isConnected || img.style.display === 'none') continue;
+        const src = (img.getAttribute('src') || '').trim();
+        if (!src || src.indexOf('data:') === 0 || !isSafeRasterUrl(src)) continue;
+        const avk = img.dataset.njpAvk || '';
+        const sep = avk.indexOf('::');
+        const nm = sep > 0 ? avk.slice(0, sep).trim() : '';
+        if (nm && getCustomNpcAvatar(nm)) continue;
+        const meta = toCacheAssetMeta(avk, src, img.dataset.njpFb || '');
         if (!meta || (!meta.relPath && !meta.urls.length)) continue;
-        try { cache.attachImg(img, meta.assetKey, { relPath: meta.relPath, urls: meta.urls }); } catch (e) {}
+        const sig = avk + '|' + src;
+        img.dataset.njpAvSig = sig;
+        img.dataset.njpAssetKey = meta.assetKey;
+        const shouldApply = () => Boolean(img.isConnected && ui.open && img.dataset.njpAvSig === sig && img.style.display !== 'none');
+        try {
+          const ret = cache.attachImg(img, meta.assetKey, { relPath: meta.relPath, urls: meta.urls, sig, shouldApply });
+          if (ret && typeof ret.then === 'function') {
+            ret.then(() => {
+              if (!shouldApply() && img.isConnected && img.dataset.njpAvSig !== sig) return;
+            }).catch(err => { console.warn('[njp] attachImg async:', err); });
+          }
+        } catch (e) { console.warn('[njp] attachImg:', e); }
       }
-    } catch (e) {}
+    } catch (e) { console.warn('[njp] attachImgsWithCache:', e); }
   }
 
   function readHeroAvatar() {
     try {
       const v = P.localStorage && P.localStorage.getItem(HERO_AVATAR_KEY);
-      if (typeof v === 'string' && v.indexOf('data:image/') === 0) return v;
-    } catch (e) {}
+      if (typeof v === 'string' && v.indexOf('data:image/') === 0 && isSafeRasterUrl(v)) return v;
+    } catch (e) { console.warn('[njp] readHeroAvatar parent:', e); }
     try {
       if (window !== P && window.localStorage) {
         const v2 = window.localStorage.getItem(HERO_AVATAR_KEY);
-        if (typeof v2 === 'string' && v2.indexOf('data:image/') === 0) return v2;
+        if (typeof v2 === 'string' && v2.indexOf('data:image/') === 0 && isSafeRasterUrl(v2)) return v2;
       }
-    } catch (e) {}
+    } catch (e) { console.warn('[njp] readHeroAvatar self:', e); }
     return '';
   }
 
   function buildAvatarChain(name, mood, sd) {
     const nm = String(name || '').trim();
     const urls = [];
-    const push = (u) => { if (u && !isUrlFailed(u) && urls.indexOf(u) < 0) urls.push(u); };
+    const push = (u) => { if (u && isSafeRasterUrl(u) && !isUrlFailed(u) && urls.indexOf(u) < 0) urls.push(u); };
     if (!nm) return urls;
+    const npcAv = getCustomNpcAvatar(nm);
+    if (npcAv) push(npcAv);
     const heroName = String((sd && sd.主角 && sd.主角.姓名) || '').trim();
-    if (nm === '主角' || nm === '我' || (heroName && nm === heroName)) {
+    if (!npcAv && (nm === '主角' || nm === '我' || (heroName && nm === heroName))) {
       const customHeroAv = readHeroAvatar();
       if (customHeroAv) return [customHeroAv];
     }
@@ -4031,7 +4132,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
     const ch = esc(nm.slice(0, 1) || '?');
     const chain = buildAvatarChain(nm, md, sd);
     const first = chain.shift() || '';
-    const fbAttr = chain.length ? ` data-njp-fb="${esc(chain.join('|'))}"` : '';
+    const fbAttr = chain.length ? ` data-njp-fb="${esc(encodeFbList(chain))}"` : '';
     const cls = (size === 'sm' || size === 'md' || size === 'xs') ? ('njp-av ' + size) : 'njp-av';
     const zoomAttr = first ? ` data-njp-zoom="${esc(nm)}"` : '';
     return `<span class="${cls}"${zoomAttr}>${ch}${first ? `<img data-njp-av="1" data-njp-avk="${esc(nm + '::' + md)}" src="${esc(first)}"${fbAttr} alt="${esc(nm)}" decoding="async">` : ''}</span>`;
@@ -4065,7 +4166,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
     const md = sticker.mood;
     const chain = buildAvatarChain(ch, md, sd);
     const first = chain.shift() || '';
-    const fbAttr = chain.length ? ` data-njp-fb="${esc(chain.join('|'))}"` : '';
+    const fbAttr = chain.length ? ` data-njp-fb="${esc(encodeFbList(chain))}"` : '';
     const cap = ch ? `${ch} · ${md}` : md;
     return `<div class="njp-sticker-card" data-njp-zoom="${esc(cap)}">${first ? `<img data-njp-av="1" data-njp-avk="${esc(ch + '::' + md)}" src="${esc(first)}"${fbAttr} alt="${esc(cap)}" decoding="async">` : `<span>[${esc(cap)}]</span>`}<span class="njp-sticker-pill">${esc(md)}</span></div>`;
   }
@@ -5313,8 +5414,8 @@ if(typeof module!==U&&module.exports)module.exports=api;
 
   function safeMediaUrl(raw) {
     const s = String(raw || '').trim();
-    if (!s) return '';
-    if (/^(?:https?:\/\/|\/|data:image\/)/i.test(s)) return s;
+    if (!s || /^data:image\/svg\+xml/i.test(s)) return '';
+    if (/^(?:https?:\/\/|\/(?!\/)|data:image\/(?:png|jpe?g|webp|gif|avif|bmp)(?:;[^,]*)?,)/i.test(s)) return s;
     return '';
   }
 
@@ -6861,7 +6962,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
               const ext = diffManifest[curChar][md];
               const fallbackSrc = `${root}/${encChar}/${encodeURIComponent(md)}.${ext}`;
               const src = chain.shift() || fallbackSrc;
-              const fbAttr = chain.length ? ` data-njp-fb="${esc(chain.join('|'))}"` : '';
+              const fbAttr = chain.length ? ` data-njp-fb="${esc(encodeFbList(chain))}"` : '';
               return `<button type="button" class="njp-sticker-tile" data-njp="sticker-send" data-char="${esc(curChar)}" data-mood="${esc(md)}" title="点击暂存，随文字一起发送"><img data-njp-av="1" data-njp-avk="${esc(curChar + '::' + md)}" src="${esc(src)}"${fbAttr} alt="${esc(curChar + '·' + md)}" decoding="async"><span>${esc(md)}</span></button>`;
             }).join('');
             drawerHtml = `<div class="njp-sticker-drawer">
@@ -6905,7 +7006,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
           const ps = ui.pendingSticker;
           const psChain = buildAvatarChain(ps.char || '', ps.mood, ctx.sd);
           const psFirst = psChain.shift() || '';
-          const psFb = psChain.length ? ` data-njp-fb="${esc(psChain.join('|'))}"` : '';
+          const psFb = psChain.length ? ` data-njp-fb="${esc(encodeFbList(psChain))}"` : '';
           const psLabel = ps.char ? `${ps.char} · ${ps.mood}` : ps.mood;
           pendingStickerHtml = `<div class="njp-sticker-pending">
             ${psFirst ? `<img data-njp-av="1" data-njp-avk="${esc((ps.char || '') + '::' + ps.mood)}" src="${esc(psFirst)}"${psFb} alt="${esc(psLabel)}" decoding="async">` : ''}
@@ -7388,7 +7489,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
           const ext = diffManifest[ui.galChar][md];
           const fallbackSrc = `${root}/${encC}/${encodeURIComponent(md)}.${ext}`;
           const src = chain.shift() || fallbackSrc;
-          const fbAttr = chain.length ? ` data-njp-fb="${esc(chain.join('|'))}"` : '';
+          const fbAttr = chain.length ? ` data-njp-fb="${esc(encodeFbList(chain))}"` : '';
           return `<div class="njp-gal-item" data-njp-zoom="${esc(ui.galChar + ' · ' + md)}"><img data-njp-av="1" data-njp-avk="${esc(ui.galChar + '::' + md)}" src="${esc(src)}"${fbAttr} alt="${esc(ui.galChar + '·' + md)}" decoding="async"><span class="njp-gal-lbl">${esc(md)}</span></div>`;
         }).join('');
         return `
@@ -7414,7 +7515,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
         const ext = diffManifest[c][pickMood];
         const fallbackSrc = `${root}/${encodeURIComponent(c)}/${encodeURIComponent(pickMood)}.${ext}`;
         const src = chain.shift() || fallbackSrc;
-        const fbAttr = chain.length ? ` data-njp-fb="${esc(chain.join('|'))}"` : '';
+        const fbAttr = chain.length ? ` data-njp-fb="${esc(encodeFbList(chain))}"` : '';
         return `<button type="button" class="njp-gal-item${unlocked ? '' : ' locked'}" data-njp="${unlocked ? 'gal-open' : 'gal-locked'}" data-char="${esc(c)}"><img data-njp-av="1" data-njp-avk="${esc(c + '::' + pickMood)}" src="${esc(src)}"${fbAttr} alt="${esc(c)}" decoding="async"><span class="njp-gal-lbl">${unlocked ? esc(c) : '未结识 · ' + esc(c.slice(0, 2))}</span></button>`;
       }).join('');
       return `
@@ -7986,21 +8087,35 @@ if(typeof module!==U&&module.exports)module.exports=api;
   function handleImgError(e) {
     const img = e.target;
     if (!img || img.tagName !== 'IMG' || !img.dataset || !img.dataset.njpAv) return;
+    const errCnt = Number(img.dataset.njpErrCnt || 0) + 1;
+    img.dataset.njpErrCnt = String(errCnt);
+    if (errCnt >= 6) {
+      img.dataset.njpFb = '';
+      img.style.display = 'none';
+      return;
+    }
     const badSrc = img.currentSrc || img.getAttribute('src') || img.src || '';
     const avk = img.dataset.njpAvk || '';
+    const cache = getAssetCache();
     if (badSrc) {
       markUrlFailed(badSrc);
-      const cache = getAssetCache();
+      if (/^blob:/i.test(badSrc) && cache && typeof cache.invalidate === 'function') {
+        const meta = toCacheAssetMeta(avk, badSrc, img.dataset.njpFb || '');
+        const aKey = img.dataset.njpAssetKey || img.dataset.czAssetKey || (meta && meta.assetKey) || '';
+        if (aKey) {
+          try { cache.invalidate(aKey); } catch (err) { console.warn('[njp] cache.invalidate:', err); }
+        }
+      }
       if (cache && typeof cache.reportFailure === 'function') {
-        try { cache.reportFailure(badSrc, 0); } catch (err) {}
+        try { cache.reportFailure(badSrc, 0); } catch (err) { console.warn('[njp] cache.reportFailure:', err); }
       }
     }
     if (avk && resolvedAvatarMap.get(avk) === badSrc) resolvedAvatarMap.delete(avk);
     const raw = img.dataset.njpFb || '';
     if (raw) {
-      const list = raw.split('|').filter(u => u && !isUrlFailed(u));
+      const list = decodeFbList(raw).filter(u => u && isSafeRasterUrl(u) && !isUrlFailed(u));
       const next = list.shift();
-      img.dataset.njpFb = list.join('|');
+      img.dataset.njpFb = encodeFbList(list);
       if (next) {
         img.src = next;
         return;
@@ -8646,7 +8761,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
     const dur = formatCallDur((Date.now() - c.startMs) / 1000);
     const chain = buildAvatarChain(c.peer, c.mood || '微笑', sd);
     const first = chain.shift() || '';
-    const fbAttr = chain.length ? ` data-njp-fb="${esc(chain.join('|'))}"` : '';
+    const fbAttr = chain.length ? ` data-njp-fb="${esc(encodeFbList(chain))}"` : '';
     const cap = `${c.peer} · ${c.mood || '微笑'}`;
     const errBox = ui.subError ? `<div class="njp-banner-err" style="width:100%;text-align:left"><div>${esc(ui.subError.msg)}</div><div class="njp-row"><button type="button" class="njp-btn sm" data-njp="sub-err-close">忽略</button>${ui.subError.fallbackText ? '<button type="button" class="njp-btn pri sm" data-njp="fallback-main-send">改走主聊天</button>' : ''}</div></div>` : '';
     return `
@@ -10517,9 +10632,45 @@ if(typeof module!==U&&module.exports)module.exports=api;
       }
     }
   }
+  function onPhoneDiffBaseUpdated() {
+    if (_phoneCleaned) return;
+    resolvedAvatarMap.clear();
+    clearFailedUrls();
+    activeDiffRoot = '';
+    diffManifest = null;
+    diffManifestState = 'idle';
+    ensureDiffManifest();
+    if (ui.open && !_isRendering) {
+      if (isPhoneEditProtected()) {
+        _pendingFeedRender = true;
+        syncDockBadgesDom();
+      } else {
+        render();
+      }
+    }
+  }
+  function onPhoneNpcAvatarUpdated() {
+    if (_phoneCleaned) return;
+    resolvedAvatarMap.clear();
+    clearFailedUrls();
+    if (ui.open && !_isRendering) {
+      if (isPhoneEditProtected()) {
+        _pendingFeedRender = true;
+        syncDockBadgesDom();
+      } else {
+        render();
+      }
+    }
+  }
   P.addEventListener('nj:hero-avatar-updated', onPhoneHeroAvatarUpdated);
   P.addEventListener('nj:asset-cache-ready', onPhoneAssetCacheReady);
-  if (window !== P) window.addEventListener('nj:asset-cache-ready', onPhoneAssetCacheReady);
+  P.addEventListener('nj:diff-base-updated', onPhoneDiffBaseUpdated);
+  P.addEventListener('nj:npc-avatar-updated', onPhoneNpcAvatarUpdated);
+  if (window !== P) {
+    window.addEventListener('nj:asset-cache-ready', onPhoneAssetCacheReady);
+    window.addEventListener('nj:diff-base-updated', onPhoneDiffBaseUpdated);
+    window.addEventListener('nj:npc-avatar-updated', onPhoneNpcAvatarUpdated);
+  }
   P.addEventListener('nj:stat-updated', onPhoneExternalStatUpdated);
   P.addEventListener('nj:camp-cal-updated', onPhoneExternalStatUpdated);
   P.addEventListener('nj:mcap-alert-changed', onPhoneMcapAlertChanged);
@@ -10878,7 +11029,11 @@ if(typeof module!==U&&module.exports)module.exports=api;
     try { P.removeEventListener('nj:battle-overlay-changed', onPhoneBattleOverlayChanged); } catch (e) {}
     try { P.removeEventListener('nj:hero-avatar-updated', onPhoneHeroAvatarUpdated); } catch (e) {}
     try { P.removeEventListener('nj:asset-cache-ready', onPhoneAssetCacheReady); } catch (e) {}
+    try { P.removeEventListener('nj:diff-base-updated', onPhoneDiffBaseUpdated); } catch (e) {}
+    try { P.removeEventListener('nj:npc-avatar-updated', onPhoneNpcAvatarUpdated); } catch (e) {}
     try { if (window !== P) window.removeEventListener('nj:asset-cache-ready', onPhoneAssetCacheReady); } catch (e) {}
+    try { if (window !== P) window.removeEventListener('nj:diff-base-updated', onPhoneDiffBaseUpdated); } catch (e) {}
+    try { if (window !== P) window.removeEventListener('nj:npc-avatar-updated', onPhoneNpcAvatarUpdated); } catch (e) {}
     try { P.removeEventListener('nj:stat-updated', onPhoneExternalStatUpdated); } catch (e) {}
     try { P.removeEventListener('nj:camp-cal-updated', onPhoneExternalStatUpdated); } catch (e) {}
     try { P.removeEventListener('nj:mcap-alert-changed', onPhoneMcapAlertChanged); } catch (e) {}
