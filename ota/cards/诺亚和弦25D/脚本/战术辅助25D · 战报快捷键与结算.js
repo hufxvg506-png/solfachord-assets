@@ -1420,11 +1420,38 @@ function auxPhaseGlyph(phase) {
   const s = String(phase || '').trim();
   return (s && !/^[\x20-\x7E]+$/.test(s)) ? s.slice(0, 1) : '无';
 }
+const AUX_SAFE_DATA_IMG_RE = /^data:image\/(?:png|jpe?g|webp|gif|avif);base64,/i;
+function auxSanitizeAvatarUrl(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (/^data:image\/svg\+xml/i.test(s) || /^(?:javascript|vbscript):/i.test(s)) return '';
+  if (/^data:/i.test(s)) return AUX_SAFE_DATA_IMG_RE.test(s) ? s : '';
+  if (/^(?:https?:\/\/|\/|blob:)/i.test(s)) return s;
+  return '';
+}
+function auxReadNpcAvatar(hw, u) {
+  if (!hw || !u || typeof u !== 'object') return '';
+  const nm = String(u.charName || u.rawTeamKey || u.name || u.displayName || '').replace(/(?:\s*#\d+|\s+\d+)$/, '').trim();
+  if (!nm) return '';
+  const sources = [hw.ChordDiff, hw.ChordHost && hw.ChordHost.assets];
+  for (let i = 0; i < sources.length; i += 1) {
+    const src = sources[i];
+    if (!src || typeof src.getNpcAvatar !== 'function') continue;
+    try {
+      const hit = auxSanitizeAvatarUrl(src.getNpcAvatar(nm));
+      if (hit) return hit;
+    } catch (err) { void err; }
+  }
+  return '';
+}
 function auxResolvePortraitUrls(u) {
   const hw = auxResolveHostWin(), out = [];
-  const push = (v) => { const s = String(v || '').trim(); if (s && !out.includes(s)) out.push(s); };
+  const push = (v) => { const s = auxSanitizeAvatarUrl(v); if (s && !out.includes(s)) out.push(s); };
   push(u && (u.avatarUrl || u.portrait || u.avatar || u.portraitUrl));
-  if (!u || u.isSandboxTrial || u.isSynthetic || u.isSummon || u.isGeneric || (!u.rawTeamKey && !u.isHero)) return out;
+  const npcAv = auxReadNpcAvatar(hw, u);
+  if (npcAv) push(npcAv);
+  if (!u) return out;
+  if (!npcAv && (u.isSandboxTrial || u.isSynthetic || u.isSummon || u.isGeneric || (!u.rawTeamKey && !u.isHero))) return out;
   try {
     const art = hw && hw.ChordArtAssets25D;
     if (art && typeof art.resolveUrls === 'function') art.resolveUrls(u).forEach(push);
@@ -1794,8 +1821,9 @@ function auxListInspectPhases(win) {
 function auxResolveInspectPortraitUrls(unit, win) {
   if (!unit || typeof unit !== 'object') return [];
   const hw = auxResolveHostWin(win), out = [];
-  const push = (v) => { const s = String(v || '').trim(); if (s && !out.includes(s)) out.push(s); };
+  const push = (v) => { const s = auxSanitizeAvatarUrl(v); if (s && !out.includes(s)) out.push(s); };
   push(unit.avatarUrl || unit.portraitUrl || unit.portrait || unit.avatar || unit.img);
+  push(auxReadNpcAvatar(hw, unit));
   try {
     const art = hw && hw.ChordArtAssets25D;
     if (art && typeof art.resolveUrls === 'function') {
