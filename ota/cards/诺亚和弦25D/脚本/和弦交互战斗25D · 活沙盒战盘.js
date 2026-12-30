@@ -42160,7 +42160,7 @@ if (regOps.has(s)) return true;
 const norm = opNormalize(s);
 return Boolean(norm && regOps.has(norm));
 }
-const AIR_SVG_QUILL = '<path d="M12.5 2.5L6 9l-2 4.5L8.5 11.5l6.5-6.5-2.5-2.5z"/><path d="M2.5 13.5h5"/>', AIR_SVG_CLOSE = '<path d="M4 4l8 8M12 4l-8 8"/>', AIR_TIMEOUT_MS = 15000;
+const AIR_SVG_QUILL = '<path d="M12.5 2.5L6 9l-2 4.5L8.5 11.5l6.5-6.5-2.5-2.5z"/><path d="M2.5 13.5h5"/>', AIR_SVG_CLOSE = '<path d="M4 4l8 8M12 4l-8 8"/>', AIR_TIMEOUT_MS = 600000;
 const airSvg = (d, sz = 13) => `<svg width="${sz}" height="${sz}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"`
 + ` stroke-linecap="round" stroke-linejoin="round" style="display:block;flex:0 0 auto">${d}</svg>`;
 const airEsc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -42565,7 +42565,7 @@ barEl.style.transition = 'none'; barEl.style.width = '100%'; void barEl.offsetWi
 barEl.style.transition = `width ${AIR_TIMEOUT_MS}ms linear`; barEl.style.width = '0%';
 }
 options.onWaitingChange?.(true, '即兴方案推演中…');
-timer = setTimeout(() => { if (mySeq === reqSeq) { stopPending(false); options.onToast?.('即兴推演超时，已改用本地推演', true, 2000); } }, AIR_TIMEOUT_MS);
+timer = setTimeout(() => { if (mySeq === reqSeq) { stopPending(false); options.onToast?.(`即兴推演超时（${Math.round(AIR_TIMEOUT_MS / 1000)}s），已改用本地推演`, true, 2000); } }, AIR_TIMEOUT_MS);
 try {
 const phaseEnum = phListPhases().map((p) => p.id).join('|') || 'neutral';
 const rawOut = await llm(`仅输出纯JSON对象:{"title":"","phase":"${phaseEnum}","fxTag":"","planSteps":[],"ast":[]}。意图:${text}`);
