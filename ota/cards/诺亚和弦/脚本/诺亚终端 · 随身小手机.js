@@ -1418,6 +1418,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
       models: [],
       temperature: 0.85,
       maxTokens: 320,
+      subApiTimeoutSec: PHONE_TIMEOUT_POLICY.subApiDefaultSec,
       autoSticker: true,
       showKey: false,
     };
@@ -1425,8 +1426,10 @@ if(typeof module!==U&&module.exports)module.exports=api;
       const raw = P.localStorage.getItem(API_CFG_KEY);
       const obj = raw ? JSON.parse(raw) : {};
       _apiCfgCache = Object.assign(def, obj);
+      _apiCfgCache.subApiTimeoutSec = normalizePhoneTimeoutSec(_apiCfgCache.subApiTimeoutSec, PHONE_TIMEOUT_POLICY.subApiDefaultSec);
       return _apiCfgCache;
     } catch (e) {
+      console.warn('[ChordPhone] loadApiCfg failed:', e);
       _apiCfgCache = def;
       return def;
     }
@@ -1537,7 +1540,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
       const hasStored = raw !== null && raw !== '';
       const obj = hasStored ? JSON.parse(raw) : {};
       const baseDisabled = hasStored ? {} : Object.assign({}, DEF_DISABLED_APPS);
-      const out = Object.assign({ disabledApps: baseDisabled, skinStyle: 'classic', storyContextFloors: 3, storyContextMaxChars: 1800, syncDmToMain: true, syncStoryDmToPhone: true, useMainPresetForDm: false }, obj);
+      const out = Object.assign({ disabledApps: baseDisabled, skinStyle: 'classic', storyContextFloors: 3, storyContextMaxChars: 1800, syncDmToMain: true, syncStoryDmToPhone: true, useMainPresetForDm: false, skipTaCoreForDm: false, presetDmTimeoutSec: PHONE_TIMEOUT_POLICY.defaultSec }, obj);
       if (!out.disabledApps || typeof out.disabledApps !== 'object') out.disabledApps = baseDisabled;
       out.skinStyle = (out.skinStyle === 'elysium') ? 'elysium' : 'classic';
       const rawFloors = Number(out.storyContextFloors);
@@ -1547,6 +1550,8 @@ if(typeof module!==U&&module.exports)module.exports=api;
       out.syncDmToMain = out.syncDmToMain !== false;
       out.syncStoryDmToPhone = out.syncStoryDmToPhone !== false;
       out.useMainPresetForDm = out.useMainPresetForDm === true;
+      out.skipTaCoreForDm = out.skipTaCoreForDm === true;
+      out.presetDmTimeoutSec = normalizePhoneTimeoutSec(out.presetDmTimeoutSec, PHONE_TIMEOUT_POLICY.defaultSec);
       const fa = Object.assign({}, DEF_FEED_AUTO, (obj && obj.feedAuto && typeof obj.feedAuto === 'object') ? obj.feedAuto : {});
       fa.floorStep = [1, 2, 3, 5, 10].includes(Number(fa.floorStep)) ? Number(fa.floorStep) : 2;
       fa.cooldownSec = [30, 60, 90, 180].includes(Number(fa.cooldownSec)) ? Number(fa.cooldownSec) : 90;
@@ -1570,6 +1575,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
       }
       return out;
     } catch (e) {
+      console.warn('[ChordPhone] loadToggles failed:', e);
       _togglesCache = {
         disabledApps: Object.assign({}, DEF_DISABLED_APPS),
         skinStyle: 'classic',
@@ -1578,6 +1584,8 @@ if(typeof module!==U&&module.exports)module.exports=api;
         syncDmToMain: true,
         syncStoryDmToPhone: true,
         useMainPresetForDm: false,
+        skipTaCoreForDm: false,
+        presetDmTimeoutSec: PHONE_TIMEOUT_POLICY.defaultSec,
         feedAuto: Object.assign({}, DEF_FEED_AUTO),
         customPrompts: Object.assign({}, DEF_CUSTOM_PROMPTS),
         customPromptModes: Object.assign({}, DEF_CUSTOM_PROMPT_MODES),
@@ -1933,14 +1941,119 @@ if(typeof module!==U&&module.exports)module.exports=api;
     return c.channel === 'sub' && !!String(c.baseUrl || '').trim() && !!String(c.apiKey || '').trim() && !!String(c.model || '').trim();
   }
 
+  const CARD_PRESET_GEN_PREFIX = Object.freeze({
+    dm: 'noah_phone_dm_',
+    call: 'noah_phone_call_',
+  });
+
+  // @phone-timeout-ssot-start
+  const PHONE_TIMEOUT_POLICY = Object.freeze({
+    defaultSec: 600,
+    minSec: 15,
+    maxSec: 3600,
+    streamIdleCapSec: 600,
+    hardCapMinSec: 1800,
+    hardCapMultiplier: 3,
+    quickChipsSec: Object.freeze([180, 300, 600, 900, 0]),
+    subApiDefaultSec: 600,
+    modelsFetchTimeoutSec: 20,
+  });
+
   let _presetGenSeq = 0;
   const _activePresetGenIds = new Set();
   const _abortedPresetGenIds = new Set();
+  const _presetAbortResolvers = new Map();
   let _dmReqSeq = 0;
   let _activeDmReqId = 0;
   let _activeDmKind = '';
-  const PRESET_DM_TIMEOUT_MS = 75000;
   const PRESET_DM_ABORTED = Symbol('PRESET_DM_ABORTED');
+
+  function normalizePhoneTimeoutSec(raw, fallbackSec) {
+    const fb = (typeof fallbackSec === 'number' && Number.isFinite(fallbackSec) && fallbackSec >= 0)
+      ? Math.floor(fallbackSec)
+      : PHONE_TIMEOUT_POLICY.defaultSec;
+    if (raw === null || raw === undefined || raw === '') return fb;
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n < 0) return fb;
+    const sec = Math.floor(n);
+    if (sec === 0) return 0;
+    return Math.max(PHONE_TIMEOUT_POLICY.minSec, Math.min(PHONE_TIMEOUT_POLICY.maxSec, sec));
+  }
+
+  function computePresetTimeoutPlan(userSec) {
+    const sec = normalizePhoneTimeoutSec(userSec, PHONE_TIMEOUT_POLICY.defaultSec);
+    if (sec === 0) {
+      return {
+        disabled: true,
+        userSec: 0,
+        firstByteMs: 0,
+        streamIdleSec: 0,
+        streamIdleMs: 0,
+        hardCapSec: 0,
+        hardCapMs: 0,
+      };
+    }
+    const streamIdleSec = Math.min(sec, PHONE_TIMEOUT_POLICY.streamIdleCapSec);
+    const hardCapSec = Math.max(sec * PHONE_TIMEOUT_POLICY.hardCapMultiplier, PHONE_TIMEOUT_POLICY.hardCapMinSec);
+    return {
+      disabled: false,
+      userSec: sec,
+      firstByteMs: sec * 1000,
+      streamIdleSec,
+      streamIdleMs: streamIdleSec * 1000,
+      hardCapSec,
+      hardCapMs: hardCapSec * 1000,
+    };
+  }
+
+  function resolveSubApiTimeoutMs(optsTimeoutMs, cfgTimeoutSec) {
+    if (optsTimeoutMs !== null && optsTimeoutMs !== undefined && optsTimeoutMs !== '') {
+      const rawOpt = Number(optsTimeoutMs);
+      if (Number.isFinite(rawOpt)) {
+        if (rawOpt === 0) return 0;
+        if (rawOpt >= 5000) return Math.floor(rawOpt);
+      }
+    }
+    const sec = normalizePhoneTimeoutSec(cfgTimeoutSec, PHONE_TIMEOUT_POLICY.subApiDefaultSec);
+    return sec === 0 ? 0 : sec * 1000;
+  }
+
+  function formatTimeoutSecLabel(sec) {
+    const s = Number(sec);
+    if (!Number.isFinite(s) || s <= 0) return '不限时';
+    const whole = Math.round(s);
+    if (whole >= 60 && whole % 60 === 0) return `${whole / 60}分钟（${whole}秒）`;
+    return `${whole}秒`;
+  }
+
+  function formatTimeoutChipLabel(sec) {
+    const s = Number(sec);
+    if (!Number.isFinite(s) || s <= 0) return '不限时';
+    const whole = Math.round(s);
+    return (whole >= 60 && whole % 60 === 0) ? `${whole / 60}分` : `${whole}秒`;
+  }
+
+  function makePhoneTimeoutError(code, msg, extra) {
+    const err = new Error(msg);
+    err.code = code;
+    if (extra && typeof extra === 'object') Object.assign(err, extra);
+    return err;
+  }
+
+  function isMainChatGeneratingNow() {
+    try {
+      if (P && P.is_send_press === true) return true;
+      const stopEl = doc && doc.getElementById ? doc.getElementById('mes_stop') : null;
+      if (stopEl && stopEl.style && stopEl.style.display !== 'none' && (!stopEl.classList || !stopEl.classList.contains('displayNone'))) {
+        return true;
+      }
+      const sendEl = doc && doc.getElementById ? doc.getElementById('send_but') : null;
+      if (sendEl && sendEl.disabled) return true;
+    } catch (e) {
+      console.warn('[ChordPhone] isMainChatGeneratingNow check failed:', e);
+    }
+    return false;
+  }
 
   function getTavernGenerateApi() {
     const th = (typeof TavernHelper !== 'undefined' && TavernHelper)
@@ -1948,20 +2061,42 @@ if(typeof module!==U&&module.exports)module.exports=api;
       : (P && P.TavernHelper ? P.TavernHelper : null);
     const genFn = (th && typeof th.generate === 'function')
       ? th.generate.bind(th)
-      : (typeof generate === 'function' ? generate : (P && typeof P.generate === 'function' ? P.generate.bind(P) : null));
+      : (typeof generate === 'function' ? generate : null);
     const stopFn = (th && typeof th.stopGenerationById === 'function')
       ? th.stopGenerationById.bind(th)
       : (typeof stopGenerationById === 'function' ? stopGenerationById : (P && typeof P.stopGenerationById === 'function' ? P.stopGenerationById.bind(P) : null));
     return { generate: genFn, stopGenerationById: stopFn };
   }
 
+  function getTavernEventApi() {
+    const th = (typeof TavernHelper !== 'undefined' && TavernHelper)
+      ? TavernHelper
+      : (P && P.TavernHelper ? P.TavernHelper : null);
+    const onFn = (th && typeof th.eventOn === 'function')
+      ? th.eventOn.bind(th)
+      : (typeof eventOn === 'function' ? eventOn : (P && typeof P.eventOn === 'function' ? P.eventOn.bind(P) : null));
+    const offFn = (th && typeof th.eventRemoveListener === 'function')
+      ? th.eventRemoveListener.bind(th)
+      : (typeof eventRemoveListener === 'function'
+        ? eventRemoveListener
+        : (P && typeof P.eventRemoveListener === 'function'
+          ? P.eventRemoveListener.bind(P)
+          : (th && typeof th.eventOff === 'function'
+            ? th.eventOff.bind(th)
+            : (typeof eventOff === 'function' ? eventOff : (P && typeof P.eventOff === 'function' ? P.eventOff.bind(P) : null)))));
+    return { on: onFn, off: offFn };
+  }
+
   function abortActivePresetGens(reason, prefix) {
-    if (!_activePresetGenIds.size) return;
     const pfx = String(prefix || '');
-    const ids = [];
+    const idSet = new Set();
     _activePresetGenIds.forEach(id => {
-      if (!pfx || String(id).startsWith(pfx)) ids.push(id);
+      if (!pfx || String(id).startsWith(pfx)) idSet.add(id);
     });
+    _presetAbortResolvers.forEach((_, id) => {
+      if (!pfx || String(id).startsWith(pfx)) idSet.add(id);
+    });
+    const ids = Array.from(idSet);
     if (!ids.length) return;
     ids.forEach(id => {
       _activePresetGenIds.delete(id);
@@ -1969,6 +2104,15 @@ if(typeof module!==U&&module.exports)module.exports=api;
       if (_abortedPresetGenIds.size > 64) {
         const oldest = _abortedPresetGenIds.values().next().value;
         if (oldest !== undefined) _abortedPresetGenIds.delete(oldest);
+      }
+      const resolver = _presetAbortResolvers.get(id);
+      if (resolver) {
+        _presetAbortResolvers.delete(id);
+        try {
+          resolver(PRESET_DM_ABORTED);
+        } catch (resErr) {
+          console.warn(`[ChordPhone] abortActivePresetGens(${reason || 'unknown'}) resolver failed:`, resErr);
+        }
       }
     });
     const gApi = getTavernGenerateApi();
@@ -1984,41 +2128,239 @@ if(typeof module!==U&&module.exports)module.exports=api;
     });
   }
 
-  function isDmPresetMode(tg) {
-    const t = tg || loadToggles();
-    return Boolean(t && t.useMainPresetForDm === true);
-  }
-
-  function isDmInstantReplyReady(cfg, tg) {
-    return isDmPresetMode(tg) || isSubApiReady(cfg);
-  }
-
-  /**
-   * 判忙守卫：返回 true 表示当前正有私信/通话即时回复在途（已弹窗拦截），调用方应立即 return；
-   * 返回 false 表示空闲，可继续发送。
-   */
-  function guardDmNotBusy() {
-    if (isDmInstantReplyReady() && ui.subThinking) {
-      try {
-        if (P.toastr && typeof P.toastr.info === 'function') {
-          P.toastr.info('对方正在回复中，请稍候或先点「取消」再发送');
-        }
-      } catch (e) {
-        console.warn('[ChordPhone] guardDmNotBusy toastr failed:', e);
-      }
-      return true;
+  function extractPresetResponseText(res) {
+    if (typeof res === 'string') return res;
+    if (res && typeof res === 'object') {
+      if (typeof res.content === 'string') return res.content;
+      if (typeof res.text === 'string') return res.text;
+      if (typeof res.message === 'string') return res.message;
+      if (res.message && typeof res.message === 'object' && typeof res.message.content === 'string') return res.message.content;
+      if (typeof res.result === 'string') return res.result;
     }
-    return false;
+    return '';
   }
 
-  async function callMainPresetForDm(sysPrompt, recentMsgs, userMsgContent, kind) {
+  function getTaBridge() {
+    try {
+      const topWin = (typeof window !== 'undefined' && window.top) ? window.top : null;
+      const b = (topWin && topWin.NoahTaBridge)
+        || (typeof P !== 'undefined' && P && P.NoahTaBridge)
+        || (typeof window !== 'undefined' && window.NoahTaBridge)
+        || null;
+      return (b && typeof b === 'object') ? b : null;
+    } catch (_) {
+      try {
+        const b = (typeof P !== 'undefined' && P && P.NoahTaBridge)
+          || (typeof window !== 'undefined' && window.NoahTaBridge)
+          || null;
+        return (b && typeof b === 'object') ? b : null;
+      } catch (__) {
+        return null;
+      }
+    }
+  }
+
+  function cleanPresetResponseText(rawText) {
+    let text = String(rawText || '');
+    const taBridge = getTaBridge();
+    if (taBridge && typeof taBridge.sanitizeText === 'function') {
+      try {
+        const sanitized = taBridge.sanitizeText(text, 'prose');
+        if (typeof sanitized === 'string') text = sanitized;
+      } catch (err) {
+        console.warn('[ChordPhone] taBridge.sanitizeText failed:', err);
+      }
+    }
+    return text
+      .replace(/<(think|thinking|thought|cot|reasoning)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
+      .replace(/<(think|thinking|thought|cot|reasoning)\b[^>]*>[\s\S]*$/gi, '')
+      .replace(/[\u2800\u00a6]+/g, '')
+      .trim();
+  }
+
+  function isStreamProtocolError(err) {
+    const msg = String((err && err.message) || err || '').toLowerCase();
+    if (!msg) return false;
+    return /(?:stream|sse|event-stream|reasoning|include_reasoning|chunked|unexpected end|body stream|readable ?stream|failed to parse|invalid json)/.test(msg);
+  }
+
+  function attachPresetStreamWatchdog(genId, plan, listenStream, onProgress, onTimeout) {
+    const startedAt = Date.now();
+    let lastActivityAt = startedAt;
+    let hasFirstToken = false;
+    let lastTextLen = 0;
+    let lastReasoningLen = 0;
+    let partialText = '';
+    let disposed = false;
+    let firstByteTimer = 0;
+    let idleTimer = 0;
+    let hardCapTimer = 0;
+    const boundRemovers = [];
+
+    const clearAllTimers = () => {
+      if (firstByteTimer) { clearTimeout(firstByteTimer); firstByteTimer = 0; }
+      if (idleTimer) { clearTimeout(idleTimer); idleTimer = 0; }
+      if (hardCapTimer) { clearTimeout(hardCapTimer); hardCapTimer = 0; }
+    };
+
+    const fireTimeout = (code, msg, timeoutSec) => {
+      if (disposed) return;
+      disposed = true;
+      clearAllTimers();
+      const cleanedPartial = cleanPresetResponseText(partialText);
+      const elapsedSec = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+      onTimeout(makePhoneTimeoutError(code, msg, {
+        partialText: cleanedPartial,
+        elapsedSec,
+        timeoutSec,
+      }));
+    };
+
+    const armIdleTimer = () => {
+      if (disposed || plan.disabled || plan.streamIdleMs <= 0) return;
+      if (idleTimer) clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => {
+        fireTimeout(
+          'PHONE_PRESET_STREAM_STALL',
+          `酒馆预设流式输出停滞超过 ${formatTimeoutSecLabel(plan.streamIdleSec)}，已自动中止请求，请重试或切换通道。`,
+          plan.streamIdleSec
+        );
+      }, plan.streamIdleMs);
+    };
+
+    if (!plan.disabled) {
+      if (plan.firstByteMs > 0) {
+        firstByteTimer = setTimeout(() => {
+          if (hasFirstToken) return;
+          fireTimeout(
+            'PHONE_PRESET_FIRST_BYTE_TIMEOUT',
+            `酒馆预设等待首包响应超时（${formatTimeoutSecLabel(plan.userSec)}），已自动中止请求，请重试或切换通道。`,
+            plan.userSec
+          );
+        }, plan.firstByteMs);
+      }
+      if (plan.hardCapMs > 0) {
+        hardCapTimer = setTimeout(() => {
+          fireTimeout(
+            'PHONE_PRESET_HARD_CAP_TIMEOUT',
+            `酒馆预设总生成耗时已达上限（${formatTimeoutSecLabel(plan.hardCapSec)}），已自动中止请求。`,
+            plan.hardCapSec
+          );
+        }, plan.hardCapMs);
+      }
+    }
+
+    if (listenStream) {
+      const evApi = getTavernEventApi();
+      if (evApi.on) {
+        const makeTokenHandler = (kind) => (arg0, arg1) => {
+          if (disposed) return;
+          const text = typeof arg0 === 'string'
+            ? arg0
+            : (arg0 && typeof arg0 === 'object' && typeof arg0.text === 'string' ? arg0.text : '');
+          const evGenId = typeof arg1 === 'string'
+            ? arg1
+            : (arg0 && typeof arg0 === 'object' ? String(arg0.generation_id || arg0.generationId || '') : '');
+          if (evGenId) {
+            if (evGenId !== genId) return;
+          } else {
+            if (isMainChatGeneratingNow() || _activePresetGenIds.size !== 1) return;
+          }
+          if (kind === 'text') {
+            if (text.length <= lastTextLen) return;
+            lastTextLen = text.length;
+            partialText = text;
+          } else {
+            if (text.length <= lastReasoningLen) return;
+            lastReasoningLen = text.length;
+          }
+          const now = Date.now();
+          lastActivityAt = now;
+          if (!hasFirstToken) {
+            hasFirstToken = true;
+            if (firstByteTimer) { clearTimeout(firstByteTimer); firstByteTimer = 0; }
+          }
+          armIdleTimer();
+          if (typeof onProgress === 'function') {
+            try {
+              onProgress({
+                stage: kind === 'reasoning' ? 'reasoning' : 'streaming',
+                chars: lastTextLen,
+                reasoningChars: lastReasoningLen,
+                lastActivityAt: now,
+              });
+            } catch (progErr) {
+              console.warn('[ChordPhone] onProgress callback failed:', progErr);
+            }
+          }
+        };
+
+        [
+          ['js_stream_token_received_fully', 'text'],
+          ['js_reasoning_token_received_fully', 'reasoning'],
+        ].forEach(pair => {
+          const evName = pair[0];
+          const handler = makeTokenHandler(pair[1]);
+          try {
+            const ret = evApi.on(evName, handler);
+            boundRemovers.push(() => {
+              try {
+                if (ret && typeof ret.stop === 'function') ret.stop();
+                else if (typeof ret === 'function') ret();
+              } catch (stopErr) {
+                console.warn(`[ChordPhone] event disposer(${evName}) failed:`, stopErr);
+              }
+              if (evApi.off) {
+                try {
+                  evApi.off(evName, handler);
+                } catch (offErr) {
+                  console.warn(`[ChordPhone] eventOff(${evName}) failed:`, offErr);
+                }
+              }
+            });
+          } catch (bindErr) {
+            console.warn(`[ChordPhone] eventOn(${evName}) failed:`, bindErr);
+          }
+        });
+      }
+    }
+
+    return {
+      getSnapshot() {
+        return {
+          hasFirstToken,
+          partialText,
+          lastTextLen,
+          lastReasoningLen,
+          startedAt,
+          lastActivityAt,
+        };
+      },
+      dispose() {
+        disposed = true;
+        clearAllTimers();
+        while (boundRemovers.length) {
+          const rm = boundRemovers.pop();
+          if (rm) rm();
+        }
+      },
+    };
+  }
+
+  async function callMainPresetForDm(sysPrompt, recentMsgs, userMsgContent, kind, callOpts) {
     const api = getTavernGenerateApi();
     if (!api.generate) {
       throw new Error('当前环境未检测到 TavernHelper.generate()（请确认已启用酒馆助手 JS-Slash-Runner，或关闭「私信/通话走酒馆预设」改用独立副 API / 主聊天）');
     }
-    const genPrefix = kind === 'call' ? 'noah_phone_call_' : 'noah_phone_dm_';
-    const genId = `${genPrefix}${Date.now()}_${++_presetGenSeq}`;
-    _activePresetGenIds.add(genId);
+    const tg = loadToggles();
+    const skipTaCore = Boolean(tg && tg.skipTaCoreForDm === true);
+    const taBridge = getTaBridge();
+    const plan = computePresetTimeoutPlan(tg && tg.presetDmTimeoutSec);
+    const onProgress = (callOpts && typeof callOpts.onProgress === 'function') ? callOpts.onProgress : null;
+    const genPrefix = kind === 'call' ? CARD_PRESET_GEN_PREFIX.call : CARD_PRESET_GEN_PREFIX.dm;
+    const makeGenId = () => `${genPrefix}${Date.now()}_${++_presetGenSeq}`;
+    const primaryGenId = makeGenId();
+    const trackedGenIds = [];
     const historyPrompts = [];
     (Array.isArray(recentMsgs) ? recentMsgs : []).slice(-8).forEach(m => {
       if (!m || !m.content) return;
@@ -2033,11 +2375,12 @@ if(typeof module!==U&&module.exports)module.exports=api;
         content: '（以下为私信/通话即时对话，按上方设定直接回复）',
       });
     }
-    const genCfg = {
+
+    const buildGenCfg = (shouldStream, activeGenId) => ({
       user_input: String(userMsgContent || ''),
-      should_stream: true,
+      should_stream: Boolean(shouldStream),
       should_silence: true,
-      generation_id: genId,
+      generation_id: activeGenId,
       injects: [
         {
           role: 'system',
@@ -2060,59 +2403,164 @@ if(typeof module!==U&&module.exports)module.exports=api;
           prompts: historyPrompts,
         },
       },
-    };
-    let timeoutId = null;
-    let isTimeout = false;
-    const timeoutPromise = new Promise((_, reject) => {
-      timeoutId = setTimeout(() => {
-        isTimeout = true;
-        try {
-          if (api.stopGenerationById) {
-            Promise.resolve(api.stopGenerationById(genId)).catch(err => {
-              console.warn('[ChordPhone] timeout stopGenerationById failed:', err);
-            });
-          }
-        } catch (stopErr) {
-          console.warn('[ChordPhone] timeout stopGenerationById threw:', stopErr);
-        }
-        reject(new Error('酒馆预设无痕生成超时（75s），已自动中止请求，请重试或切换通道。'));
-      }, PRESET_DM_TIMEOUT_MS);
     });
-    try {
-      const rawGenPromise = Promise.resolve(api.generate(genCfg));
-      rawGenPromise.catch(err => {
-        console.warn('[ChordPhone] callMainPresetForDm raw generate rejected:', err);
+
+    const stopGenSafely = (tag, activeGenId) => {
+      if (!api.stopGenerationById) return;
+      try {
+        Promise.resolve(api.stopGenerationById(activeGenId)).catch(err => {
+          console.warn(`[ChordPhone] ${tag} stopGenerationById failed:`, err);
+        });
+      } catch (stopErr) {
+        console.warn(`[ChordPhone] ${tag} stopGenerationById threw:`, stopErr);
+      }
+    };
+
+    const runAttempt = async (shouldStream, activeGenId) => {
+      let isTimeout = false;
+      let timeoutErr = null;
+      let rejectTimeout = null;
+      trackedGenIds.push(activeGenId);
+      const abortPromise = new Promise(resolve => {
+        _presetAbortResolvers.set(activeGenId, resolve);
       });
-      const res = await Promise.race([rawGenPromise, timeoutPromise]);
-      if (isTimeout) throw new Error('酒馆预设无痕生成超时（75s），已自动中止请求，请重试或切换通道。');
-      if (_abortedPresetGenIds.has(genId)) return PRESET_DM_ABORTED;
-      if (res === undefined) return PRESET_DM_ABORTED;
-      let rawText = '';
-      if (typeof res === 'string') {
-        rawText = res;
-      } else if (res && typeof res === 'object') {
-        if (typeof res.content === 'string') rawText = res.content;
-        else if (typeof res.text === 'string') rawText = res.text;
-        else if (typeof res.message === 'string') rawText = res.message;
-        else if (typeof res.result === 'string') rawText = res.result;
+      _activePresetGenIds.add(activeGenId);
+      const timeoutPromise = new Promise((_, reject) => {
+        rejectTimeout = reject;
+      });
+      const watchdog = attachPresetStreamWatchdog(activeGenId, plan, shouldStream, onProgress, (tErr) => {
+        isTimeout = true;
+        timeoutErr = tErr;
+        stopGenSafely(tErr.code || 'timeout', activeGenId);
+        if (rejectTimeout) rejectTimeout(tErr);
+      });
+      try {
+        const invokeGenerate = () => api.generate(buildGenCfg(shouldStream, activeGenId));
+        const rawGenPromise = (skipTaCore && taBridge && typeof taBridge.withTaCoreBypassLease === 'function')
+          ? Promise.resolve(taBridge.withTaCoreBypassLease(invokeGenerate, { tag: 'noah_phone_dm' }))
+          : Promise.resolve(invokeGenerate());
+        rawGenPromise.catch(err => {
+          console.warn('[ChordPhone] callMainPresetForDm raw generate rejected:', err);
+        });
+        const res = await Promise.race([rawGenPromise, timeoutPromise, abortPromise]);
+        if (res === PRESET_DM_ABORTED || _abortedPresetGenIds.has(activeGenId)) {
+          return { aborted: true, text: '', snapshot: watchdog.getSnapshot() };
+        }
+        if (isTimeout) throw timeoutErr;
+        if (res === undefined) {
+          throw makePhoneTimeoutError(
+            'PHONE_PRESET_EMPTY_UNDEFINED',
+            '酒馆预设无痕生成返回空值（undefined），可能是流式通道异常或反代中断。'
+          );
+        }
+        const rawText = extractPresetResponseText(res);
+        const cleaned = cleanPresetResponseText(rawText);
+        if (!cleaned) {
+          if (_abortedPresetGenIds.has(activeGenId)) {
+            return { aborted: true, text: '', snapshot: watchdog.getSnapshot() };
+          }
+          throw makePhoneTimeoutError(
+            'PHONE_PRESET_EMPTY_RESPONSE',
+            '酒馆预设无痕生成返回为空，请检查当前激活预设或 API 状态。'
+          );
+        }
+        return { aborted: false, text: cleaned, snapshot: watchdog.getSnapshot() };
+      } catch (err) {
+        if (!isTimeout && _abortedPresetGenIds.has(activeGenId)) {
+          return { aborted: true, text: '', snapshot: watchdog.getSnapshot() };
+        }
+        if (err && typeof err === 'object') {
+          err._hadFirstToken = watchdog.getSnapshot().hasFirstToken;
+          err._isTimeout = isTimeout;
+        }
+        throw err;
+      } finally {
+        watchdog.dispose();
+        _presetAbortResolvers.delete(activeGenId);
+        _activePresetGenIds.delete(activeGenId);
       }
-      const cleaned = rawText
-        .replace(/<(think|thinking|thought|cot|reasoning)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
-        .replace(/<(think|thinking|thought|cot|reasoning)\b[^>]*>[\s\S]*$/gi, '')
-        .trim();
-      if (!cleaned) {
-        if (_abortedPresetGenIds.has(genId)) return PRESET_DM_ABORTED;
-        throw new Error('酒馆预设无痕生成返回为空，请检查当前激活预设或 API 状态。');
+    };
+
+    try {
+      try {
+        const firstRes = await runAttempt(true, primaryGenId);
+        if (firstRes.aborted) return PRESET_DM_ABORTED;
+        return firstRes.text;
+      } catch (firstErr) {
+        let taSelfHealActive = false;
+        if (!skipTaCore && taBridge && typeof taBridge.isSelfHealActive === 'function') {
+          try {
+            taSelfHealActive = taBridge.isSelfHealActive() === true;
+          } catch (_) {
+            taSelfHealActive = false;
+          }
+        }
+        const isEmptyPresetErr = Boolean(
+          firstErr && (
+            firstErr.code === 'PHONE_PRESET_EMPTY_UNDEFINED'
+            || firstErr.code === 'PHONE_PRESET_EMPTY_RESPONSE'
+          )
+        );
+        const canFallbackNonStream = Boolean(
+          firstErr
+          && !firstErr._isTimeout
+          && !firstErr._hadFirstToken
+          && !_abortedPresetGenIds.has(primaryGenId)
+          && !isMainChatGeneratingNow()
+          && (
+            (!taSelfHealActive && isEmptyPresetErr)
+            || isStreamProtocolError(firstErr)
+          )
+        );
+        if (!canFallbackNonStream) throw firstErr;
+        console.warn('[ChordPhone] preset stream failed before first token, retrying once non-stream:', firstErr);
+        if (onProgress) {
+          try {
+            onProgress({ stage: 'fallback_nonstream', chars: 0, reasoningChars: 0, lastActivityAt: Date.now() });
+          } catch (progErr) {
+            console.warn('[ChordPhone] fallback_nonstream onProgress failed:', progErr);
+          }
+        }
+        const fallbackGenId = makeGenId();
+        const retryRes = await runAttempt(false, fallbackGenId);
+        if (retryRes.aborted) return PRESET_DM_ABORTED;
+        return retryRes.text;
       }
-      return cleaned;
-    } catch (err) {
-      if (!isTimeout && _abortedPresetGenIds.has(genId)) return PRESET_DM_ABORTED;
-      throw err;
     } finally {
-      if (timeoutId) clearTimeout(timeoutId);
-      _activePresetGenIds.delete(genId);
-      _abortedPresetGenIds.delete(genId);
+      trackedGenIds.forEach(id => {
+        _presetAbortResolvers.delete(id);
+        _activePresetGenIds.delete(id);
+        _abortedPresetGenIds.delete(id);
+      });
     }
+  }
+  // @phone-timeout-ssot-end
+
+  function isDmPresetMode(tg) {
+    const t = tg || loadToggles();
+    return Boolean(t && t.useMainPresetForDm === true);
+  }
+
+  function isDmInstantReplyReady(cfg, tg) {
+    return isDmPresetMode(tg) || isSubApiReady(cfg);
+  }
+
+  /**
+   * 判忙守卫：返回 true 表示当前正有私信/通话即时回复在途（已弹窗拦截），调用方应立即 return；
+   * 返回 false 表示空闲，可继续发送。
+   */
+  function guardDmNotBusy() {
+    if (isDmInstantReplyReady() && ui.subThinking) {
+      try {
+        if (P.toastr && typeof P.toastr.info === 'function') {
+          P.toastr.info('对方正在回复中，请稍候或先点「中止」再发送');
+        }
+      } catch (e) {
+        console.warn('[ChordPhone] guardDmNotBusy toastr failed:', e);
+      }
+      return true;
+    }
+    return false;
   }
 
   function resolveApiFormat(cfg) {
@@ -2272,15 +2720,16 @@ if(typeof module!==U&&module.exports)module.exports=api;
         max_tokens: Math.max(Number(cfg.maxTokens) || 0, (opts && Number(opts.maxTokens)) || 320),
       };
     }
-    const rawTimeout = opts && Number(opts.timeoutMs);
-    const timeoutMs = (Number.isFinite(rawTimeout) && rawTimeout >= 5000) ? Math.floor(rawTimeout) : 90000;
+    const timeoutMs = resolveSubApiTimeoutMs(opts && opts.timeoutMs, cfg.subApiTimeoutSec);
+    const timeoutLabel = formatTimeoutSecLabel(timeoutMs / 1000);
     const ac = (typeof AbortController === 'function') ? new AbortController() : null;
     const extSignal = (opts && opts.signal && typeof opts.signal.addEventListener === 'function') ? opts.signal : null;
     let onExtAbort = null;
     let timedOut = false;
     let timer = 0;
+    let raceTimeoutPromise = null;
     if (ac) {
-      _inFlightSubAborts.add(ac);
+      if (!extSignal) _inFlightSubAborts.add(ac);
       if (extSignal) {
         if (extSignal.aborted) {
           try { ac.abort(); } catch (e) { console.warn('[ChordPhone] extSignal immediate abort failed:', e); }
@@ -2291,10 +2740,19 @@ if(typeof module!==U&&module.exports)module.exports=api;
           extSignal.addEventListener('abort', onExtAbort, { once: true });
         }
       }
-      timer = setTimeout(() => {
-        timedOut = true;
-        try { ac.abort(); } catch (e) { console.warn('[ChordPhone] callSubApi timeout abort failed:', e); }
-      }, timeoutMs);
+      if (timeoutMs > 0) {
+        timer = setTimeout(() => {
+          timedOut = true;
+          try { ac.abort(); } catch (e) { console.warn('[ChordPhone] callSubApi timeout abort failed:', e); }
+        }, timeoutMs);
+      }
+    } else if (timeoutMs > 0) {
+      raceTimeoutPromise = new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          timedOut = true;
+          reject(new Error(`副 API 响应超时（${timeoutLabel}），请检查反代/网络或换用更快模型`));
+        }, timeoutMs);
+      });
     }
     let data;
     try {
@@ -2302,13 +2760,18 @@ if(typeof module!==U&&module.exports)module.exports=api;
       try {
         const reqInit = { method: 'POST', headers, body: JSON.stringify(body) };
         if (ac) reqInit.signal = ac.signal;
-        res = await fetchFn(url, reqInit);
+        const taBridge = getTaBridge();
+        const finalInit = (taBridge && typeof taBridge.markSubApiFetchInit === 'function')
+          ? taBridge.markSubApiFetchInit(reqInit, 'noah_phone_subapi')
+          : reqInit;
+        const fetchPromise = fetchFn(url, finalInit);
+        res = raceTimeoutPromise ? await Promise.race([fetchPromise, raceTimeoutPromise]) : await fetchPromise;
       } catch (err) {
         if (timedOut) {
-          throw new Error(`副 API 响应超时（${Math.round(timeoutMs / 1000)}s），请检查反代/网络或换用更快模型`);
+          throw new Error(`副 API 响应超时（${timeoutLabel}），请检查反代/网络或换用更快模型`);
         }
         if ((ac && ac.signal && ac.signal.aborted) || (err && err.name === 'AbortError')) {
-          const abErr = new Error('副 API 请求已取消');
+          const abErr = new Error('副 API 请求已中止');
           abErr._isAborted = true;
           throw abErr;
         }
@@ -2325,13 +2788,14 @@ if(typeof module!==U&&module.exports)module.exports=api;
         throw new Error(errTxt);
       }
       try {
-        data = await res.json();
+        const jsonPromise = res.json();
+        data = raceTimeoutPromise ? await Promise.race([jsonPromise, raceTimeoutPromise]) : await jsonPromise;
       } catch (err) {
         if (timedOut) {
-          throw new Error(`副 API 响应超时（${Math.round(timeoutMs / 1000)}s），请检查反代/网络或换用更快模型`);
+          throw new Error(`副 API 响应超时（${timeoutLabel}），请检查反代/网络或换用更快模型`);
         }
         if ((ac && ac.signal && ac.signal.aborted) || (err && err.name === 'AbortError')) {
-          const abErr = new Error('副 API 请求已取消');
+          const abErr = new Error('副 API 请求已中止');
           abErr._isAborted = true;
           throw abErr;
         }
@@ -2374,12 +2838,13 @@ if(typeof module!==U&&module.exports)module.exports=api;
     const ac = (typeof AbortController === 'function') ? new AbortController() : null;
     let timedOut = false;
     let timer = 0;
+    const modelsTimeoutSec = PHONE_TIMEOUT_POLICY.modelsFetchTimeoutSec;
     if (ac) {
       _inFlightSubAborts.add(ac);
       timer = setTimeout(() => {
         timedOut = true;
         try { ac.abort(); } catch (e) { console.warn('[ChordPhone] fetchSubModels timeout abort failed:', e); }
-      }, 20000);
+      }, modelsTimeoutSec * 1000);
     }
     try {
       const reqInit = { method: 'GET' };
@@ -2389,7 +2854,11 @@ if(typeof module!==U&&module.exports)module.exports=api;
         if (cfg.apiKey) headers['Authorization'] = 'Bearer ' + String(cfg.apiKey).trim();
         reqInit.headers = headers;
       }
-      const res = await fetchFn(url, reqInit);
+      const taBridge = getTaBridge();
+      const finalInit = (taBridge && typeof taBridge.markSubApiFetchInit === 'function')
+        ? taBridge.markSubApiFetchInit(reqInit, 'noah_phone_subapi')
+        : reqInit;
+      const res = await fetchFn(url, finalInit);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       if (_phoneCleaned || getChatKey() !== originChatKey) return;
@@ -2409,7 +2878,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
     } catch (err) {
       if (_phoneCleaned || getChatKey() !== originChatKey) return;
       if (timedOut) {
-        ui.apiStatus = { ok: false, msg: '拉取失败：模型列表请求超时（20s），请检查 API 地址或网络' };
+        ui.apiStatus = { ok: false, msg: `拉取失败：模型列表请求超时（${formatTimeoutSecLabel(modelsTimeoutSec)}），请检查 API 地址或网络` };
       } else if ((ac && ac.signal && ac.signal.aborted) || (err && (err._isAborted || err.name === 'AbortError'))) {
         return;
       } else {
@@ -3377,6 +3846,88 @@ if(typeof module!==U&&module.exports)module.exports=api;
     return prompt;
   }
 
+  let _dmWaitTimerId = 0;
+  let _activeDmAbortCtrl = null;
+  const _activeDmBurstTimers = new Set();
+
+  function formatDmWaitText(w) {
+    if (!w) return '对方正在输入中…';
+    const elapsed = Math.max(0, Math.floor((Date.now() - (w.startedAt || Date.now())) / 1000));
+    const isCall = w.kind === 'call';
+    if (w.mode === 'sub') {
+      return isCall
+        ? `对方正在回应（独立副 API · 已等待 ${elapsed}s）…`
+        : `对方正在输入中（独立副 API · 已等待 ${elapsed}s）…`;
+    }
+    if (w.stage === 'fallback_nonstream') {
+      return `流式无首包，已自动切非流式重试（已等待 ${elapsed}s）…`;
+    }
+    if (w.stage === 'reasoning') {
+      const rChars = Number(w.reasoningChars) || 0;
+      return `对方正在思考中（已等待 ${elapsed}s${rChars > 0 ? ` · 思考 ${rChars} 字` : ''}）…`;
+    }
+    if (w.stage === 'streaming') {
+      const chars = Number(w.chars) || 0;
+      return `对方正在回复中（已等待 ${elapsed}s${chars > 0 ? ` · 已收 ${chars} 字` : ''}）…`;
+    }
+    return `等待模型响应（已等待 ${elapsed}s${w.hostBusy ? ' · 主聊天正忙' : ''}）…`;
+  }
+
+  function updateDmWaitDom() {
+    if (_phoneCleaned || !ui.subThinking || !ui.dmWait) return;
+    if (doc && doc.hidden) return;
+    const text = formatDmWaitText(ui.dmWait);
+    const dmEl = doc.getElementById('njp-dm-wait-text');
+    if (dmEl) dmEl.textContent = text;
+    const callEl = doc.getElementById('njp-call-wait-text');
+    if (callEl) callEl.textContent = text;
+  }
+
+  function stopDmWaitTimer() {
+    if (_dmWaitTimerId) {
+      clearInterval(_dmWaitTimerId);
+      _dmWaitTimerId = 0;
+    }
+  }
+
+  function startDmWaitTimer() {
+    stopDmWaitTimer();
+    _dmWaitTimerId = setInterval(() => {
+      if (_phoneCleaned || !ui.subThinking || !ui.dmWait) {
+        stopDmWaitTimer();
+        return;
+      }
+      updateDmWaitDom();
+    }, 1000);
+  }
+
+  function clearDmBurstTimers() {
+    _activeDmBurstTimers.forEach(id => {
+      try { clearTimeout(id); } catch (e) { console.warn('[ChordPhone] clearDmBurstTimers failed:', e); }
+      _pendingTimers.delete(id);
+    });
+    _activeDmBurstTimers.clear();
+  }
+
+  function cancelActiveDmGeneration(reason, presetPrefix) {
+    abortActivePresetGens(reason || 'user_cancel', presetPrefix);
+    if (_activeDmAbortCtrl) {
+      const ctrl = _activeDmAbortCtrl;
+      _activeDmAbortCtrl = null;
+      try {
+        if (typeof ctrl.abort === 'function') ctrl.abort();
+      } catch (e) {
+        console.warn(`[ChordPhone] cancelActiveDmGeneration(${reason || 'unknown'}) subApi abort failed:`, e);
+      }
+    }
+    clearDmBurstTimers();
+    stopDmWaitTimer();
+    _activeDmReqId = ++_dmReqSeq;
+    _activeDmKind = '';
+    ui.subThinking = false;
+    ui.dmWait = null;
+  }
+
   async function triggerSubApiReply(peer, userDisplayContent, mainFallbackText, opts) {
     if (ui.subThinking) return;
     const isCall = !!(opts && opts.isCall);
@@ -3385,6 +3936,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
     _activeDmReqId = reqId;
     _activeDmKind = isCall ? 'call' : 'dm';
     const isStaleReq = () => _phoneCleaned || getChatKey() !== originChatKey || reqId !== _activeDmReqId;
+    const retryPayload = { peer, userDisplayContent, mainFallbackText, opts: { isCall } };
     const sd = readStatData();
     const loc = loadLocal();
     const curFloor = getMainChatFloorCount();
@@ -3447,12 +3999,36 @@ if(typeof module!==U&&module.exports)module.exports=api;
     const usePreset = isDmPresetMode();
     ui.subThinking = true;
     ui.subError = null;
+    ui.dmWait = {
+      startedAt: Date.now(),
+      mode: usePreset ? 'preset' : 'sub',
+      kind: isCall ? 'call' : 'dm',
+      stage: 'waiting',
+      chars: 0,
+      reasoningChars: 0,
+      hostBusy: usePreset ? isMainChatGeneratingNow() : false,
+    };
+    startDmWaitTimer();
     render();
     let deferredBurst = false;
+    let dmCtrl = null;
     try {
-      const reply = usePreset
-        ? await callMainPresetForDm(sysPrompt, recentMsgs.slice(-8), `${nowTag} ${userDisplayContent}`, isCall ? 'call' : 'dm')
-        : await callSubApi(msgs);
+      let reply;
+      if (usePreset) {
+        reply = await callMainPresetForDm(sysPrompt, recentMsgs.slice(-8), `${nowTag} ${userDisplayContent}`, isCall ? 'call' : 'dm', {
+          onProgress(info) {
+            if (isStaleReq() || !ui.dmWait || !info) return;
+            if (info.stage) ui.dmWait.stage = info.stage;
+            if (typeof info.chars === 'number') ui.dmWait.chars = info.chars;
+            if (typeof info.reasoningChars === 'number') ui.dmWait.reasoningChars = info.reasoningChars;
+            updateDmWaitDom();
+          },
+        });
+      } else {
+        dmCtrl = (typeof AbortController === 'function') ? new AbortController() : null;
+        _activeDmAbortCtrl = dmCtrl;
+        reply = await callSubApi(msgs, dmCtrl ? { signal: dmCtrl.signal } : undefined);
+      }
       if (isStaleReq() || reply === PRESET_DM_ABORTED) return;
       const cleanReply = String(reply || '')
         .replace(/^\s*[\[\【](?:(?:此刻|刚刚|较早前|往日|早期往日私信|\d+天前)[^\]\】]*|[^\]\】]{1,24}·第\d+楼)[\]\】]\s*/gm, '')
@@ -3501,15 +4077,18 @@ if(typeof module!==U&&module.exports)module.exports=api;
           pushBubble(chunks[0], true);
         } else {
           deferredBurst = true;
+          stopDmWaitTimer();
           pushBubble(chunks[0], false);
           if (ui.open && !isPhoneInputFocused()) render();
           else updateFabBadge();
           chunks.slice(1).forEach((seg, idx) => {
             const isLast = (idx === chunks.length - 2);
-            scheduleManagedTimeout(() => {
+            const tid = scheduleManagedTimeout(() => {
+              _activeDmBurstTimers.delete(tid);
               if (isStaleReq()) {
                 if (isLast && reqId === _activeDmReqId) {
                   ui.subThinking = false;
+                  ui.dmWait = null;
                   _activeDmKind = '';
                 }
                 return;
@@ -3517,22 +4096,31 @@ if(typeof module!==U&&module.exports)module.exports=api;
               pushBubble(seg, isLast);
               if (isLast) {
                 ui.subThinking = false;
+                ui.dmWait = null;
                 _activeDmKind = '';
               }
               finishFeedRender('chat');
             }, (idx + 1) * 900);
+            if (tid) _activeDmBurstTimers.add(tid);
           });
         }
       }
     } catch (err) {
-      if (isStaleReq()) return;
+      if (isStaleReq() || (err && err._isAborted)) return;
+      const partialText = (err && typeof err.partialText === 'string' && err.partialText.trim()) ? err.partialText.trim() : '';
       ui.subError = {
+        code: (err && err.code) ? String(err.code) : '',
         msg: (usePreset ? '酒馆预设无痕生成失败：' : '副 API 调用失败：') + (err && err.message ? err.message : String(err)),
         fallbackText: mainFallbackText,
+        partialText,
+        retryPayload,
       };
     } finally {
+      if (dmCtrl && _activeDmAbortCtrl === dmCtrl) _activeDmAbortCtrl = null;
       if (!deferredBurst && reqId === _activeDmReqId && getChatKey() === originChatKey) {
+        stopDmWaitTimer();
         ui.subThinking = false;
+        ui.dmWait = null;
         _activeDmKind = '';
         if (!_phoneCleaned) render();
       }
@@ -3636,10 +4224,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
     if (callTimerId) { clearInterval(callTimerId); callTimerId = null; }
     if (!ui.call || !ui.call.active) return;
     if (_activeDmKind === 'call') {
-      abortActivePresetGens('end_call', 'noah_phone_call_');
-      _activeDmReqId = ++_dmReqSeq;
-      _activeDmKind = '';
-      ui.subThinking = false;
+      cancelActiveDmGeneration('end_call', CARD_PRESET_GEN_PREFIX.call);
     }
     const peer = ui.call.peer;
     const dur = formatCallDur((Date.now() - ui.call.startMs) / 1000);
@@ -4656,6 +5241,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
     giftTab: 'gift',
     call: null,
     subThinking: false,
+    dmWait: null,
     subError: null,
     apiBusy: false,
     apiStatus: null,
@@ -6742,6 +7328,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
 
   function clearPhoneTimers() {
     if (callTimerId) { clearInterval(callTimerId); callTimerId = null; }
+    stopDmWaitTimer();
     if (_evRefreshTimer) { clearTimeout(_evRefreshTimer); _evRefreshTimer = 0; }
     if (_resizeTimer) { clearTimeout(_resizeTimer); _resizeTimer = 0; }
     if (_feedPollTimer) { clearInterval(_feedPollTimer); _feedPollTimer = 0; }
@@ -6939,8 +7526,8 @@ if(typeof module!==U&&module.exports)module.exports=api;
           return `<div class="njp-msg-row${isMe ? ' me' : ''}">${isMe ? '' : renderAvatar(sender, ctx.sd, 'sm', avMood)}<div class="njp-msg-col">${textHtml}${stickerHtml}${m && m.时间 ? `<span class="njp-muted">${esc(m.时间)}</span>` : ''}</div></div>`;
         }).join('') : '<div class="njp-empty">还没有历史讯息，发一句打招呼吧。</div>';
 
-        const statusHtml = (ui.subThinking ? `<div class="njp-banner-ok" style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span>${isDmPresetMode() ? '对方正在输入中（酒馆正文预设 · 无痕）…' : '对方正在输入中（独立副 API 直连）…'}</span><button type="button" class="njp-btn sm" data-njp="dm-cancel-gen">取消</button></div>` : '')
-          + (ui.subError ? `<div class="njp-banner-err"><div>${esc(ui.subError.msg)}</div><div class="njp-row"><button type="button" class="njp-btn sm" data-njp="sub-err-close">忽略</button>${ui.subError.fallbackText ? '<button type="button" class="njp-btn pri sm" data-njp="fallback-main-send">改走主聊天发送</button>' : ''}</div></div>` : '');
+        const statusHtml = (ui.subThinking ? `<div class="njp-banner-ok" style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span id="njp-dm-wait-text">${esc(formatDmWaitText(ui.dmWait))}</span><button type="button" class="njp-btn sm" data-njp="dm-cancel-gen">中止</button></div>` : '')
+          + (ui.subError ? `<div class="njp-banner-err"><div>${esc(ui.subError.msg)}</div><div class="njp-row" style="flex-wrap:wrap;gap:5px">${ui.subError.retryPayload ? '<button type="button" class="njp-btn pri sm" data-njp="dm-retry-gen">重试</button>' : ''}${ui.subError.partialText ? '<button type="button" class="njp-btn sm" data-njp="dm-adopt-partial">采纳已收</button>' : ''}${ui.subError.fallbackText ? '<button type="button" class="njp-btn sm" data-njp="fallback-main-send">改走主聊天</button>' : ''}<button type="button" class="njp-btn sm" data-njp="sub-err-close">忽略</button></div></div>` : '');
 
         let drawerHtml = '';
         if (ui.stickerOpen) {
@@ -8567,6 +9154,28 @@ if(typeof module!==U&&module.exports)module.exports=api;
           <span>私信/通话走酒馆正文预设（无痕，不写楼层）</span>
           <input type="checkbox" data-njp="toggle-use-main-preset-dm" ${tg.useMainPresetForDm ? 'checked' : ''}>
         </label>
+        <label class="njp-switch-row" style="cursor:pointer" title="默认关闭以顺着三红破甲运行；勾选后发包通过纯净硬旁路跳过三红拦截">
+          <span>跳过三红（纯净硬旁路）</span>
+          <input type="checkbox" data-njp="toggle-skip-tacore-dm" ${tg.skipTaCoreForDm ? 'checked' : ''}>
+        </label>
+        ${(() => {
+          const curToSec = normalizePhoneTimeoutSec(tg.presetDmTimeoutSec, PHONE_TIMEOUT_POLICY.defaultSec);
+          const curPlan = computePresetTimeoutPlan(curToSec);
+          const chipsHtml = PHONE_TIMEOUT_POLICY.quickChipsSec.map(sec => (
+            `<button type="button" class="njp-chip${curToSec === sec ? ' on' : ''}" data-njp="preset-timeout-pick" data-sec="${sec}">${esc(formatTimeoutChipLabel(sec))}</button>`
+          )).join('');
+          const planHint = curPlan.disabled
+            ? '当前：不限时（关闭自动超时，等待期间可随时点「中止」手动结束）。'
+            : `当前：首包 ${formatTimeoutSecLabel(curPlan.userSec)} · 流式停滞 ${formatTimeoutSecLabel(curPlan.streamIdleSec)} · 总上限 ${formatTimeoutSecLabel(curPlan.hardCapSec)}（思考与正文输出均自动续期）。`;
+          return `<div style="display:flex;flex-direction:column;gap:4px;padding-top:4px;border-top:1px dashed var(--nj-line)">
+            <div class="njp-row" style="gap:6px;flex-wrap:wrap">
+              <span class="njp-muted">酒馆预设超时（秒，0=不限时）：</span>
+              <input class="njp-inp" type="number" min="0" max="${PHONE_TIMEOUT_POLICY.maxSec}" step="30" data-njp="preset-dm-timeout-sec" value="${esc(curToSec)}" style="width:84px;padding:3px 6px">
+            </div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap">${chipsHtml}</div>
+            <div class="njp-muted">${esc(planHint)}</div>
+          </div>`;
+        })()}
         <div class="njp-muted">开启后私信/通话通过酒馆助手 <code>TavernHelper.generate()</code> 静默复用当前酒馆预设与破甲，不污染主聊天楼层（${presetGenReady ? '当前环境可用' : '当前环境未检测到 TavernHelper.generate，触发时将提示降级'}）；动态/论坛/早报等 JSON 刷新仍由独立副 API 负责。关闭后按下方「独立副 API / 走主聊天（写楼层）」通道生效。</div>
       </div>
       <details class="njp-card njp-details" data-njp-det="api"${(!subReady || ui.apiDetailsOpen || ui.apiStatus) ? ' open' : ''}>
@@ -8596,6 +9205,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
           <div style="display:flex;gap:6px">
             <div style="flex:1"><div class="njp-muted">温度</div><input class="njp-inp" id="njp-api-temp" type="number" step="0.05" min="0" max="2" value="${esc(cfg.temperature)}"></div>
             <div style="flex:1"><div class="njp-muted">最大 Token</div><input class="njp-inp" id="njp-api-maxt" type="number" step="32" min="32" value="${esc(cfg.maxTokens)}"></div>
+            <div style="flex:1"><div class="njp-muted">超时(秒,0不限)</div><input class="njp-inp" id="njp-api-timeout" type="number" step="30" min="0" max="${PHONE_TIMEOUT_POLICY.maxSec}" value="${esc(normalizePhoneTimeoutSec(cfg.subApiTimeoutSec, PHONE_TIMEOUT_POLICY.subApiDefaultSec))}"></div>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button type="button" class="njp-btn pri sm" data-njp="api-save">保存配置</button>
@@ -8763,7 +9373,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
     const first = chain.shift() || '';
     const fbAttr = chain.length ? ` data-njp-fb="${esc(encodeFbList(chain))}"` : '';
     const cap = `${c.peer} · ${c.mood || '微笑'}`;
-    const errBox = ui.subError ? `<div class="njp-banner-err" style="width:100%;text-align:left"><div>${esc(ui.subError.msg)}</div><div class="njp-row"><button type="button" class="njp-btn sm" data-njp="sub-err-close">忽略</button>${ui.subError.fallbackText ? '<button type="button" class="njp-btn pri sm" data-njp="fallback-main-send">改走主聊天</button>' : ''}</div></div>` : '';
+    const errBox = ui.subError ? `<div class="njp-banner-err" style="width:100%;text-align:left"><div>${esc(ui.subError.msg)}</div><div class="njp-row" style="flex-wrap:wrap;gap:5px">${ui.subError.retryPayload ? '<button type="button" class="njp-btn pri sm" data-njp="dm-retry-gen">重试</button>' : ''}${ui.subError.partialText ? '<button type="button" class="njp-btn sm" data-njp="dm-adopt-partial">采纳已收</button>' : ''}${ui.subError.fallbackText ? '<button type="button" class="njp-btn sm" data-njp="fallback-main-send">改走主聊天</button>' : ''}<button type="button" class="njp-btn sm" data-njp="sub-err-close">忽略</button></div></div>` : '';
     return `
       <div class="njp-call-stage">
         <div style="display:flex;flex-direction:column;align-items:center;gap:4px">
@@ -8776,7 +9386,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
         <div style="display:flex;flex-direction:column;align-items:center;gap:10px">
           <div class="njp-call-avatar-wrap" data-njp-zoom="${esc(cap)}">${first ? `<img data-njp-av="1" data-njp-avk="${esc(c.peer + '::' + (c.mood || '微笑'))}" src="${esc(first)}"${fbAttr} alt="${esc(cap)}">` : esc(c.peer.slice(0, 1))}</div>
           <div class="njp-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-          <div class="njp-card" style="max-width:100%;font-size:12.5px;line-height:1.55">${ui.subThinking ? '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span>对方正在回应…</span><button type="button" class="njp-btn sm" data-njp="dm-cancel-gen">取消</button></div>' : esc(c.lastLine || '')}</div>
+          <div class="njp-card" style="max-width:100%;font-size:12.5px;line-height:1.55">${ui.subThinking ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span id="njp-call-wait-text">${esc(formatDmWaitText(ui.dmWait))}</span><button type="button" class="njp-btn sm" data-njp="dm-cancel-gen">中止</button></div>` : esc(c.lastLine || '')}</div>
           ${errBox}
         </div>
         <div style="width:100%;display:flex;flex-direction:column;gap:7px">
@@ -9040,6 +9650,7 @@ if(typeof module!==U&&module.exports)module.exports=api;
     const m = doc.getElementById('njp-api-model');
     const t = doc.getElementById('njp-api-temp');
     const mx = doc.getElementById('njp-api-maxt');
+    const to = doc.getElementById('njp-api-timeout');
     if (u) cfg.baseUrl = u.value.trim();
     if (k) cfg.apiKey = k.value.trim();
     if (m) cfg.model = m.value.trim();
@@ -9051,7 +9662,14 @@ if(typeof module!==U&&module.exports)module.exports=api;
       }
     }
     if (mx && mx.value !== '') cfg.maxTokens = Math.max(32, Math.round(Number(mx.value) || 320));
+    if (to) {
+      const rawTo = String(to.value == null ? '' : to.value).trim();
+      if (rawTo !== '') {
+        cfg.subApiTimeoutSec = normalizePhoneTimeoutSec(rawTo, PHONE_TIMEOUT_POLICY.subApiDefaultSec);
+      }
+    }
     if (patch && typeof patch === 'object') Object.assign(cfg, patch);
+    cfg.subApiTimeoutSec = normalizePhoneTimeoutSec(cfg.subApiTimeoutSec, PHONE_TIMEOUT_POLICY.subApiDefaultSec);
     saveApiCfg(cfg);
     return cfg;
   }
@@ -9221,7 +9839,23 @@ if(typeof module!==U&&module.exports)module.exports=api;
     }
     if (ds.njp === 'toggle-use-main-preset-dm') {
       const tg = loadToggles();
+      if (ui.subThinking) cancelActiveDmGeneration('mode_switched');
+      ui.subError = null;
       tg.useMainPresetForDm = !!e.target.checked;
+      saveToggles(tg);
+      render();
+      return;
+    }
+    if (ds.njp === 'toggle-skip-tacore-dm') {
+      const tg = loadToggles();
+      tg.skipTaCoreForDm = !!e.target.checked;
+      saveToggles(tg);
+      render();
+      return;
+    }
+    if (ds.njp === 'preset-dm-timeout-sec') {
+      const tg = loadToggles();
+      tg.presetDmTimeoutSec = normalizePhoneTimeoutSec(e.target.value, PHONE_TIMEOUT_POLICY.defaultSec);
       saveToggles(tg);
       render();
       return;
@@ -9532,6 +10166,8 @@ if(typeof module!==U&&module.exports)module.exports=api;
     if (act === 'dm-mode-pick') {
       const mode = el.dataset.mode || '';
       const tg = loadToggles();
+      if (ui.subThinking) cancelActiveDmGeneration('mode_switched');
+      ui.subError = null;
       if (mode === 'preset') {
         tg.useMainPresetForDm = true;
         saveToggles(tg);
@@ -9546,6 +10182,13 @@ if(typeof module!==U&&module.exports)module.exports=api;
         readApiFormIntoCfg({ channel: 'main' });
       }
       ui.apiStatus = null;
+      render();
+      return;
+    }
+    if (act === 'preset-timeout-pick') {
+      const tg = loadToggles();
+      tg.presetDmTimeoutSec = normalizePhoneTimeoutSec(el.dataset.sec, PHONE_TIMEOUT_POLICY.defaultSec);
+      saveToggles(tg);
       render();
       return;
     }
@@ -9582,11 +10225,45 @@ if(typeof module!==U&&module.exports)module.exports=api;
     if (act === 'api-fetch-models') { readApiFormIntoCfg(); fetchSubModels(); return; }
     if (act === 'api-test') { readApiFormIntoCfg(); testSubApi(); return; }
     if (act === 'dm-cancel-gen') {
-      abortActivePresetGens('user_cancel');
-      _activeDmReqId = ++_dmReqSeq;
-      _activeDmKind = '';
-      ui.subThinking = false;
+      cancelActiveDmGeneration('user_cancel');
       ui.subError = null;
+      render();
+      return;
+    }
+    if (act === 'dm-retry-gen') {
+      const payload = ui.subError && ui.subError.retryPayload;
+      if (payload && !ui.subThinking) {
+        ui.subError = null;
+        triggerSubApiReply(payload.peer, payload.userDisplayContent, payload.mainFallbackText, payload.opts);
+      } else {
+        render();
+      }
+      return;
+    }
+    if (act === 'dm-adopt-partial') {
+      const errObj = ui.subError;
+      const partial = errObj && typeof errObj.partialText === 'string' ? errObj.partialText.trim() : '';
+      const payload = errObj && errObj.retryPayload;
+      if (partial && payload && payload.peer) {
+        const peer = payload.peer;
+        const isCall = !!(payload.opts && payload.opts.isCall);
+        const cleanPartial = partial
+          .replace(/^\s*[\[\【](?:(?:此刻|刚刚|较早前|往日|早期往日私信|\d+天前)[^\]\】]*|[^\]\】]{1,24}·第\d+楼)[\]\】]\s*/gm, '')
+          .trim();
+        const parsed = parseStickerFromMsg({ 内容: cleanPartial }, peer);
+        appendSubMsg(peer, {
+          发送者: peer,
+          内容: parsed.text || cleanPartial,
+          表情: parsed.sticker ? parsed.sticker.mood : '',
+          表情角色: parsed.sticker ? parsed.sticker.char : '',
+          时间: nowTimeLabel(),
+        });
+        if (isCall && ui.call && ui.call.active && ui.call.peer === peer) {
+          ui.call.lastLine = parsed.text || cleanPartial;
+          if (parsed.sticker && parsed.sticker.mood) ui.call.mood = parsed.sticker.mood;
+        }
+        ui.subError = null;
+      }
       render();
       return;
     }
@@ -10898,10 +11575,8 @@ if(typeof module!==U&&module.exports)module.exports=api;
       cleanupPhone();
       return;
     }
-    abortActivePresetGens('chat_changed');
+    cancelActiveDmGeneration('chat_changed');
     abortAllInFlightSubApi();
-    _activeDmReqId = ++_dmReqSeq;
-    _activeDmKind = '';
     clearPhoneTimers();
     clearManagedTimers();
     invalidateStatCache();
@@ -10982,10 +11657,8 @@ if(typeof module!==U&&module.exports)module.exports=api;
     if (_phoneCleaned) return;
     _phoneCleaned = true;
     try {
-      abortActivePresetGens('cleanup');
+      cancelActiveDmGeneration('cleanup');
       abortAllInFlightSubApi();
-      _activeDmReqId = ++_dmReqSeq;
-      _activeDmKind = '';
     } catch (e) {
       console.warn('[ChordPhone] cleanup preset generation error:', e);
     }
